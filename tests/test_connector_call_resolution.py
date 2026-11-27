@@ -169,6 +169,9 @@ def test_registry_is_immutable_and_closed():
         (caps.REST_FAMILY, "get"),
         (caps.REST_FAMILY, "patch"),
         (caps.REST_FAMILY, "post"),
+        # #189: downstream-only rows registered from the packaged captures.
+        (caps.REST_FAMILY, "put"),
+        (caps.REST_FAMILY, "delete"),
         (caps.SOAP_FAMILY, "execute"),
         (caps.DATABASE_FAMILY, "get"),
         (caps.DATABASE_FAMILY, "send"),
@@ -192,6 +195,8 @@ def test_consumers_cannot_be_entry_and_producers_can():
     assert table[(caps.DATABASE_FAMILY, "send")].accepts_input == "documents_required"
     assert table[(caps.REST_FAMILY, "patch")].accepts_input == "documents_required"
     assert table[(caps.REST_FAMILY, "post")].accepts_input == "documents_required"
+    assert table[(caps.REST_FAMILY, "put")].accepts_input == "documents_required"
+    assert table[(caps.REST_FAMILY, "delete")].accepts_input == "documents_required"
     for key in ((caps.REST_FAMILY, "get"), (caps.SOAP_FAMILY, "execute"), (caps.DATABASE_FAMILY, "get")):
         assert table[key].accepts_input == "none_or_documents"
 
@@ -234,8 +239,9 @@ def test_lookup_is_case_insensitive_on_the_action_only():
         ("web_services_server", "LISTEN"),
         ("database_v2", "Send"),
         ("exampleoemprod-X0TEST-example-dev", "PATCH"),  # a live OEM REST subtype
-        (caps.REST_FAMILY, "PUT"),
-        (caps.REST_FAMILY, "DELETE"),
+        # #189 registered PUT and DELETE; OPTIONS and HEAD stay unevidenced.
+        (caps.REST_FAMILY, "OPTIONS"),
+        (caps.REST_FAMILY, "HEAD"),
         (caps.SOAP_FAMILY, "Send"),
         (caps.DATABASE_FAMILY, "Upsert"),
     ],
@@ -517,7 +523,7 @@ def test_no_pre_140_symbol_can_reach_the_connection_family_requirement():
         ("wss", "LISTEN"),
         ("database_v2", "Send"),
         ("exampleoemprod-X0TEST-example-dev", "PATCH"),
-        ("rest", "PUT"),
+        ("rest", "OPTIONS"),
         ("soap_client", "Send"),
     ],
 )
@@ -570,8 +576,8 @@ def test_an_authored_action_that_contradicts_the_operation_is_rejected():
 def test_the_unsupported_path_points_at_the_authored_action_when_there_is_one():
     """Path selection is not cosmetic: it sends the reader to the field they can
     actually change."""
-    table = rest_get_symbols(connector_type="rest", action_type="PUT")
-    assert compile_codes(one_call_doc(action="PUT"), table)[0][1] == "/body/steps/0/action"
+    table = rest_get_symbols(connector_type="rest", action_type="OPTIONS")
+    assert compile_codes(one_call_doc(action="OPTIONS"), table)[0][1] == "/body/steps/0/action"
     assert (
         compile_codes(one_call_doc(action=None), table)[0][1]
         == "/body/steps/0/operation_ref"
@@ -589,8 +595,8 @@ def test_an_unsupported_FAMILY_blames_the_operation_even_with_an_authored_action
     )
     # ...while an unsupported ACTION within a SUPPORTED family still blames the
     # action, so this did not simply disable the action path.
-    supported_family = rest_get_symbols(connector_type="rest", action_type="DELETE")
-    assert compile_codes(one_call_doc(action="DELETE"), supported_family)[0][1] == (
+    supported_family = rest_get_symbols(connector_type="rest", action_type="HEAD")
+    assert compile_codes(one_call_doc(action="HEAD"), supported_family)[0][1] == (
         "/body/steps/0/action"
     )
 

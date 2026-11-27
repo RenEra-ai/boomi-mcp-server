@@ -21,7 +21,7 @@ authored payload ──parse──▶ ProcessIRV1 ──lower──▶ SemanticC
 | Phase | Owner | Fails with |
 |---|---|---|
 | `schema` | #136 `parse_process_ir_v1` | the seven `PROCESS_IR_SCHEMA_*` / `_REFERENCE_*` / `_CAPABILITY_*` codes, translated verbatim |
-| `reference_resolution` | symbol-table binding | `PROCESS_IR_COMPILE_EMISSION_PLAN_INVALID`, `PROCESS_IR_CAPABILITY_UNSUPPORTED` |
+| `reference_resolution` | symbol-table binding | `PROCESS_IR_COMPILE_EMISSION_PLAN_INVALID`, `PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED` (endpoint action admission, #189) |
 | `semantic_lowering` | IR → CFG + CFG invariants | `PROCESS_IR_SEMANTIC_*`, `PROCESS_IR_COMPILE_INTERNAL/NONDETERMINISTIC` |
 | `emission_planning` | CFG → plan + plan invariants | `PROCESS_IR_COMPILE_*` |
 
@@ -367,10 +367,13 @@ how a caller ends up "fixing" correct input.
   successor, and an emitter input re-derived from the CFG and the symbol table (a listener Start
   carrying another valid operation id or a different label is refused). The execution profile is
   derived by the same policy, so the Start form and the recorded profile cannot disagree.
-  **A WSS family arriving as a `source` endpoint is still refused** with
-  `PROCESS_IR_CAPABILITY_UNSUPPORTED` in `reference_resolution` (`LISTENER_CONNECTOR_TYPES`, now a
-  refusal-only set), and a WSS operation named by a `connector_call` is still refused by absence from
-  the closed capability allowlist (§10a): a listener is authored as the `listener` node or not at all.
+  **A Listen operation arriving as a `source` endpoint is still refused** — since #189 by the endpoint
+  action rule (§10a, *Endpoint admission*): no Listen action of any family has a capability row, so the
+  source is refused with `PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED` at its `operation_ref`.
+  The old spelling check on `LISTENER_CONNECTOR_TYPES` (which raised `PROCESS_IR_CAPABILITY_UNSUPPORTED`
+  at the node path) is gone from lowering; the set stays a served-revision input and the legacy
+  sync-pipeline adapter's refusal. A WSS operation named by a `connector_call` is refused by the same
+  absence: a listener is authored as the `listener` node or not at all.
 - **`return_documents` with a control terminal is unrepresentable** — rejected by both
   `_validate_flow_sequence_config:4733` and the #136 codec, so the compiler has no branch for it.
 - The six #137 codes are the **first** codes of the `PROCESS_IR_SEMANTIC_*` and
@@ -444,8 +447,8 @@ lower IR -> CFG  ->  check CFG invariants  ->  validate_connector_calls  ->  low
 ```
 
 So every rejection below happens **before an emission plan exists**, hence before any emitter and any
-component mutation. A CFG with no `connector_call` node returns immediately — no pre-#140 dialect is
-touched.
+component mutation. A CFG with no `connector_call` node skips the per-call passes below; since #189 its
+`source`/`target` endpoints still pass the endpoint admission check (*Endpoint admission*, below).
 
 Within `connector_resolution`, per call, in this order:
 
@@ -479,6 +482,9 @@ load-bearing and a family nobody thought to list still fails closed.
 |---|---|---|---|---|
 | `officialboomi-X3979C-rest-prod` | `GET` | none or documents | yes | read |
 | `officialboomi-X3979C-rest-prod` | `PATCH` | documents required | yes | write |
+| `officialboomi-X3979C-rest-prod` | `POST` | documents required | yes | write |
+| `officialboomi-X3979C-rest-prod` | `PUT` | documents required | yes | write |
+| `officialboomi-X3979C-rest-prod` | `DELETE` | documents required | yes | write |
 | `wssoapclientsdk` | `EXECUTE` | none or documents | yes | read |
 | `database` | `Get` | none or documents | yes | read |
 | `database` | `Send` | documents required | **no** | write |
@@ -499,6 +505,38 @@ Both placements are separately evidenced for every `none or documents` row, reco
 Lookup case-folds the **action** only; the family is an opaque account-scoped string, and the
 **emitted** action spelling always stays the authoritative one (`Get`/`Send` stay mixed-case for the
 database family — `SEND` would be a different wire value).
+
+The REST `POST` (#159), `PUT` and `DELETE` (#189) rows are downstream only. Their table retry safety is
+`unverified`; `lookup_capability` derives `conditionally_idempotent` from the packaged replay
+observations (`connector_replay/registry_v1.json`: one downstream write per verb that consumed its
+documents and returned the response documents; the DELETE capture was taken in a different account
+scope). No PUT or DELETE operation grant is packaged, so a positive retry over either still needs
+per-call evidence.
+
+### Endpoint admission (#189)
+
+Before #189 a `source`/`target` endpoint was lowered from its operation symbol without consulting this
+table, so a pair the catalog published as unsupported compiled through the endpoint dialect. Now one
+table decides both dialects. `connector_resolution.validate_endpoint_connector_actions` runs inside
+`validate_connector_calls` — after the listener entry and the two dynamic-path passes, immediately
+before the per-call resolution — so the two compile entries (`parse_and_compile_process_ir_v1`,
+`compile_process_ir_v1`/`compile_process_ir_model_v1`) and typed plan (which reaches the same pass
+through the semantic report) agree on code and pointer. The role rule is derived from the row
+(`endpoint_roles_for`):
+
+| role | admitted when |
+|---|---|
+| `source` | the row exists, accepts `none or documents` (entry placement) and produces documents |
+| `target` | the row exists |
+
+A refusal is `PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED` in `reference_resolution` at the
+endpoint's `/operation_ref`; the pass is fail-fast in CFG order. An operation that does not resolve or
+carries no connector metadata is left to the reference-resolution checks that own those failures.
+Lowering's `connector` arm calls the same helper as a backstop for direct `lower_cfg_to_emission_plan`
+callers, serving the identical diagnostic. The census of every retained endpoint pair, with its
+disposition, is `tests/fixtures/process_ir/endpoint_action_dispositions.json`, enforced by
+`tests/test_process_ir_endpoint_census.py`. This check is action admission only: endpoint stream
+profiles stay unchecked as described in §11 (owned by #201).
 
 ### Flow semantics
 

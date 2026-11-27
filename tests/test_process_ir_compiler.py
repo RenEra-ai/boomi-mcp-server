@@ -42,7 +42,9 @@ from boomi_mcp.compiler.process_ir import (
     lower_process_ir_to_cfg,
     parse_and_compile_process_ir_v1,
 )
-from boomi_mcp.errors import PROCESS_IR_CAPABILITY_UNSUPPORTED
+from boomi_mcp.errors import (
+    PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED,
+)
 from boomi_mcp.models._process_ir_compat import (
     ConnectorBindingV1,
     ConnectorResolutionContextV1,
@@ -992,12 +994,14 @@ def test_return_documents_with_a_control_terminal_is_unrepresentable():
     assert error.error_code == "PROCESS_FLOW_SEQUENCE_CONFIG_INVALID"
 
 
-def test_listener_source_is_rejected_with_the_136_capability_code():
+def test_listener_source_is_refused_by_the_capability_table():
     """A listener entry fuses start+connector in legacy; this compiler cannot.
 
-    Fail closed rather than silently emit the wrong shape pair. The code is
-    #136's ``PROCESS_IR_CAPABILITY_UNSUPPORTED`` — referenced, never
-    re-registered (that would flip its owner in ``ERROR_TAXONOMY``).
+    Fail closed rather than silently emit the wrong shape pair. Since #189 the
+    refusal is the endpoint action rule: a Listen action has no capability row,
+    so the source is refused with ``PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED``
+    at its ``operation_ref`` — the old spelling check under #136's generic code
+    is gone.
     """
     ir = parse_process_ir_v1(GOLDEN_DOCS["linear_flow"])
     cfg = lower_process_ir_to_cfg(ir)
@@ -1010,15 +1014,18 @@ def test_listener_source_is_rejected_with_the_136_capability_code():
                 connector_type=(
                     "wss" if symbol.connector_type == "database" else symbol.connector_type
                 ),
-                action_type=symbol.action_type,
+                action_type=(
+                    "Listen" if symbol.connector_type == "database" else symbol.action_type
+                ),
             )
             for symbol in _symbols_for(cfg).symbols
         )
     )
     with pytest.raises(ProcessIRCompileError) as excinfo:
         lower_cfg_to_emission_plan(cfg, symbols)
-    assert excinfo.value.diagnostics[0].code == PROCESS_IR_CAPABILITY_UNSUPPORTED
+    assert excinfo.value.diagnostics[0].code == PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED
     assert excinfo.value.diagnostics[0].phase == "reference_resolution"
+    assert excinfo.value.diagnostics[0].path == "/body/steps/0/operation_ref"
 
 
 def test_unresolved_reference_is_an_emission_plan_error():
@@ -1141,7 +1148,9 @@ def test_terminal_error_diagnostics_are_stable():
                 connector_type=(
                     "wss" if symbol.connector_type == "database" else symbol.connector_type
                 ),
-                action_type=symbol.action_type,
+                action_type=(
+                    "Listen" if symbol.connector_type == "database" else symbol.action_type
+                ),
             )
             for symbol in _symbols_for(cfg).symbols
         )
@@ -1157,7 +1166,11 @@ def test_terminal_error_diagnostics_are_stable():
             "/body/steps/0",
         ),
         ("PROCESS_IR_SCHEMA_VERSION_UNSUPPORTED", "schema", "/version"),
-        ("PROCESS_IR_CAPABILITY_UNSUPPORTED", "reference_resolution", "/body/steps/0"),
+        (
+            "PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED",
+            "reference_resolution",
+            "/body/steps/0/operation_ref",
+        ),
     ]
     for diagnostic in cases:
         assert diagnostic.node_identity
@@ -1193,7 +1206,7 @@ def test_unexpected_parser_failure_does_not_leak_its_text():
     "connector_type", ["wss", "WSS", "  wss  ", "web_services_server", "Listener"]
 )
 def test_listener_aliases_are_all_rejected(connector_type):
-    """The guard matches the canonical, case-folded family, not one exact token."""
+    """Every spelling is refused: no Listen action of any family has a row (#189)."""
     ir = parse_process_ir_v1(GOLDEN_DOCS["linear_flow"])
     cfg = lower_process_ir_to_cfg(ir)
     symbols = SymbolTableV1(
@@ -1207,14 +1220,16 @@ def test_listener_aliases_are_all_rejected(connector_type):
                     if symbol.connector_type == "database"
                     else symbol.connector_type
                 ),
-                action_type=symbol.action_type,
+                action_type=(
+                    "Listen" if symbol.connector_type == "database" else symbol.action_type
+                ),
             )
             for symbol in _symbols_for(cfg).symbols
         )
     )
     with pytest.raises(ProcessIRCompileError) as excinfo:
         lower_cfg_to_emission_plan(cfg, symbols)
-    assert excinfo.value.diagnostics[0].code == PROCESS_IR_CAPABILITY_UNSUPPORTED
+    assert excinfo.value.diagnostics[0].code == PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED
 
 
 # ---------------------------------------------------------------------------

@@ -381,15 +381,37 @@ _DLQ_UNGUARDABLE_METHODS = tuple(
     for method in _component_material._RestMethodV2.__args__
     if method not in _GUARDED_REST_ACTIONS
 )
-_DLQ_METHOD_NOTE = (
-    "With a dead-letter cache the REST send runs inside a guarded connector call, "
-    "which supports only the methods "
-    + ", ".join(sorted(m for m in _component_material._RestMethodV2.__args__ if m in _GUARDED_REST_ACTIONS))
-    + "; target.method "
-    + ", ".join(_DLQ_UNGUARDABLE_METHODS)
-    + " passes the input schema but is refused at compile with "
-    "PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED (the same method without a "
-    "dead-letter cache is accepted)."
+
+
+def _dlq_method_note(vocabulary, guarded) -> str:
+    """The served dead-letter method note, DERIVED from the registry (#189).
+
+    Both arms of the REST send — the plain target and the guarded connector call
+    a dead-letter cache selects — are checked against the same capability table
+    since #189, so a method the table lacks is refused with or without a
+    dead-letter cache, and a method it has is accepted on both.
+    """
+    allowed = sorted(method for method in vocabulary if method in guarded)
+    refused = tuple(method for method in vocabulary if method not in guarded)
+    head = (
+        "With a dead-letter cache the REST send runs inside a guarded connector call"
+    )
+    if not refused:
+        return head + ", which supports every target.method: " + ", ".join(allowed) + "."
+    return (
+        head
+        + ", which supports only the methods "
+        + ", ".join(allowed)
+        + "; target.method "
+        + ", ".join(refused)
+        + " passes the input schema but is refused at compile with "
+        "PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED, with or without a "
+        "dead-letter cache."
+    )
+
+
+_DLQ_METHOD_NOTE = _dlq_method_note(
+    _component_material._RestMethodV2.__args__, _GUARDED_REST_ACTIONS
 )
 
 _DB_TO_API_GUIDANCE = dict(

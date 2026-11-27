@@ -238,9 +238,11 @@ _REMEDIATION = {
     PROCESS_IR_CAPABILITY_UNSUPPORTED: (
         # SELF-184-37. This layer serves the code for model rules it renders or
         # translates (the root mixing verdict, the passthrough and serialized-chain
-        # grammars) and for one rule of its own, a listener-family operation on a
-        # source step (`lowering`). One text covers all of them, and it is the
-        # parser's text too; the old one said only "capability-gated".
+        # grammars). One text covers all of them, and it is the parser's text too;
+        # the old one said only "capability-gated". #189 removed the compiler's own
+        # rule under this code (a listener-family operation on a source step): an
+        # endpoint whose action has no capability row is now refused under
+        # PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED at its operation_ref.
         "The referenced construct is capability-gated or unsupported in ProcessIR v1. "
         "Fetch its published state with "
         "get_schema_template(schema_name='process_ir_authoring', category='capability') — "
@@ -248,11 +250,7 @@ _REMEDIATION = {
         "different design. "
         "In a root sequence this code also refuses a process_call on one path with a "
         "connector step, because process_call_connector_mixing is gated; to author the "
-        "flow now, move the connector work to its own path, or into the called process. "
-        "When the plan compiles, a Web Services Server operation authored as a source "
-        "step is refused under this code as well: author it as the process's listener "
-        "entry, described at "
-        "get_schema_template(schema_name='process_ir_authoring', node_kind='listener')."
+        "flow now, move the connector work to its own path, or into the called process."
     ),
     PROCESS_IR_COMPILE_EMITTER_MISSING: (
         "This node kind has no registered emitter at the current capability level; "
@@ -293,9 +291,12 @@ _REMEDIATION = {
         "capability matrix, and either omit the authored action or set it to the "
         "operation's own action. The callable pairs are published at "
         "get_schema_template(schema_name='process_ir_authoring', "
-        "category='connector_action'). A Web Services Server Listen operation is "
-        "never callable: it is authored as the process's listener entry, described "
-        "at get_schema_template(schema_name='process_ir_authoring', "
+        "category='connector_action'); the same pairs decide a source or target step. "
+        "A source step opens the process, so its action must run with no inbound "
+        "documents and return documents; a target step may use any listed pair. "
+        "A Web Services Server Listen operation is never callable and is never a "
+        "source or target step: it is authored as the process's listener entry, "
+        "described at get_schema_template(schema_name='process_ir_authoring', "
         "node_kind='listener')."
     ),
     PROCESS_IR_CAPABILITY_DYNAMIC_PATH_UNSUPPORTED: (
@@ -531,7 +532,9 @@ _MESSAGES = {
         "operation's connector family"
     ),
     PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED: (
-        "the connector family/action pair is not a verified connector-call capability"
+        "the connector family/action pair is not a verified capability for this "
+        "connector step or endpoint role, or an authored action contradicts the "
+        "operation's"
     ),
     PROCESS_IR_CAPABILITY_DYNAMIC_PATH_UNSUPPORTED: (
         "the connector family exposes no per-document bindable request location"

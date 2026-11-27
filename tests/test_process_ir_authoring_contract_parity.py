@@ -239,6 +239,54 @@ def test_the_served_rest_post_row_publishes_the_derived_replay_classification():
     assert f"{REST_FAMILY} POST" in ids_of("connector_action")
 
 
+@pytest.mark.parametrize("action", ["PUT", "DELETE"])
+def test_the_served_rest_put_and_delete_rows_are_downstream_writes(action):
+    """#189. PUT and DELETE are registered ``unverified`` and served with the
+    classification the compiler derives from the packaged observations."""
+    from boomi_mcp.compiler.process_ir.connector_capabilities import (
+        REST_FAMILY,
+        lookup_capability,
+    )
+
+    assert CONNECTOR_CALL_CAPABILITIES_V1[(REST_FAMILY, action.casefold())].retry_safety == "unverified"
+    assert lookup_capability(REST_FAMILY, action).retry_safety == "conditionally_idempotent"
+    (row,) = [
+        row
+        for row in connector_capability_rows()
+        if (row["family"], row["action"]) == (REST_FAMILY, action)
+    ]
+    assert row["replay_classification"] == "conditionally_idempotent"
+    assert (row["input_documents"], row["output_documents"], row["side_effect"]) == (
+        "documents_required", True, "write")
+    assert f"{REST_FAMILY} {action}" in ids_of("connector_action")
+
+
+def test_connector_action_entries_carry_the_derived_endpoint_roles():
+    """#189. A row is tagged ``source`` only when it runs with no inbound documents
+    and produces output; every row is a ``target`` and a ``connector_call``. The
+    source and target node entries link exactly the rows their role admits."""
+    from boomi_mcp.compiler.process_ir.connector_capabilities import endpoint_roles_for
+
+    actions = [e for e in entries() if e.entry_type == "connector_action"]
+    rows = {"{0} {1}".format(r["family"], r["action"]): r for r in connector_capability_rows()}
+    assert {e.subject for e in actions} == set(rows)
+    sources = set()
+    for entry in actions:
+        row = rows[entry.subject]
+        expected = ("connector_call",) + endpoint_roles_for(
+            row["input_documents"], row["output_documents"])
+        assert tuple(entry.node_kinds) == expected, entry.subject
+        if "source" in expected:
+            sources.add(entry.contract_entry_id)
+    assert sources and len(sources) < len(actions)  # non-vacuity: both kinds exist
+    by_id = {e.contract_entry_id: e for e in entries()}
+    all_actions = {e.contract_entry_id for e in actions}
+    for kind, expected in (("source", sources), ("target", all_actions),
+                           ("connector_call", all_actions)):
+        linked = {i for i in by_id["node." + kind].related_entry_ids if i in all_actions}
+        assert linked == expected, kind
+
+
 def test_retry_rules_reproduce_the_shipped_fail_closed_rule():
     """Stated as SHIPPED, including the part callers get wrong.
 

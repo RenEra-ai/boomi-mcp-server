@@ -1,0 +1,423 @@
+"""#189: one connector capability authority for both dialects.
+
+A ``source``/``target`` endpoint is admitted only by the closed allowlist a
+``connector_call`` is checked against (``CONNECTOR_CALL_CAPABILITIES_V1``):
+
+* a ``source`` needs a row that runs with no inbound documents
+  (``accepts_input == "none_or_documents"``) AND produces output;
+* a ``target`` needs only a row.
+
+Anything else is refused with ``PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED``
+at the endpoint's ``/operation_ref``, with the same code and pointer from
+``parse_and_compile_process_ir_v1``, ``compile_process_ir_v1`` and
+``compile_process_ir_model_v1`` (the #178 pair), and with the same cause through
+the public typed plan and compile route.
+
+The compiler-level symbols here are SYNTHETIC resolved symbols: they carry the
+family and action a real operation symbol carries after resolution, under
+sentinel component ids. The public-route cases author created REST components,
+whose family and action the route itself resolves.
+"""
+
+from __future__ import annotations
+
+import copy
+import sys
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import pytest
+
+_HERE = Path(__file__).resolve().parent
+_src = str(_HERE.parent / "src")
+if _src not in sys.path:
+    sys.path.insert(0, _src)
+sys.path.insert(0, str(_HERE))
+
+from _m12_11_support import APPLIABLE_CONN, APPLIABLE_OP  # noqa: E402
+from boomi_mcp.categories.integration_builder import build_integration_action  # noqa: E402
+from boomi_mcp.compiler.process_ir import (  # noqa: E402
+    ComponentSymbolV1,
+    ProcessIRCompileError,
+    SymbolTableV1,
+    compile_process_ir_v1,
+    lower_cfg_to_emission_plan,
+    lower_process_ir_to_cfg,
+    parse_and_compile_process_ir_v1,
+)
+from boomi_mcp.compiler.process_ir import connector_capabilities as capabilities  # noqa: E402
+from boomi_mcp.compiler.process_ir.connector_capabilities import (  # noqa: E402
+    CONNECTOR_CALL_CAPABILITIES_V1,
+    DATABASE_FAMILY,
+    REST_FAMILY,
+    SOAP_FAMILY,
+    endpoint_roles_for,
+    lookup_capability,
+)
+from boomi_mcp.compiler.process_ir.contracts import LISTENER_CONNECTOR_TYPES  # noqa: E402
+from boomi_mcp.compiler.process_ir.pipeline import compile_process_ir_model_v1  # noqa: E402
+from boomi_mcp.errors import (  # noqa: E402
+    PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED,
+    PROCESS_IR_CAPABILITY_UNSUPPORTED,
+)
+from boomi_mcp.models.authoring_workflow import (  # noqa: E402
+    AuthoringRequestV1,
+    ProcessIRAuthoringIntentV1,
+)
+from boomi_mcp.models.process_component import (  # noqa: E402
+    ProcessAuthoringUnitV1,
+    ProcessComponentEnvelopeV1,
+)
+from boomi_mcp.models.process_ir import parse_process_ir_v1  # noqa: E402
+from test_issue_158_listener_deployment import (  # noqa: E402,F401
+    _ApplyBoundary,
+    _cause_codes,
+    _no_live_metadata_queries,
+    _registry_restored,
+)
+
+_CODE = PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED
+_STOP = {"kind": "stop"}
+
+
+def _source(op="src_op", conn="src_conn"):
+    return {"kind": "source", "connection_ref": "$ref:" + conn, "operation_ref": "$ref:" + op}
+
+
+def _target(op="tgt_op", conn="tgt_conn"):
+    return {"kind": "target", "connection_ref": "$ref:" + conn, "operation_ref": "$ref:" + op}
+
+
+def _doc(*steps):
+    return {"version": "1", "body": {"kind": "sequence", "steps": list(steps)}}
+
+
+def _linear(source_pair, target_pair):
+    return _doc(_source(), _target(), _STOP), _symbols(src_op=source_pair, tgt_op=target_pair)
+
+
+def _symbols(**operations):
+    """Resolved symbols: one connection per operation, the operation carrying its pair."""
+    symbols = []
+    for op_key, (family, action) in sorted(operations.items()):
+        conn_key = op_key.replace("_op", "_conn")
+        symbols.append(
+            ComponentSymbolV1(
+                ref="$ref:" + conn_key, component_id=conn_key, component_type="connector-settings"
+            )
+        )
+        symbols.append(
+            ComponentSymbolV1(
+                ref="$ref:" + op_key,
+                component_id=op_key,
+                component_type="connector-action",
+                connector_type=family,
+                action_type=action,
+            )
+        )
+    return SymbolTableV1(symbols=tuple(symbols))
+
+
+def _three_entries(payload, symbols):
+    """(code, phase, path) per diagnostic from each compile entry; asserted equal."""
+    results = []
+    for entry in ("parse_and_compile", "model", "model_v1"):
+        try:
+            if entry == "parse_and_compile":
+                parse_and_compile_process_ir_v1(payload, symbols)
+            elif entry == "model":
+                compile_process_ir_v1(parse_process_ir_v1(payload), symbols)
+            else:
+                compile_process_ir_model_v1(parse_process_ir_v1(payload), symbols)
+        except ProcessIRCompileError as exc:
+            results.append(tuple((d.code, d.phase, d.path) for d in exc.diagnostics))
+        else:
+            results.append(())
+    assert results[0] == results[1] == results[2], results
+    return results[0]
+
+
+def _refused_at(payload, symbols, path):
+    assert _three_entries(payload, symbols) == ((_CODE, "reference_resolution", path),)
+
+
+_REST_GET = (REST_FAMILY, "GET")
+_REST_POST = (REST_FAMILY, "POST")
+_DB_GET = (DATABASE_FAMILY, "Get")
+
+# ---------------------------------------------------------------------------
+# The role rule
+# ---------------------------------------------------------------------------
+
+
+def test_the_role_rule_is_derived_from_the_two_row_facts():
+    assert endpoint_roles_for("none_or_documents", True) == ("source", "target")
+    assert endpoint_roles_for("none_or_documents", False) == ("target",)
+    assert endpoint_roles_for("documents_required", True) == ("target",)
+    assert endpoint_roles_for("documents_required", False) == ("target",)
+
+
+def test_put_and_delete_are_downstream_only_writes_whose_replay_is_derived():
+    for action in ("PUT", "DELETE"):
+        table = CONNECTOR_CALL_CAPABILITIES_V1[(REST_FAMILY, action.casefold())]
+        assert (table.accepts_input, table.produces_output, table.side_effect) == (
+            "documents_required", True, "write")
+        assert table.retry_safety == "unverified"
+        # The packaged PUT/DELETE observations derive the served classification.
+        assert lookup_capability(REST_FAMILY, action).retry_safety == "conditionally_idempotent"
+
+
+# ---------------------------------------------------------------------------
+# Sources
+# ---------------------------------------------------------------------------
+
+_REFUSED_SOURCES = [
+    pytest.param(("officialboomi-X9999Z-openapi-prod", "GET"), id="oem_openapi_read"),
+    pytest.param((DATABASE_FAMILY, "Send"), id="database_send"),
+    pytest.param((REST_FAMILY, "POST"), id="rest_post"),
+    pytest.param((REST_FAMILY, "PATCH"), id="rest_patch"),
+    pytest.param((REST_FAMILY, "PUT"), id="rest_put"),
+    pytest.param((REST_FAMILY, "DELETE"), id="rest_delete"),
+    pytest.param(("invented_family_189", "Fetch"), id="invented_family"),
+    pytest.param(("jms", "Listen"), id="queue_listen"),
+] + [
+    pytest.param((spelling, "Listen"), id="wss_listen_" + spelling.replace(" ", "_"))
+    for spelling in sorted(LISTENER_CONNECTOR_TYPES)
+]
+
+
+@pytest.mark.parametrize("pair", _REFUSED_SOURCES)
+def test_a_source_without_an_admitting_row_is_refused_at_its_operation_ref(pair):
+    payload, symbols = _linear(pair, _REST_POST)
+    _refused_at(payload, symbols, "/body/steps/0/operation_ref")
+
+
+def test_the_oem_read_feeding_a_rest_post_is_refused_on_the_source():
+    """The measured probe: OEM/OpenAPI read -> REST POST compiled with zero diagnostics."""
+    payload, symbols = _linear(("officialboomi-X9999Z-openapi-prod", "GET"), _REST_POST)
+    _refused_at(payload, symbols, "/body/steps/0/operation_ref")
+
+
+@pytest.mark.parametrize("pair", [_REST_GET, _DB_GET, (SOAP_FAMILY, "EXECUTE")],
+                         ids=["rest_get", "database_get", "soap_execute"])
+def test_the_entry_rows_are_admitted_as_sources(pair):
+    payload, symbols = _linear(pair, _REST_POST)
+    assert _three_entries(payload, symbols) == ()
+
+
+@pytest.mark.parametrize("conjunct", ["accepts_input", "produces_output"])
+def test_each_source_conjunct_refuses_on_its_own(monkeypatch, conjunct):
+    """Non-vacuity: flip ONE fact of an admitted entry row and the source is refused."""
+    key = (DATABASE_FAMILY, "get")
+    row = CONNECTOR_CALL_CAPABILITIES_V1[key]
+    changed = row.model_copy(update=(
+        {"accepts_input": "documents_required"} if conjunct == "accepts_input"
+        else {"produces_output": False}))
+    table = dict(CONNECTOR_CALL_CAPABILITIES_V1)
+    table[key] = changed
+    monkeypatch.setattr(capabilities, "CONNECTOR_CALL_CAPABILITIES_V1", table)
+    payload, symbols = _linear(_DB_GET, _REST_POST)
+    _refused_at(payload, symbols, "/body/steps/0/operation_ref")
+
+
+def test_a_wss_listen_source_no_longer_raises_the_generic_capability_code():
+    payload, symbols = _linear(("wss", "Listen"), _REST_POST)
+    codes = {code for code, _phase, _path in _three_entries(payload, symbols)}
+    assert PROCESS_IR_CAPABILITY_UNSUPPORTED not in codes
+    assert codes == {_CODE}
+
+
+# ---------------------------------------------------------------------------
+# Targets
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "key", sorted(CONNECTOR_CALL_CAPABILITIES_V1), ids=lambda key: "{0}_{1}".format(*key))
+def test_every_registered_row_is_admitted_as_a_target(key):
+    row = CONNECTOR_CALL_CAPABILITIES_V1[key]
+    payload, symbols = _linear(_DB_GET, (row.family, row.action))
+    assert _three_entries(payload, symbols) == ()
+
+
+@pytest.mark.parametrize("pair", [
+    pytest.param((REST_FAMILY, "OPTIONS"), id="rest_options"),
+    pytest.param(("officialboomi-X9999Z-openapi-prod", "POST"), id="oem_openapi_write"),
+    pytest.param(("invented_family_189", "Push"), id="invented_family"),
+    pytest.param(("wss", "Listen"), id="wss_listen"),
+])
+def test_a_target_without_a_row_is_refused_at_its_operation_ref(pair):
+    payload, symbols = _linear(_DB_GET, pair)
+    _refused_at(payload, symbols, "/body/steps/1/operation_ref")
+
+
+# ---------------------------------------------------------------------------
+# Branch legs, the passthrough root and the Decision true arm
+# ---------------------------------------------------------------------------
+
+
+def _branch(*terminal_ops):
+    return {"kind": "branch", "legs": [
+        {"steps": [], "terminal": _target(op, op.replace("_op", "_conn"))} for op in terminal_ops
+    ]}
+
+
+def test_branch_leg_targets_admit_put_and_delete_and_refuse_an_unregistered_verb():
+    symbols = _symbols(src_op=_DB_GET, put_op=(REST_FAMILY, "PUT"),
+                       delete_op=(REST_FAMILY, "DELETE"), bad_op=(REST_FAMILY, "OPTIONS"))
+    admitted = _doc(_source(), _branch("put_op", "delete_op"))
+    assert _three_entries(admitted, symbols) == ()
+    refused = _doc(_source(), _branch("put_op", "bad_op", "delete_op"))
+    _refused_at(refused, symbols, "/body/steps/1/legs/1/terminal/operation_ref")
+
+
+def test_passthrough_root_branch_leg_targets_pass_through_the_same_check():
+    symbols = _symbols(put_op=(REST_FAMILY, "PUT"), post_op=_REST_POST,
+                       bad_op=("invented_family_189", "Push"))
+    entry = {"kind": "passthrough", "label": "Receive"}
+    admitted = _doc(entry, _branch("put_op", "post_op"))
+    assert _three_entries(admitted, symbols) == ()
+    refused = _doc(entry, _branch("bad_op", "post_op"))
+    _refused_at(refused, symbols, "/body/steps/1/legs/0/terminal/operation_ref")
+
+
+def _decision_with_target(op):
+    static = {"static_value": "a", "value_type": "static"}
+    return {
+        "kind": "decision",
+        "comparison": "equals",
+        "left": static,
+        "right": dict(static, static_value="b"),
+        "true_arm": {"steps": [], "terminal": _target(op, op.replace("_op", "_conn"))},
+        "false_arm": {"steps": [], "terminal": _STOP},
+    }
+
+
+def test_a_decision_true_arm_target_passes_through_the_same_check():
+    symbols = _symbols(src_op=_DB_GET, put_op=(REST_FAMILY, "PUT"),
+                       bad_op=(REST_FAMILY, "OPTIONS"))
+    assert _three_entries(_doc(_source(), _decision_with_target("put_op")), symbols) == ()
+    _refused_at(_doc(_source(), _decision_with_target("bad_op")), symbols,
+                "/body/steps/1/true_arm/terminal/operation_ref")
+
+
+# ---------------------------------------------------------------------------
+# Parsing stays structural; lowering serves the same diagnostic as a backstop
+# ---------------------------------------------------------------------------
+
+
+def test_bare_parsing_accepts_the_structurally_valid_negatives():
+    payload, _symbols_unused = _linear((REST_FAMILY, "POST"), (REST_FAMILY, "OPTIONS"))
+    parse_process_ir_v1(payload)
+
+
+def test_direct_lowering_serves_the_identical_diagnostic():
+    payload, symbols = _linear(_DB_GET, (REST_FAMILY, "OPTIONS"))
+    cfg = lower_process_ir_to_cfg(parse_process_ir_v1(payload))
+    with pytest.raises(ProcessIRCompileError) as excinfo:
+        lower_cfg_to_emission_plan(cfg, symbols)
+    assert [(d.code, d.phase, d.path) for d in excinfo.value.diagnostics] == [
+        (_CODE, "reference_resolution", "/body/steps/1/operation_ref")]
+
+
+# ---------------------------------------------------------------------------
+# PUT and DELETE as downstream connector calls
+# ---------------------------------------------------------------------------
+
+
+def _call_symbols(action):
+    return SymbolTableV1(symbols=(
+        ComponentSymbolV1(ref="$ref:rconn", component_id="rconn",
+                          component_type="connector-settings", connector_type=REST_FAMILY),
+        ComponentSymbolV1(ref="$ref:get_op", component_id="get_op",
+                          component_type="connector-action", connector_type=REST_FAMILY,
+                          action_type="GET", connection_ref="$ref:rconn"),
+        ComponentSymbolV1(ref="$ref:call_op", component_id="call_op",
+                          component_type="connector-action", connector_type=REST_FAMILY,
+                          action_type=action, connection_ref="$ref:rconn"),
+    ))
+
+
+@pytest.mark.parametrize("action", ["PUT", "DELETE"])
+def test_put_and_delete_compile_as_downstream_connector_calls(action):
+    payload = _doc({"kind": "connector_call", "operation_ref": "$ref:get_op"},
+                   {"kind": "connector_call", "operation_ref": "$ref:call_op"}, _STOP)
+    assert _three_entries(payload, _call_symbols(action)) == ()
+
+
+@pytest.mark.parametrize("action", ["PUT", "DELETE"])
+def test_put_and_delete_cannot_be_the_entry_connector_call(action):
+    """Downstream only: as the entry call there is no inbound document to consume."""
+    payload = _doc({"kind": "connector_call", "operation_ref": "$ref:call_op"}, _STOP)
+    codes = {code for code, _phase, _path in _three_entries(payload, _call_symbols(action))}
+    assert codes == {"PROCESS_IR_SEMANTIC_CARDINALITY_MISMATCH"}, codes
+
+
+# ---------------------------------------------------------------------------
+# The public typed route: plan and compile carry the same cause
+# ---------------------------------------------------------------------------
+
+
+def _rest_op(key, method):
+    op = copy.deepcopy(APPLIABLE_OP)
+    op.update(key=key, name="I189 " + key)
+    op["config"].update(component_name="I189 " + key, method=method)
+    return op
+
+
+def _typed_request(source_method, target_method):
+    components = (APPLIABLE_CONN, _rest_op("src", source_method), _rest_op("dst", target_method))
+    doc = _doc(
+        {"kind": "source", "connection_ref": "$ref:conn", "operation_ref": "$ref:src"},
+        {"kind": "target", "connection_ref": "$ref:conn", "operation_ref": "$ref:dst"},
+        _STOP,
+    )
+    unit = ProcessAuthoringUnitV1(
+        envelope=ProcessComponentEnvelopeV1(
+            component_key="root", name="I189 Root", action="create",
+            depends_on=("conn", "src", "dst")),
+        process_ir=parse_process_ir_v1(doc),
+    )
+    return AuthoringRequestV1(intent=ProcessIRAuthoringIntentV1(
+        integration_name="I189 Integration", units=(unit,), components=components,
+    )).model_dump(mode="json")
+
+
+def _plan_and_compile(raw):
+    boundary = _ApplyBoundary()
+    with boundary.installed():
+        planned = build_integration_action(
+            MagicMock(), "qa_profile", "plan", config={"authoring_request": raw})
+        compiled = build_integration_action(
+            MagicMock(), "qa_profile", "compile", config={"authoring_request": raw})
+    assert boundary.created == [] and boundary.executed == {}
+    return planned, compiled
+
+
+def _capability_items(result):
+    payload = result.get("authoring_result") or {}
+    return [item for item in payload.get("errors") or ()
+            if _CODE == item.get("code") or _CODE in (item.get("cause_codes") or ())]
+
+
+@pytest.mark.parametrize("source_method,target_method,pointer", [
+    pytest.param("POST", "PUT", "/body/steps/0/operation_ref", id="rest_post_source"),
+    pytest.param("GET", "OPTIONS", "/body/steps/1/operation_ref", id="rest_options_target"),
+])
+def test_typed_plan_and_compile_refuse_with_the_same_cause_and_pointer(
+        source_method, target_method, pointer):
+    planned, compiled = _plan_and_compile(_typed_request(source_method, target_method))
+    assert "PROCESS_COMPONENT_AUTHORING_UNIT_REQUIRED" not in _cause_codes(planned)
+    plan_items = _capability_items(planned)
+    compile_items = _capability_items(compiled)
+    assert plan_items and compile_items, (_cause_codes(planned), _cause_codes(compiled))
+    assert {item.get("path") for item in plan_items} == {pointer}, plan_items
+    assert {item.get("path") for item in compile_items} == {pointer}, compile_items
+    assert {item.get("code") for item in compile_items} == {"AUTHORING_COMPILE_BLOCKED"}
+    assert not (compiled.get("authoring_result") or {}).get("artifact_bundle")
+
+
+def test_typed_plan_admits_a_rest_put_target():
+    planned, compiled = _plan_and_compile(_typed_request("GET", "PUT"))
+    assert planned["authoring_result"]["validation_report"]["is_valid"] is True, _cause_codes(planned)
+    assert compiled["_success"] is True, _cause_codes(compiled)

@@ -110,15 +110,18 @@ def components(process_kind=None):
             connector_type="database",
             action_type="GET",
         ),
+        # #189: the target was `http`/`SEND`, a pair the capability table never
+        # listed and the endpoint dialect admitted only because it did not read
+        # the table. The specimen now targets a registered pair, REST POST.
         component(
-            "api_conn", "connector-settings", "M12.11 API Conn", connector_type="http"
+            "api_conn", "connector-settings", "M12.11 API Conn", connector_type="rest"
         ),
         component(
             "api_op",
             "connector-operation",
             "M12.11 API Op",
-            connector_type="http",
-            action_type="SEND",
+            connector_type="rest",
+            action_type="POST",
         ),
     )
 

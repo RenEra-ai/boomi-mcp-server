@@ -135,7 +135,14 @@ Sequence rules (local/structural — the CFG-aware checks are #137/#143):
   `return_documents`. Every `map_ref` must be immediately followed by a `connector_call` (so each map
   is *bracketed* by calls, which is what makes the compiler's profile-continuity check total). Mixing
   it with `source`/`target` or `process_call` is rejected. Legacy `source`/`target` and `process_call`
-  sequences take exactly the paths they did before #140.
+  sequences keep the shapes they had before #140, with one change made by #189: a `source`/`target`
+  endpoint's resolved (family, action) is admitted by the same closed capability allowlist a
+  `connector_call` is checked against. A `source` opens the process, so it needs a row that runs with
+  no inbound documents and produces documents; a `target` needs any row. Anything else is refused with
+  `PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED` at the endpoint's `operation_ref` —
+  `/body/steps/{i}/operation_ref` for a root step, `/body/steps/{i}/legs/{j}/terminal/operation_ref`
+  for a Branch-leg target and `/body/steps/{i}/true_arm/terminal/operation_ref` for a Decision
+  true-arm target — identically from every compile entry and from typed plan.
 
 ### 3a. `connector_call` — the #140 node
 
@@ -583,8 +590,10 @@ names rather than pick one meaning and silently redefine the flag.
 - **#137** owns the compiler CFG + lowering contracts consuming these models (shipped dark —
   see [PROCESS_IR_COMPILER_V1](PROCESS_IR_COMPILER_V1.md); it adds the `PROCESS_IR_SEMANTIC_*`
   and `PROCESS_IR_COMPILE_*` families and rejected listener entry with #136's
-  `PROCESS_IR_CAPABILITY_UNSUPPORTED` until #158 added the `listener` node — the refusal still
-  stands for a WSS family arriving as a `source`); **#138** the
+  `PROCESS_IR_CAPABILITY_UNSUPPORTED` until #158 added the `listener` node — a Listen operation
+  arriving as a `source` is still refused, since #189 under
+  `PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED` at its `operation_ref`, because no Listen action
+  has a capability row); **#138** the
   verified emitter registry; **#139** the production legacy adapters (including the legacy
   config-root leniency — inventory §2.7 — which #136 deliberately does NOT tighten); **#141/#142**
   the gated control-flow/error-handling capabilities; **#143** CFG-aware semantic validation.

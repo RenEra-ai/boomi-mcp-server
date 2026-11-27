@@ -1244,7 +1244,9 @@ registry stays at 17 keys (ConnectorCall reuses the two existing connector regis
 pre-existing XML golden is byte-identical; the only regenerated fixture is
 `tests/fixtures/process_ir/process_ir_v1.schema.json`, which gains the new node.
 
-**Capability matrix (closed allowlist — everything else fails closed by absence).**
+**Capability matrix (closed allowlist — everything else fails closed by absence).** *Historical, as
+landed by #140: #159 added REST `POST`, and #189 added REST `PUT` and `DELETE` and extended the same
+allowlist to `source`/`target` endpoints — see "#189 M12.26" at the end of this document.*
 
 | Family | Action | Status | Evidence |
 |---|---|---|---|
@@ -3310,3 +3312,48 @@ map between calls is refused `PROFILE_MISMATCH` by the map pair check's absent-p
 map was before #184 published the facts. No active golden moved, and no request in the six batch-30
 blast corpora changed a byte of its replayed row (89,444 requests: none carries a reused root or a
 raw-XML component). Served text moved — the `node.process_call` paragraph, the composed subprocess-inspection rule and the subprocess-declaration model — and its new witnesses added packaged corpus inputs (the corpus now also records a resolver call's reused roots); the #149 legacy-reachability inventory moved in five served artifacts, and its §11.2, §11.3 and §11.4 site tables were re-emitted for shifted baseline line numbers only. Revisions after batch 31: `capability_revision` `sha256:afb36aa9…`, `compiler_revision` `sha256:6a2a1cf9…` and `schema_revision` `sha256:30d3b79c…`. **Correction batch 32 (wave review evaluation 3)** closed the two P2 findings of the wave review over `cbab28f..c4a711e`, two more instances of the class batch 31 fixed: a fact derived from a canonical root's SUBMITTED body where the process that runs is a different one. First, two canonical roots updating one existing process both write it, and apply writes them in its own order: the last write is the stored process, byte for byte the bytes a request carrying only that writer stores (measured through the public route), so a parent calling the first writer was admitted on a discarded body; the collision itself was already accepted at `cbab28f`, where nothing derived from it. The roots now join the component write-conflict check (`build_symbol_table(processes=…)`, through `canonical_root_participants`, which hands a root to the binding readers the way `_execute_canonical_process` treats it: never `reference_only`, every update a write, a create reused by `_will_reuse_at_apply`), so two specs, roots or supporting components, naming one existing component one of them writes are refused `INTEGRATION_COMPONENT_WRITE_CONFLICT` with the supporting specs' served text, on the raw apply's pre-write pass and on the typed plan and compile. Second, a typed build compiles a plan for a root apply reuses, and its standalone-entry record described the submitted body (`derived: true`), so `orchestrate_deploy` permitted a direct test run or a schedule of a stored process that may need a caller. ONE authority now answers which roots' submitted body is not the process that runs, `canonical_roots_not_run_as_submitted` (apply's reuse answer plus the write conflicts over components and roots, over apply's own binding), and every consumer reads it: the resolver's `opaque_roots` (no row for a call to such a root, no declared summary of it, and — the sibling the sweep found, pre-existing since the child contracts — no entry state seeded in a callee by a call such a root makes, in the derivation and in the #154 declaration channel), `resolve_root_context` and `derive_root_capabilities` (REQUIRED `opaque_roots`), and the build records of both routes, which record such a root as `derived: False, submitted_body_runs: False`. Orchestration refuses a direct run of one whose submitted body is passthrough as unrecorded in both runs, and for any other submitted body reads the stored start in the real run (as #158 confirms a reused listener) and refuses a passthrough, unreadable or start-less one before anything is packaged; a dry run reads nothing. A source-derived sweep (`test_every_consumer_of_a_submitted_body_fact_reads_it_through_the_authority`) pins every site that reads, builds, records or routes such a fact to a disposition and every call handing roots to a consumer to the authority. The batch also closes QA-184-w-r32-02, a regression batch 31 introduced: a component submitted as raw `config.xml` stated no profile, and the cache-write check runs only where the cache states one, so a `cache_put` into a raw-XML document cache was admitted unchecked (at `c894120` it was refused only because the ignored structured fields happened to disagree, and admitted where they agreed). The symbol now carries the distinction from the one predicate: `ComponentSymbolV1.profiles_unknown` (`True` or `None`, a new optional symbol field), set by `_profile_facts` from `submits_raw_component_xml` for a written map, cache or operation (a raw-XML listener the resolution snapshot read keeps the snapshot's facts), read through `contracts.profiles_unknown`. An UNKNOWN profile matches nothing: a cache write into such a cache is refused `PROFILE_MISMATCH` at its `/cache_ref` (and a staged caller's documents record no requirement it could discharge), a connector call whose operation's profile is unknown is judged wherever a declared input would be and refused against cached content, and a map, a listener and an unknown output already failed closed on the absent ref such a component carries. A structured cache declaring no profile is absent, not unknown, and keeps its verdict. A second source-derived sweep (`test_every_profile_consumer_has_an_unknown_disposition`) pins every site that reads, sets or routes a component's profile fact, and the `PROCESS_IR_SEMANTIC_PROFILE_MISMATCH` message, remediation and summary now say a component submitted as raw `config.xml` states no profile, so a profile-checked step beside it is refused (unconditionally: a finding does not carry its cause). No active golden moved, no test of the #153, #158 and `orchestrate_deploy` suites moved a verdict, and no request in the six batch-30 blast corpora changed a byte of its replayed row (89,444 requests). Served text moved — the `node.process_call` paragraph and the `PROFILE_MISMATCH` message, remediation and summary — and the new witnesses added packaged corpus inputs; the #149 legacy-reachability inventory moved in five served artifacts, and its §11.2, §11.3 and §11.4 site tables were re-emitted for shifted baseline line numbers only. Revisions after batch 32: `capability_revision` `sha256:381792b1…`, `compiler_revision` `sha256:c5072c8e…` and `schema_revision` `sha256:30d3b79c…` (unchanged).
+
+## #189 M12.26 — one connector capability authority for both dialects
+
+**The closure.** Before #189 a `source`/`target` endpoint was lowered from its operation symbol without
+consulting `CONNECTOR_CALL_CAPABILITIES_V1`: the only refusal on that arm was a `source` whose family
+was one of the hand-listed Web Services Server spellings. So an OEM/OpenAPI read, a queue-family
+Listen, a database Send as a `source`, a REST write verb as a `source` and an invented family all
+compiled as endpoints while the same operations were refused as a `connector_call`. The endpoint arm
+now reads the same table, through one rule derived from the row
+(`connector_capabilities.endpoint_roles_for`):
+
+- a `source` needs a row that accepts `none_or_documents` (the entry placement) and produces output;
+- a `target` needs a row.
+
+Anything else is refused with `PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED` at the endpoint's
+`/operation_ref`, identically from `parse_and_compile_process_ir_v1`, `compile_process_ir_v1` /
+`compile_process_ir_model_v1` and typed plan ([PROCESS_IR_COMPILER_V1](PROCESS_IR_COMPILER_V1.md) §10a,
+*Endpoint admission*). The listener spelling check left lowering; a Listen source of any family is now
+refused by the missing-row rule, so a Web Services Server Listen source moved from
+`PROCESS_IR_CAPABILITY_UNSUPPORTED` at the node path to the action code at `/operation_ref`.
+`LISTENER_CONNECTOR_TYPES` stays: it is a served-revision input and the legacy sync-pipeline adapter's
+refusal.
+
+**Rows added.** REST `PUT` and REST `DELETE`, downstream only (`documents_required`, produces output,
+write, table retry safety `unverified`, derived `conditionally_idempotent` from the packaged replay
+observations; the DELETE capture was taken in a different account scope). Both verbs were already
+served as plain `target` methods by `database_to_api_sync`, fan-out 2.0.0 and `http_listener_to_rest`;
+by owner decision of 2026-11-26 they stay served. No PUT or DELETE operation grant is packaged. The
+dead-letter method note of `database_to_api_sync` is derived from the registry and now states that the
+guarded call supports every `target.method`.
+
+**Census.** Every retained endpoint pair is discovered — from the production recipe registry over each
+recipe's full REST method vocabulary, the direct-unit import draft, the endpoint examples under
+`examples/authoring`, `examples/m8` and `examples/m11`, and the frozen XML of every active survivor
+golden — and carries exactly one disposition in `tests/fixtures/process_ir/endpoint_action_dispositions.json`
+(`registered-with-evidence`, `retired-with-rationale`, `compatibility-only`), enforced two-way by
+`tests/test_process_ir_endpoint_census.py`. Every module of `src/boomi_mcp` that constructs an endpoint
+node is named there with its census route. All discovered pairs fall inside the eight rows; the only
+active survivor carrying PUT is `golden-000002` (legacy-rendered, so it is not a canonical PUT witness)
+and none carries DELETE. The formerly admitted bypasses are recorded as retired rows.
+
+**Not changed.** Active goldens are byte-identical. Endpoint stream profiles are still not checked (a
+`source` hands on an unknown stream, and a subtree that reaches only a `target` is walked unchecked):
+that is #201's. Closing #189 does not establish endpoint profile compatibility. Handoff: #163 measures
+on this changed lowering before #160's deletion starts.

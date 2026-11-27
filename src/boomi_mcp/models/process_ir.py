@@ -4270,10 +4270,9 @@ _REMEDIATION = {
     PROCESS_IR_CAPABILITY_UNSUPPORTED: (
         # SELF-184-37. A root sequence's mixing refusal is served under this code
         # (`process_call_root_verdict`), so a sentence names the gate and its
-        # remedy. The compiler also raises the code for one rule the parser cannot
-        # see, a listener-family operation resolved on a source step
-        # (`lowering`), so the last sentence covers that. One text, served by both
-        # tables.
+        # remedy. One text, served by both tables. (#189 removed the compiler's
+        # listener-source rule under this code; that case is now an action
+        # refusal at the endpoint's operation_ref.)
         "The referenced construct is capability-gated or unsupported in ProcessIR v1. "
         "Fetch its published state with "
         "get_schema_template(schema_name='process_ir_authoring', category='capability') — "
@@ -4281,11 +4280,7 @@ _REMEDIATION = {
         "different design. "
         "In a root sequence this code also refuses a process_call on one path with a "
         "connector step, because process_call_connector_mixing is gated; to author the "
-        "flow now, move the connector work to its own path, or into the called process. "
-        "When the plan compiles, a Web Services Server operation authored as a source "
-        "step is refused under this code as well: author it as the process's listener "
-        "entry, described at "
-        "get_schema_template(schema_name='process_ir_authoring', node_kind='listener')."
+        "flow now, move the connector work to its own path, or into the called process."
     ),
     PROCESS_IR_SCHEMA_BRANCH_CARDINALITY: (
         "A Branch must declare between 2 and 25 legs (the platform's documented bound)."

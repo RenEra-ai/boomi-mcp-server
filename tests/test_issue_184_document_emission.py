@@ -2610,6 +2610,27 @@ def _profile_mismatch_request():
     return _typed_request(doc, components, [spec["key"] for spec in components])
 
 
+def _endpoint_request(source_key, target_key):
+    """#189: a typed source -> target -> stop root over created REST and WSS operations."""
+    def rest_op(key, method):
+        return {"key": key, "type": "connector-action", "name": key, "action": "create",
+                "depends_on": ["conn"], "config": {
+                    "component_type": "connector-action", "connector_type": "rest",
+                    "operation_mode": "execute", "component_name": key,
+                    "connection_ref_key": "conn", "method": method, "path": "/v1/things"}}
+
+    components = [
+        {"key": "conn", "type": "connector-settings", "name": "conn", "action": "create",
+         "config": {"connector_type": "rest", "component_name": "conn",
+                    "base_url": "https://orders.example.invalid", "auth": "NONE"}},
+        _WSS_LISTEN, rest_op("post_op", "POST"), rest_op("put_op", "PUT"),
+    ]
+    doc = _doc({"kind": "source", "connection_ref": "$ref:conn", "operation_ref": "$ref:" + source_key},
+               {"kind": "target", "connection_ref": "$ref:conn", "operation_ref": "$ref:" + target_key},
+               _STOP)
+    return _typed_request(doc, components, [spec["key"] for spec in components])
+
+
 def _check_semantic_witnesses():
     from boomi_mcp.compiler.process_ir import diagnostics
     from boomi_mcp.compiler.process_ir.semantic_validation import findings
@@ -2620,6 +2641,11 @@ def _check_semantic_witnesses():
         ("wss source step",
          _typed_request(_doc({"kind": "connector_call", "operation_ref": "$ref:wss_op"}, _STOP),
                         [_WSS_LISTEN], ["wss_op"]),
+         PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED, "/body/steps/0/operation_ref"),
+        # #189: the endpoint dialect reads the same capability table.
+        ("wss source endpoint", _endpoint_request("wss_op", "post_op"),
+         PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED, "/body/steps/0/operation_ref"),
+        ("rest post source endpoint", _endpoint_request("post_op", "put_op"),
          PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED, "/body/steps/0/operation_ref"),
     )
     for label, raw, code, pointer in cases:

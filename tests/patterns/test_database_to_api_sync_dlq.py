@@ -588,11 +588,11 @@ def test_l1_catch_notify_refusals_point_at_the_field_the_schema_names():
         assert error["loc"] == ("reliability", "catch_notify", field)
 
 
-def test_l1_dlq_limitations_state_the_guarded_method_refusal():
-    """#159 S3 (AR1-13): with a dead-letter cache the send is a guarded connector
-    call, so PUT and DELETE (accepted by the input schema) are refused at compile.
-    The served limitation names exactly the methods the connector-call registry
-    refuses for a guarded call, derived from it."""
+def test_l1_dlq_note_states_every_method_is_guardable():
+    """#159 S3 (AR1-13), rewritten by #189: with a dead-letter cache the send is a
+    guarded connector call. #189 registered REST PUT and DELETE, so every method
+    the input schema accepts has a row, and the served limitation — DERIVED from
+    the connector-call registry — says so instead of naming a refused method."""
     from boomi_mcp.compiler.process_ir.connector_capabilities import (
         CONNECTOR_CALL_CAPABILITIES_V1,
         REST_FAMILY,
@@ -602,8 +602,40 @@ def test_l1_dlq_limitations_state_the_guarded_method_refusal():
 
     methods = DbToApiTargetV1.model_fields["method"].annotation.__args__
     supported = {a.upper() for f, a in CONNECTOR_CALL_CAPABILITIES_V1 if f == REST_FAMILY}
-    refused = [m for m in methods if m not in supported]
-    assert refused  # non-vacuity: the schema accepts methods the registry does not
+    assert set(methods) <= supported
     (note,) = [t for t in _DB_TO_API_GUIDANCE["limitations"] if "guarded connector call" in t]
-    assert "target.method " + ", ".join(refused) in note
+    assert note.endswith("which supports every target.method: " + ", ".join(sorted(methods)) + ".")
+    assert "PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED" not in note
+    assert "without a dead-letter cache is accepted" not in note
+
+
+def test_l1_dlq_note_for_a_refused_method_covers_both_arms():
+    """The refused-method branch of the derived note. Since #189 both arms of the
+    send are checked against one table, so a method it lacks is refused with or
+    without a dead-letter cache — the old "accepted without one" clause is false."""
+    from boomi_mcp.recipes.builtins.catalog import _dlq_method_note
+
+    note = _dlq_method_note(("GET", "POST", "OPTIONS"), {"GET", "POST"})
+    assert "supports only the methods GET, POST; target.method OPTIONS" in note
     assert "PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED" in note
+    assert "with or without a dead-letter cache" in note
+    assert "without a dead-letter cache is accepted" not in note
+
+
+def _l1_method_plan_errors(case_id, method):
+    request = copy.deepcopy(_l1.l1_case(case_id).input_canonical)
+    request["intent"]["invocations"][0]["raw_input"]["target"]["method"] = method
+    answers = None
+    if request["intent"].get("base_components"):
+        cache_id = request["intent"]["base_components"][0]["config"]["component_id"]
+        answers = _l1.l1_cache_answers(cache_id, _l1.l1_unprofiled_cache_xml())
+    result, _internals = _l1.l1_plan(request, answers=answers)
+    return [(d.code, d.cause_codes, d.path) for d in result.errors]
+
+
+@_pytest.mark.parametrize("method", ["PUT", "DELETE"])
+@_pytest.mark.parametrize("case_id", ["wm_off_dlq_off_create", "wm_off_dlq_on_create"])
+def test_l1_put_and_delete_plan_on_the_plain_and_the_guarded_arm(case_id, method):
+    """#189: the plain target endpoint and the retry-zero guarded call both admit
+    the downstream-only PUT and DELETE rows."""
+    assert _l1_method_plan_errors(case_id, method) == []

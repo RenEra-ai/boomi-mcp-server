@@ -641,3 +641,62 @@ def test_a_first_class_connector_call_compiles_through_the_public_surface():
         [d.get("code") for d in (compiled.get("authoring_diagnostics") or [])],
     )
     assert not (compiled.get("authoring_diagnostics") or [])
+
+
+def _diagnostic_entries():
+    """Every served diagnostic entry, by subject, through the public category selector."""
+    entries, after = {}, None
+    while True:
+        payload = schema_template(schema_name="process_ir_authoring", category="diagnostic",
+                                  after_entry_id=after)
+        assert payload["_success"] is True, payload
+        page = payload["contract_page"]
+        entries.update({entry["subject"]: entry for entry in page["entries"]})
+        after = page.get("next_after_entry_id")
+        if not page.get("truncated") or not after:
+            return entries
+
+
+def test_an_endpoint_the_capability_table_does_not_admit_is_refused_with_a_resolvable_repair():
+    """#189. A `source` endpoint whose operation cannot open a process — a database
+    Send, which consumes documents and returns none — was admitted by the endpoint
+    dialect while the same pair was refused as a call. Through the public plan it
+    is now refused at the source's operation_ref, its citations resolve through
+    the public selector, its remediation states the source rule, and the generic
+    capability code's served text no longer claims the old listener-source rule."""
+    request = json.loads(json.dumps(_load("decision_route_connector_map.json")["request"]))
+    for component in request["intent"]["components"]:
+        if component["key"] == "src_op":
+            component["config"]["action_type"] = "Send"
+
+    result = build("plan", {"authoring_request": request})
+    code = "PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED"
+    errors = result["authoring_result"]["errors"]
+    matching = [e for e in errors if code in (e.get("cause_codes") or ())]
+    assert matching, errors
+    assert {e["path"] for e in matching} == {"/body/steps/0/operation_ref"}
+    for diagnostic in matching:
+        assert "source step" in diagnostic["remediation"]
+        for entry_id in diagnostic["authoring_contract_entry_ids"]:
+            assert resolve_entry(entry_id), entry_id
+
+    compiled = build("compile", {"authoring_request": request})
+    assert compiled["_success"] is False
+    assert code in json.dumps(compiled)
+
+    served = _diagnostic_entries()
+    assert any("source step" in fact for fact in served[code]["ordering_facts"])
+    generic = " ".join(served["PROCESS_IR_CAPABILITY_UNSUPPORTED"]["ordering_facts"])
+    assert "authored as a source step is refused under this code" not in generic
+
+    # The same request with the Get restored plans clean: the repair is the cited rule.
+    for component in request["intent"]["components"]:
+        if component["key"] == "src_op":
+            component["config"]["action_type"] = "Get"
+    repaired = build("plan", {"authoring_request": request})
+    assert repaired["authoring_result"]["validation_report"]["is_valid"] is True, (
+        repaired["authoring_result"]["errors"])
+
+    blob = json.dumps(result)
+    for artifact in _UNSERVED_ARTIFACTS:
+        assert artifact not in blob, artifact

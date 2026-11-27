@@ -1232,7 +1232,7 @@
 {"kind": "test", "id": "pytest-001231", "node_id": "tests/test_connector_call_resolution.py::test_gated_and_unknown_pairs_are_absent[database-Upsert]", "state": "active"}
 {"kind": "test", "id": "pytest-001232", "node_id": "tests/test_connector_call_resolution.py::test_gated_and_unknown_pairs_are_absent[database_v2-Send]", "state": "active"}
 {"kind": "test", "id": "pytest-001233", "node_id": "tests/test_connector_call_resolution.py::test_gated_and_unknown_pairs_are_absent[intappoemprod-X3ABOD-intapp-dev-PATCH]", "state": "tombstone"}
-{"kind": "test", "id": "pytest-001234", "node_id": "tests/test_connector_call_resolution.py::test_gated_and_unknown_pairs_are_absent[officialboomi-X3979C-rest-prod-DELETE]", "state": "active"}
+{"kind": "test", "id": "pytest-001234", "node_id": "tests/test_connector_call_resolution.py::test_gated_and_unknown_pairs_are_absent[officialboomi-X3979C-rest-prod-DELETE]", "state": "tombstone"}
 {"kind": "test", "id": "pytest-001235", "node_id": "tests/test_connector_call_resolution.py::test_gated_and_unknown_pairs_are_absent[officialboomi-X3979C-rest-prod-POST]", "state": "tombstone"}
 {"kind": "test", "id": "pytest-001236", "node_id": "tests/test_connector_call_resolution.py::test_gated_and_unknown_pairs_are_absent[web_services_server-LISTEN]", "state": "active"}
 {"kind": "test", "id": "pytest-001237", "node_id": "tests/test_connector_call_resolution.py::test_gated_and_unknown_pairs_are_absent[wss-LISTEN]", "state": "active"}
@@ -5078,7 +5078,7 @@
 {"kind": "test", "id": "pytest-005077", "node_id": "tests/test_process_ir_compiler.py::test_listener_aliases_are_all_rejected[WSS]", "state": "active"}
 {"kind": "test", "id": "pytest-005078", "node_id": "tests/test_process_ir_compiler.py::test_listener_aliases_are_all_rejected[web_services_server]", "state": "active"}
 {"kind": "test", "id": "pytest-005079", "node_id": "tests/test_process_ir_compiler.py::test_listener_aliases_are_all_rejected[wss]", "state": "active"}
-{"kind": "test", "id": "pytest-005080", "node_id": "tests/test_process_ir_compiler.py::test_listener_source_is_rejected_with_the_136_capability_code", "state": "active"}
+{"kind": "test", "id": "pytest-005080", "node_id": "tests/test_process_ir_compiler.py::test_listener_source_is_rejected_with_the_136_capability_code", "state": "tombstone"}
 {"kind": "test", "id": "pytest-005081", "node_id": "tests/test_process_ir_compiler.py::test_mutating_the_ir_after_lowering_does_not_change_snapshots[control_flow]", "state": "active"}
 {"kind": "test", "id": "pytest-005082", "node_id": "tests/test_process_ir_compiler.py::test_mutating_the_ir_after_lowering_does_not_change_snapshots[linear_flow]", "state": "active"}
 {"kind": "test", "id": "pytest-005083", "node_id": "tests/test_process_ir_compiler.py::test_mutating_the_ir_after_lowering_does_not_change_snapshots[wrapper_flow]", "state": "active"}
@@ -15149,10 +15149,10 @@
 {"kind": "test", "id": "pytest-015148", "node_id": "tests/test_issue_184_child_state_transfer.py::test_a_replay_that_keeps_the_contracts_seal_admits_a_deferred_copy[wn]", "state": "active"}
 {"kind": "test", "id": "pytest-015149", "node_id": "tests/test_issue_184_child_state_transfer.py::test_repeated_no_data_runs_hand_on_the_walks_availability", "state": "active"}
 {"kind": "test", "id": "pytest-015150", "node_id": "tests/test_issue_184_child_state_transfer.py::test_repeated_runs_met_with_the_zero_run_arm_lose_the_childs_write", "state": "active"}
-{"kind": "test", "id": "pytest-015151", "node_id": "tests/test_connector_call_resolution.py::test_gated_and_unknown_pairs_are_absent[officialboomi-X3979C-rest-prod-PUT]", "state": "active"}
+{"kind": "test", "id": "pytest-015151", "node_id": "tests/test_connector_call_resolution.py::test_gated_and_unknown_pairs_are_absent[officialboomi-X3979C-rest-prod-PUT]", "state": "tombstone"}
 {"kind": "test", "id": "pytest-015152", "node_id": "tests/test_connector_call_resolution.py::test_a_downstream_rest_post_compiles_through_the_public_compiler", "state": "active"}
 {"kind": "test", "id": "pytest-015153", "node_id": "tests/test_connector_call_resolution.py::test_a_retried_rest_post_without_key_reference_evidence_is_refused", "state": "active"}
-{"kind": "test", "id": "pytest-015154", "node_id": "tests/test_connector_call_resolution.py::test_unsupported_family_action_pairs_are_rejected[rest-PUT]", "state": "active"}
+{"kind": "test", "id": "pytest-015154", "node_id": "tests/test_connector_call_resolution.py::test_unsupported_family_action_pairs_are_rejected[rest-PUT]", "state": "tombstone"}
 {"kind": "test", "id": "pytest-015155", "node_id": "tests/test_process_ir_authoring_contract_parity.py::test_the_served_rest_post_row_publishes_the_derived_replay_classification", "state": "active"}
 {"kind": "test", "id": "pytest-015156", "node_id": "tests/test_process_ir_notify_recovery.py::test_the_notify_corpus_route_refuses_what_the_emit_only_path_accepts[golden-000087-unsupported-action]", "state": "active"}
 {"kind": "test", "id": "pytest-015157", "node_id": "tests/test_process_ir_notify_recovery.py::test_the_notify_corpus_route_refuses_what_the_emit_only_path_accepts[golden-000086-missing-key-reference]", "state": "active"}
@@ -15983,7 +15983,7 @@
 {"kind": "test", "id": "pytest-015982", "node_id": "tests/test_issue_184_component_identity.py::test_a_bound_component_whose_stored_envelope_names_another_id_is_unknown[operation]", "state": "active"}
 {"kind": "test", "id": "pytest-015983", "node_id": "tests/test_issue_184_component_identity.py::test_a_mismatched_rest_operation_known_only_by_its_bytes_is_still_unknown", "state": "active"}
 {"kind": "test", "id": "pytest-015984", "node_id": "tests/patterns/test_database_to_api_sync_dlq.py::test_l1_catch_notify_refusals_point_at_the_field_the_schema_names", "state": "active"}
-{"kind": "test", "id": "pytest-015985", "node_id": "tests/patterns/test_database_to_api_sync_dlq.py::test_l1_dlq_limitations_state_the_guarded_method_refusal", "state": "active"}
+{"kind": "test", "id": "pytest-015985", "node_id": "tests/patterns/test_database_to_api_sync_dlq.py::test_l1_dlq_limitations_state_the_guarded_method_refusal", "state": "tombstone"}
 {"kind": "test", "id": "pytest-015986", "node_id": "tests/patterns/test_http_listener_archetypes_e2e.py::TestTypedListenerPresets::test_the_advertised_route_follows_the_requests_conflict_policy", "state": "active"}
 {"kind": "test", "id": "pytest-015987", "node_id": "tests/patterns/test_stub_archetype.py::test_stub_description_is_a_served_typed_input_that_reaches_the_envelope", "state": "active"}
 {"kind": "test", "id": "pytest-015988", "node_id": "tests/test_authoring_examples_policy.py::test_no_shipped_example_directs_a_caller_to_a_retired_route", "state": "active"}

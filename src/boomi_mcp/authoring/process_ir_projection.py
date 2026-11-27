@@ -403,8 +403,11 @@ _NODE_FACTS: Mapping[str, Mapping[str, Any]] = {
         ),
         _ORDERING: (
             "A source occupies the first position of the sequence it opens.",
-            "It takes no inbound documents. What it RETURNS is decided by its "
-            "family/action row, not by the node.",
+            "It takes no inbound documents, so only a connector_action row that runs "
+            "with no inbound documents and returns documents may be a source; the "
+            "rows that qualify list 'source' among their node kinds, and any other "
+            "pair is refused with PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED "
+            "at the source's operation_ref.",
         ),
         _STAGES: ("author",),
     },
@@ -424,9 +427,11 @@ _NODE_FACTS: Mapping[str, Mapping[str, Any]] = {
             "documents back to a caller.",
             "A target is a legal terminal of a Branch path and of a Decision true arm; "
             "it is not admitted on a Decision false arm.",
-            "It consumes inbound documents. Whether it RETURNS any is decided by "
-            "its family/action row — a database Send returns nothing, a REST "
-            "PATCH does.",
+            "It consumes inbound documents. Any listed connector_action row may be a "
+            "target; a pair absent from the list is refused with "
+            "PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED at the target's "
+            "operation_ref. Whether it RETURNS documents is decided by its "
+            "family/action row — a database Send returns nothing, a REST PATCH does.",
         ),
         _STAGES: ("author",),
     },
@@ -1473,14 +1478,26 @@ def _node_entries(
     # very field that slice shipped.
     reference_paths = process_ir_v1_node_reference_paths()
 
-    connector_action_ids = tuple(
-        sorted(
-            "connector_action.{0}.{1}".format(
-                _family_token(str(row["family"])), str(row["action"]).lower()
+    # #189: each connector node links the rows it may use. A `source` admits only
+    # a row that runs with no inbound documents and returns documents; a `target`
+    # and a `connector_call` link every row. The role rule is the compiler's own
+    # (`endpoint_roles_for`), read through the public row values.
+    from ..compiler.process_ir.connector_capabilities import endpoint_roles_for
+
+    def _connector_action_ids(kind: str) -> Tuple[str, ...]:
+        return tuple(
+            sorted(
+                "connector_action.{0}.{1}".format(
+                    _family_token(str(row["family"])), str(row["action"]).lower()
+                )
+                for row in sources.connector_rows
+                if kind not in ("source", "target")
+                or kind
+                in endpoint_roles_for(
+                    str(row["input_documents"]), bool(row["output_documents"])
+                )
             )
-            for row in sources.connector_rows
         )
-    )
 
     entries = []
     for kind in sources.node_kinds:
@@ -1539,7 +1556,7 @@ def _node_entries(
                 # The connector nodes publish no generic document semantics
                 # (they are action-dependent), so they must point at the rows
                 # that do. Generated, so a new action row is linked automatically.
-                + (connector_action_ids if kind in _CONNECTOR_NODE_KINDS else ()),
+                + (_connector_action_ids(kind) if kind in _CONNECTOR_NODE_KINDS else ()),
                 sources=tuple(entry_sources),
             )
         )
@@ -1664,6 +1681,8 @@ def _family_token(family: str) -> str:
 def _connector_entries(
     sources: ProjectionSourcesV1,
 ) -> List[ProcessIRAuthoringContractEntryV1]:
+    from ..compiler.process_ir.connector_capabilities import endpoint_roles_for
+
     canonical, _ = _canonical_state("connector_capability_registry", "listed")
     retry_by_class = {
         row["replay_classification"]: row for row in sources.retry_rules
@@ -1692,7 +1711,12 @@ def _connector_entries(
                 ),
                 canonical_state=canonical,
                 source_state="listed",
-                node_kinds=("connector_call", "source", "target"),
+                # #189: the endpoint roles are DERIVED from the row by the
+                # compiler's own rule, never listed per action.
+                node_kinds=("connector_call",)
+                + endpoint_roles_for(
+                    str(row["input_documents"]), bool(row["output_documents"])
+                ),
                 workflow_stages=("author", "plan", "repair"),
                 document_semantics=ProcessIRDocumentSemanticsV1(
                     input_documents=input_documents,

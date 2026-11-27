@@ -48,6 +48,7 @@ from .connector_capabilities import (
     CONNECTOR_CALL_CAPABILITIES_V1,
     ConnectorCapabilityV1,
     canonicalize_connector_metadata,
+    endpoint_roles_for,
     lookup_capability,
     lookup_connector_family_capability,
 )
@@ -955,6 +956,70 @@ def validate_dynamic_path_required(
         )
 
 
+def require_endpoint_connector_capability(
+    family: str, action: str, role: str, path: str, node_id: Optional[str]
+) -> None:
+    """Refuse a ``source``/``target`` endpoint the capability table does not admit (#189).
+
+    ONE authority for both dialects: the same closed allowlist a
+    ``connector_call`` is checked against, read through :func:`lookup_capability`
+    and the role rule :func:`endpoint_roles_for` derives from the row. A pair
+    with no row — an OEM subtype, an unevidenced verb, any Listen action, an
+    invented family — and a row whose placement cannot open a process, used as a
+    ``source``, are both refused with
+    ``PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED`` at the endpoint's
+    ``/operation_ref``: the operation is the field the caller can act on.
+
+    ``family`` and ``action`` must already be canonical. Component types are not
+    checked here: the legacy adapters lower with sentinel component types and
+    real operation metadata, and endpoint connection handling is not this
+    rule's concern.
+    """
+    capability = lookup_capability(family, action)
+    if capability is None or role not in endpoint_roles_for(
+        capability.accepts_input, capability.produces_output
+    ):
+        raise raise_compile_error(
+            PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED,
+            "reference_resolution",
+            "{0}/operation_ref".format(path),
+            internal_node_id=node_id,
+        )
+
+
+def validate_endpoint_connector_actions(
+    cfg: SemanticCfgV1, symbols: SymbolTableV1
+) -> None:
+    """Every ``source``/``target`` endpoint against the capability table (#189).
+
+    Before #189 the endpoint dialect was lowered from its operation symbol
+    without consulting the allowlist, so what the catalog published as
+    unsupported was admitted through ``source``/``target``. Running here — in
+    the semantic gate both compile entries and typed plan share — is what makes
+    the refusal identical at every public entry point.
+
+    Fail-fast, in CFG order: the first refused endpoint is the one reported.
+    An unresolvable operation, or one without connector metadata, is left to
+    the reference-resolution checks that already own those failures.
+    """
+    index = symbols.build_index()
+    for node in cfg.nodes:
+        semantic = node.semantic
+        if semantic.semantic_kind != "connector":
+            continue
+        operation = _symbol(index, getattr(semantic, "operation_ref", None))
+        if operation is None or not operation.connector_type or not operation.action_type:
+            continue
+        family, action = canonicalize_connector_metadata(
+            operation.connector_type, operation.action_type
+        )
+        if not family or not action:
+            continue
+        require_endpoint_connector_capability(
+            family, action, semantic.role, node.source_path, node.node_id
+        )
+
+
 def validate_connector_calls(cfg: SemanticCfgV1, symbols: SymbolTableV1) -> None:
     """Every pass, in order. The single entry point the pipeline calls.
 
@@ -977,6 +1042,9 @@ def validate_connector_calls(cfg: SemanticCfgV1, symbols: SymbolTableV1) -> None
     validate_listener_entry(cfg, symbols)
     validate_dynamic_path_capability(cfg, symbols)
     validate_dynamic_path_required(cfg, symbols)
+    # #189: endpoint action admission sits beside call action admission, after
+    # the dynamic-path passes, so the two dialects keep one precedence order.
+    validate_endpoint_connector_actions(cfg, symbols)
     bindings = resolve_connector_call_bindings(cfg, symbols)
     validate_error_handling(cfg, bindings, symbols)
     validate_connector_call_semantics(cfg, bindings, symbols)
@@ -993,6 +1061,8 @@ __all__ = [
     "profile_bound_input_types",
     "validate_listener_entry",
     "validate_dynamic_path_capability",
+    "require_endpoint_connector_capability",
+    "validate_endpoint_connector_actions",
     "resolve_connector_call_bindings",
     "validate_connector_call_semantics",
     "validate_connector_calls",

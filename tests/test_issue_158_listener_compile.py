@@ -56,7 +56,6 @@ from boomi_mcp.compiler.process_ir.legacy_adapters.sync_pipeline import (
 from boomi_mcp.compiler.process_ir.pipeline import compile_process_ir_v1
 from boomi_mcp.errors import (
     PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED,
-    PROCESS_IR_CAPABILITY_UNSUPPORTED,
     PROCESS_IR_REFERENCE_CONNECTION_MISMATCH,
     PROCESS_IR_REFERENCE_LISTENER_OPERATION_INVALID,
     PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND,
@@ -239,7 +238,10 @@ def test_a_listener_operation_that_is_not_an_operation_only_listen_is_refused(op
 
 def test_a_wss_source_endpoint_is_still_refused():
     """A listener is authored as the `listener` node or not at all: a WSS family
-    arriving through the source endpoint would be emitted as start + connector."""
+    arriving through the source endpoint would be emitted as start + connector.
+
+    #189: refused by the endpoint action rule — a Listen action has no capability
+    row — at the source's operation_ref, no longer by the spelling check."""
     doc = {"version": "1", "body": {"kind": "sequence", "steps": [
         {"kind": "source", "connection_ref": "$ref:sc", "operation_ref": "$ref:op"},
         {"kind": "target", "connection_ref": "$ref:tc", "operation_ref": "$ref:to"},
@@ -248,7 +250,9 @@ def test_a_wss_source_endpoint_is_still_refused():
     symbols = _table(_op(connection_ref="$ref:sc"), ComponentSymbolV1(
         ref="$ref:sc", component_id="SC", component_type="connector-settings",
         connector_type="wss"))
-    assert _compile_code(doc, symbols).code == PROCESS_IR_CAPABILITY_UNSUPPORTED
+    diagnostic = _compile_code(doc, symbols)
+    assert (diagnostic.code, diagnostic.path) == (
+        PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED, "/body/steps/0/operation_ref")
 
 
 # ---------------------------------------------------------------------------
@@ -334,10 +338,22 @@ def test_a_listener_is_a_document_producer_for_the_calls_after_it():
     assert plan.nodes[1].emitter_input.emitter_kind == "connectoraction_target"
 
 
+@pytest.mark.parametrize("action", ["PUT", "DELETE"])
+def test_put_and_delete_are_downstream_calls_after_a_listener(action):
+    """#189: the downstream-only PUT and DELETE rows admit a call after the listener."""
+    _cfg, plan = compile_process_ir_v1(
+        parse_process_ir_v1(_call_doc({"kind": "connector_call", "operation_ref": "$ref:call"})),
+        _table(_op(), _rest(action_type=action), _REST_CONN),
+    )
+    assert plan.nodes[1].emitter_input.emitter_kind == "connectoraction_target"
+    assert plan.nodes[1].emitter_input.action_type == action
+
+
 @pytest.mark.parametrize(
     "call_symbol,extra,code",
     [
-        (_rest(action_type="PUT"), (_REST_CONN,), PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED),
+        # #189 registered PUT and DELETE; OPTIONS stays unpublished.
+        (_rest(action_type="OPTIONS"), (_REST_CONN,), PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED),
         (_rest(requires_path_binding=True), (_REST_CONN,), PROCESS_IR_SEMANTIC_DYNAMIC_PATH_REQUIRED),
         (_rest(), (ComponentSymbolV1(ref="$ref:rc", component_id="RC",
                                      component_type="connector-settings",

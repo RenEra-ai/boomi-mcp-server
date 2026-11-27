@@ -1,0 +1,539 @@
+{
+  "version": 1,
+  "description": "#189 census of every retained source/target (family, action) pair. Discovered rows are checked two-way by tests/test_process_ir_endpoint_census.py; retired rows record formerly admitted bypasses the compiler now refuses.",
+  "endpoint_free_producers": [
+    "recipe:boomi.archetype.stub_minimal@1.0.0"
+  ],
+  "constructor_modules": {
+    "src/boomi_mcp/categories/integration_import.py": {
+      "route": "import_draft",
+      "rationale": "_api_to_api_unit_draft authors the direct api_to_api_sync unit; enumerated over the method vocabulary."
+    },
+    "src/boomi_mcp/models/_process_ir_compat.py": {
+      "route": "compatibility-only",
+      "rationale": "The legacy codec (legacy_flow_sequence_to_ir, _convert_target_binding) converts legacy configs for the compatibility adapters; every pair it produces now meets the same compile-time admission check, and #160 deletes the dialect."
+    },
+    "src/boomi_mcp/recipes/builtins/database_to_api_sync.py": {
+      "route": "recipe_registry",
+      "rationale": "database_to_api_sync 1.0.0 _root, enumerated through the production registry."
+    },
+    "src/boomi_mcp/recipes/builtins/fanout.py": {
+      "route": "recipe_registry",
+      "rationale": "fan-out 2.0.0 _root_v2 enumerated through the production registry; the unregistered 1.0.0 _root is compatibility-only and asserted absent from production registration."
+    },
+    "src/boomi_mcp/recipes/builtins/http_listener_to_db.py": {
+      "route": "recipe_registry",
+      "rationale": "listener_root serves http_listener_to_db and http_listener_to_rest 1.0.0, enumerated through the production registry."
+    },
+    "src/boomi_mcp/recipes/builtins/sync.py": {
+      "route": "recipe_registry",
+      "rationale": "api_to_database_sync 1.0.0 _api_db_root_v1 enumerated through the production registry; the unregistered 0.1.0 _root is compatibility-only and asserted absent from production registration."
+    }
+  },
+  "rows": [
+    {
+      "producer": "example:examples/authoring/database_to_api_sync_minimal_example.json",
+      "site": "root",
+      "role": "source",
+      "family": "database",
+      "action": "get",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 database Get: verified sync_pipeline db_read source stage; live capture FINDING 5 (mid-flow Get)"
+    },
+    {
+      "producer": "example:examples/authoring/database_to_api_sync_minimal_example.json",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "post",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST POST: src/boomi_mcp/connector_replay/registry_v1.json POST evidence record (downstream write, documents consumed, response returned)"
+    },
+    {
+      "producer": "example:examples/authoring/database_to_api_sync_reuse_connections_example.json",
+      "site": "root",
+      "role": "source",
+      "family": "database",
+      "action": "get",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 database Get: verified sync_pipeline db_read source stage; live capture FINDING 5 (mid-flow Get)"
+    },
+    {
+      "producer": "example:examples/authoring/database_to_api_sync_reuse_connections_example.json",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "post",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST POST: src/boomi_mcp/connector_replay/registry_v1.json POST evidence record (downstream write, documents consumed, response returned)"
+    },
+    {
+      "producer": "example:examples/m11/cache_property_authoring_basic.integration.json",
+      "site": "decision_true_arm",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "post",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST POST: src/boomi_mcp/connector_replay/registry_v1.json POST evidence record (downstream write, documents consumed, response returned)"
+    },
+    {
+      "producer": "example:examples/m11/cache_property_authoring_basic.integration.json",
+      "site": "root",
+      "role": "source",
+      "family": "database",
+      "action": "get",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 database Get: verified sync_pipeline db_read source stage; live capture FINDING 5 (mid-flow Get)"
+    },
+    {
+      "producer": "example:examples/m11/cache_property_authoring_join.integration.json",
+      "site": "branch_leg",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "post",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST POST: src/boomi_mcp/connector_replay/registry_v1.json POST evidence record (downstream write, documents consumed, response returned)"
+    },
+    {
+      "producer": "example:examples/m11/cache_property_authoring_join.integration.json",
+      "site": "root",
+      "role": "source",
+      "family": "database",
+      "action": "get",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 database Get: verified sync_pipeline db_read source stage; live capture FINDING 5 (mid-flow Get)"
+    },
+    {
+      "producer": "example:examples/m8/cache_handoff_staged_fanout.integration.json",
+      "site": "branch_leg",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "post",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST POST: src/boomi_mcp/connector_replay/registry_v1.json POST evidence record (downstream write, documents consumed, response returned)"
+    },
+    {
+      "producer": "example:examples/m8/cache_handoff_staged_fanout.integration.json",
+      "site": "root",
+      "role": "source",
+      "family": "database",
+      "action": "get",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 database Get: verified sync_pipeline db_read source stage; live capture FINDING 5 (mid-flow Get)"
+    },
+    {
+      "producer": "example:examples/m8/composed_db_to_api_fanout.integration.json",
+      "site": "branch_leg",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "post",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST POST: src/boomi_mcp/connector_replay/registry_v1.json POST evidence record (downstream write, documents consumed, response returned)"
+    },
+    {
+      "producer": "example:examples/m8/composed_db_to_api_fanout.integration.json",
+      "site": "root",
+      "role": "source",
+      "family": "database",
+      "action": "get",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 database Get: verified sync_pipeline db_read source stage; live capture FINDING 5 (mid-flow Get)"
+    },
+    {
+      "producer": "golden:active_survivors",
+      "site": "connectoraction",
+      "role": "xml",
+      "family": "database",
+      "action": "get",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 database Get: verified sync_pipeline db_read source stage; live capture FINDING 5 (mid-flow Get)"
+    },
+    {
+      "producer": "golden:active_survivors",
+      "site": "connectoraction",
+      "role": "xml",
+      "family": "database",
+      "action": "send",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 database Send: db_write target primitive, official Get-versus-Send rule (terminal, no response profile)"
+    },
+    {
+      "producer": "golden:active_survivors",
+      "site": "connectoraction",
+      "role": "xml",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "get",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST GET: verified sync_pipeline rest_fetch source stage (live-QA'd, byte golden) and the official Get-versus-Send mid-process statement"
+    },
+    {
+      "producer": "golden:active_survivors",
+      "site": "connectoraction",
+      "role": "xml",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "patch",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST PATCH: rest_send-class verb consuming the outbound document and declaring a Response Profile; src/boomi_mcp/connector_replay/registry_v1.json PATCH operation record"
+    },
+    {
+      "producer": "golden:active_survivors",
+      "site": "connectoraction",
+      "role": "xml",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "post",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST POST: src/boomi_mcp/connector_replay/registry_v1.json POST evidence record (downstream write, documents consumed, response returned)"
+    },
+    {
+      "producer": "golden:active_survivors",
+      "site": "connectoraction",
+      "role": "xml",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "put",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST PUT (#189): src/boomi_mcp/connector_replay/registry_v1.json PUT evidence record; provenance tests/fixtures/boomi/connector_replay/captures/cap155-e6-put-attested/PROVENANCE.md"
+    },
+    {
+      "producer": "golden:active_survivors",
+      "site": "connectoraction",
+      "role": "xml",
+      "family": "wssoapclientsdk",
+      "action": "execute",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 SOAP EXECUTE: byte golden sync_pipeline_soap_fetch_soap_send.xml (fetch and send stages)"
+    },
+    {
+      "producer": "golden:active_survivors",
+      "site": "listener_start",
+      "role": "xml",
+      "family": "wss",
+      "action": "listen",
+      "disposition": "compatibility-only",
+      "rationale": "A Web Services Server Listen start is the #158 listener ENTRY (kind listener), never a source endpoint; it has no capability row and stays served through the listener entry resolver."
+    },
+    {
+      "producer": "import:api_to_api_sync",
+      "site": "root",
+      "role": "source",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "get",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST GET: verified sync_pipeline rest_fetch source stage (live-QA'd, byte golden) and the official Get-versus-Send mid-process statement"
+    },
+    {
+      "producer": "import:api_to_api_sync",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "delete",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST DELETE (#189): src/boomi_mcp/connector_replay/registry_v1.json DELETE evidence record (different account scope from PUT and POST); provenance tests/fixtures/boomi/connector_replay/captures/cap155-e5-delete-attested/PROVENANCE.md"
+    },
+    {
+      "producer": "import:api_to_api_sync",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "get",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST GET: verified sync_pipeline rest_fetch source stage (live-QA'd, byte golden) and the official Get-versus-Send mid-process statement"
+    },
+    {
+      "producer": "import:api_to_api_sync",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "patch",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST PATCH: rest_send-class verb consuming the outbound document and declaring a Response Profile; src/boomi_mcp/connector_replay/registry_v1.json PATCH operation record"
+    },
+    {
+      "producer": "import:api_to_api_sync",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "post",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST POST: src/boomi_mcp/connector_replay/registry_v1.json POST evidence record (downstream write, documents consumed, response returned)"
+    },
+    {
+      "producer": "import:api_to_api_sync",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "put",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST PUT (#189): src/boomi_mcp/connector_replay/registry_v1.json PUT evidence record; provenance tests/fixtures/boomi/connector_replay/captures/cap155-e6-put-attested/PROVENANCE.md"
+    },
+    {
+      "producer": "recipe:boomi.archetype.api_to_database_sync@1.0.0",
+      "site": "root",
+      "role": "source",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "get",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST GET: verified sync_pipeline rest_fetch source stage (live-QA'd, byte golden) and the official Get-versus-Send mid-process statement"
+    },
+    {
+      "producer": "recipe:boomi.archetype.api_to_database_sync@1.0.0",
+      "site": "root",
+      "role": "target",
+      "family": "database",
+      "action": "send",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 database Send: db_write target primitive, official Get-versus-Send rule (terminal, no response profile)"
+    },
+    {
+      "producer": "recipe:boomi.archetype.database_to_api_sync@1.0.0",
+      "site": "root",
+      "role": "source",
+      "family": "database",
+      "action": "get",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 database Get: verified sync_pipeline db_read source stage; live capture FINDING 5 (mid-flow Get)"
+    },
+    {
+      "producer": "recipe:boomi.archetype.database_to_api_sync@1.0.0",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "delete",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST DELETE (#189): src/boomi_mcp/connector_replay/registry_v1.json DELETE evidence record (different account scope from PUT and POST); provenance tests/fixtures/boomi/connector_replay/captures/cap155-e5-delete-attested/PROVENANCE.md"
+    },
+    {
+      "producer": "recipe:boomi.archetype.database_to_api_sync@1.0.0",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "get",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST GET: verified sync_pipeline rest_fetch source stage (live-QA'd, byte golden) and the official Get-versus-Send mid-process statement"
+    },
+    {
+      "producer": "recipe:boomi.archetype.database_to_api_sync@1.0.0",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "patch",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST PATCH: rest_send-class verb consuming the outbound document and declaring a Response Profile; src/boomi_mcp/connector_replay/registry_v1.json PATCH operation record"
+    },
+    {
+      "producer": "recipe:boomi.archetype.database_to_api_sync@1.0.0",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "post",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST POST: src/boomi_mcp/connector_replay/registry_v1.json POST evidence record (downstream write, documents consumed, response returned)"
+    },
+    {
+      "producer": "recipe:boomi.archetype.database_to_api_sync@1.0.0",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "put",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST PUT (#189): src/boomi_mcp/connector_replay/registry_v1.json PUT evidence record; provenance tests/fixtures/boomi/connector_replay/captures/cap155-e6-put-attested/PROVENANCE.md"
+    },
+    {
+      "producer": "recipe:boomi.archetype.http_listener_to_db@1.0.0",
+      "site": "root",
+      "role": "target",
+      "family": "database",
+      "action": "send",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 database Send: db_write target primitive, official Get-versus-Send rule (terminal, no response profile)"
+    },
+    {
+      "producer": "recipe:boomi.archetype.http_listener_to_rest@1.0.0",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "delete",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST DELETE (#189): src/boomi_mcp/connector_replay/registry_v1.json DELETE evidence record (different account scope from PUT and POST); provenance tests/fixtures/boomi/connector_replay/captures/cap155-e5-delete-attested/PROVENANCE.md"
+    },
+    {
+      "producer": "recipe:boomi.archetype.http_listener_to_rest@1.0.0",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "get",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST GET: verified sync_pipeline rest_fetch source stage (live-QA'd, byte golden) and the official Get-versus-Send mid-process statement"
+    },
+    {
+      "producer": "recipe:boomi.archetype.http_listener_to_rest@1.0.0",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "patch",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST PATCH: rest_send-class verb consuming the outbound document and declaring a Response Profile; src/boomi_mcp/connector_replay/registry_v1.json PATCH operation record"
+    },
+    {
+      "producer": "recipe:boomi.archetype.http_listener_to_rest@1.0.0",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "post",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST POST: src/boomi_mcp/connector_replay/registry_v1.json POST evidence record (downstream write, documents consumed, response returned)"
+    },
+    {
+      "producer": "recipe:boomi.archetype.http_listener_to_rest@1.0.0",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "put",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST PUT (#189): src/boomi_mcp/connector_replay/registry_v1.json PUT evidence record; provenance tests/fixtures/boomi/connector_replay/captures/cap155-e6-put-attested/PROVENANCE.md"
+    },
+    {
+      "producer": "recipe:boomi.compose.db_rest_fanout@2.0.0",
+      "site": "branch_leg",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "delete",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST DELETE (#189): src/boomi_mcp/connector_replay/registry_v1.json DELETE evidence record (different account scope from PUT and POST); provenance tests/fixtures/boomi/connector_replay/captures/cap155-e5-delete-attested/PROVENANCE.md"
+    },
+    {
+      "producer": "recipe:boomi.compose.db_rest_fanout@2.0.0",
+      "site": "branch_leg",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "get",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST GET: verified sync_pipeline rest_fetch source stage (live-QA'd, byte golden) and the official Get-versus-Send mid-process statement"
+    },
+    {
+      "producer": "recipe:boomi.compose.db_rest_fanout@2.0.0",
+      "site": "branch_leg",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "patch",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST PATCH: rest_send-class verb consuming the outbound document and declaring a Response Profile; src/boomi_mcp/connector_replay/registry_v1.json PATCH operation record"
+    },
+    {
+      "producer": "recipe:boomi.compose.db_rest_fanout@2.0.0",
+      "site": "branch_leg",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "post",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST POST: src/boomi_mcp/connector_replay/registry_v1.json POST evidence record (downstream write, documents consumed, response returned)"
+    },
+    {
+      "producer": "recipe:boomi.compose.db_rest_fanout@2.0.0",
+      "site": "branch_leg",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "put",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST PUT (#189): src/boomi_mcp/connector_replay/registry_v1.json PUT evidence record; provenance tests/fixtures/boomi/connector_replay/captures/cap155-e6-put-attested/PROVENANCE.md"
+    },
+    {
+      "producer": "recipe:boomi.compose.db_rest_fanout@2.0.0",
+      "site": "root",
+      "role": "source",
+      "family": "database",
+      "action": "get",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 database Get: verified sync_pipeline db_read source stage; live capture FINDING 5 (mid-flow Get)"
+    },
+    {
+      "producer": "retired:oem_openapi_read_source",
+      "site": "root",
+      "role": "source",
+      "family": "officialboomi-X9999Z-openapi-prod",
+      "action": "get",
+      "disposition": "retired-with-rationale",
+      "rationale": "OEM/OpenAPI family has no capability row (new families belong to #192); the measured bypass compiled an OEM read source with zero diagnostics."
+    },
+    {
+      "producer": "retired:queue_listen_source",
+      "site": "root",
+      "role": "source",
+      "family": "jms",
+      "action": "listen",
+      "disposition": "retired-with-rationale",
+      "rationale": "No Listen action has a row; the measured bypass emitted a no-action start plus a connector action (the mis-shape the lowering comment warned about)."
+    },
+    {
+      "producer": "retired:wss_listen_source",
+      "site": "root",
+      "role": "source",
+      "family": "wss",
+      "action": "listen",
+      "disposition": "retired-with-rationale",
+      "rationale": "A Web Services Server Listen operation is authored as the listener entry (#158); as a source it is now refused by the missing-row rule instead of the old spelling check."
+    },
+    {
+      "producer": "retired:rest_post_source",
+      "site": "root",
+      "role": "source",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "post",
+      "disposition": "retired-with-rationale",
+      "rationale": "REST POST is documents_required: it cannot open a process."
+    },
+    {
+      "producer": "retired:rest_patch_source",
+      "site": "root",
+      "role": "source",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "patch",
+      "disposition": "retired-with-rationale",
+      "rationale": "REST PATCH is documents_required: it cannot open a process."
+    },
+    {
+      "producer": "retired:rest_put_source",
+      "site": "root",
+      "role": "source",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "put",
+      "disposition": "retired-with-rationale",
+      "rationale": "REST PUT is registered downstream only (documents_required): it cannot open a process."
+    },
+    {
+      "producer": "retired:rest_delete_source",
+      "site": "root",
+      "role": "source",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "delete",
+      "disposition": "retired-with-rationale",
+      "rationale": "REST DELETE is registered downstream only (documents_required): it cannot open a process."
+    },
+    {
+      "producer": "retired:database_send_source",
+      "site": "root",
+      "role": "source",
+      "family": "database",
+      "action": "send",
+      "disposition": "retired-with-rationale",
+      "rationale": "Database Send consumes documents and produces none: it cannot open a process."
+    },
+    {
+      "producer": "retired:invented_family_source",
+      "site": "root",
+      "role": "source",
+      "family": "invented_family_189",
+      "action": "fetch",
+      "disposition": "retired-with-rationale",
+      "rationale": "A family absent from the capability table is refused by absence; synthetic refusal witness."
+    },
+    {
+      "producer": "retired:rest_options_target",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "options",
+      "disposition": "retired-with-rationale",
+      "rationale": "REST OPTIONS has no evidenced row; RestClientOperationBuilder still builds it, so it is the unregistered-verb refusal witness."
+    }
+  ]
+}

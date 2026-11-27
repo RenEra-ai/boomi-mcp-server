@@ -20,7 +20,6 @@ from __future__ import annotations
 from typing import Any, List, Mapping, Optional, Sequence, Tuple
 
 from ...errors import (
-    PROCESS_IR_CAPABILITY_UNSUPPORTED,
     PROCESS_IR_COMPILE_CONNECTOR_BINDING_INVALID,
     PROCESS_IR_COMPILE_EMISSION_PLAN_INVALID,
 )
@@ -32,7 +31,6 @@ from .contracts import (
     CATCH_SHAPE_Y,
     DECISION_FALSE_DRAGPOINT_Y,
     DRAGPOINT_Y,
-    LISTENER_CONNECTOR_TYPES,
     SHAPE_Y,
     START_SHAPE_X,
     START_SHAPE_Y,
@@ -984,28 +982,20 @@ def _emitter_input_for(node: CfgNodeV1, symbols: Mapping[str, Any]) -> Any:
                 internal_node_id=node_id,
                 message="connector metadata is blank after canonicalization",
             )
-        # The legacy entry for a listener FUSES start + connector into one
-        # ``start_listen`` shape; this compiler always emits the
-        # start_noaction + connectoraction pair, so a listener source would be
-        # silently mis-shaped. A listener-family operation is authored as the
-        # process's listener entry (#158), never as a source step, so it stays refused.
-        # Matched on the CANONICAL, case-folded family so that ``WSS``,
-        # ``  wss  `` and the spelled-out aliases cannot slip past an exact
-        # lowercase comparison against the raw symbol value.
-        if (
-            semantic.role == "source"
-            and connector_type.strip().lower() in LISTENER_CONNECTOR_TYPES
-        ):
-            raise raise_compile_error(
-                PROCESS_IR_CAPABILITY_UNSUPPORTED,
-                "reference_resolution",
-                path,
-                internal_node_id=node_id,
-                message=(
-                    "listener entry is not representable in ProcessIR v1 — the legacy "
-                    "path fuses the start and connector shapes"
-                ),
-            )
+        # #189: endpoint action admission. The semantic gate that both compile
+        # entries and typed plan share (`validate_endpoint_connector_actions`)
+        # refuses an unadmitted endpoint first, so from those entries this is
+        # unreachable; it stays as the backstop for direct callers of
+        # `lower_cfg_to_emission_plan` (the legacy adapters' requirement pass and
+        # the invariant checker's re-derivation) and serves the identical code,
+        # phase and pointer — never a second report. It replaces the old
+        # listener-spelling check: a Listen action of any family has no row, so
+        # a listener source is refused by absence like any other unadmitted pair.
+        from .connector_resolution import require_endpoint_connector_capability
+
+        require_endpoint_connector_capability(
+            connector_type, action_type, semantic.role, path, node_id
+        )
         return ConnectorActionInputV1(
             emitter_kind=(
                 "connectoraction_source"

@@ -7178,8 +7178,10 @@ def test_a_raw_unit_the_canonical_compile_refuses_is_never_written():
             {"kind": "return_documents"},
         ]}}
 
-    def spec(middle):
-        return {"name": "Probe", "components": [copy.deepcopy(APPLIABLE_CONN), copy.deepcopy(APPLIABLE_OP)],
+    def spec(middle, source_method="GET"):
+        op = copy.deepcopy(APPLIABLE_OP)
+        op["config"]["method"] = source_method
+        return {"name": "Probe", "components": [copy.deepcopy(APPLIABLE_CONN), op],
                 "processes": [{"envelope": {"component_key": "proc", "name": "Probe Process",
                                             "action": "create", "depends_on": ["conn", "op"]},
                                "process_ir": doc(middle)}]}
@@ -7199,7 +7201,7 @@ def test_a_raw_unit_the_canonical_compile_refuses_is_never_written():
             '<bns:Component xmlns:bns="http://api.platform.boomi.com/" '
             'type="connector-settings"><bns:object><connection/></bns:object></bns:Component>')}
 
-    def apply(middle):
+    def apply(middle, source_method="GET"):
         writes.clear()
         with patch.object(ib, "paginate_metadata", return_value=[]), \
              patch.object(ib, "_execute_component", side_effect=_execute), \
@@ -7207,12 +7209,20 @@ def test_a_raw_unit_the_canonical_compile_refuses_is_never_written():
              patch.object(ib, "update_component", side_effect=AssertionError("no update")), \
              patch.object(ib, "component_get_xml", side_effect=_get_xml):
             return ib.build_integration_action(
-                MagicMock(), "p", "apply", {"integration_spec": spec(middle), "dry_run": False})
+                MagicMock(), "p", "apply",
+                {"integration_spec": spec(middle, source_method), "dry_run": False})
 
     refused = apply({"kind": "set_dpp", "name": "OUT", "source_values": [
         {"value_type": "dpp", "property_name": "NEVER_WRITTEN"}]})
     assert refused["_success"] is False
     assert refused["error_code"] == "PROCESS_IR_SEMANTIC_LINEAGE_PROPERTY_READ_BEFORE_WRITE", refused
+    assert writes == []
+
+    # #189: a source endpoint whose action cannot open a process (REST POST is
+    # documents_required) is refused by the canonical compile before any write.
+    endpoint = apply({"kind": "message", "text": "hello"}, source_method="POST")
+    assert endpoint["_success"] is False
+    assert endpoint["error_code"] == "PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED", endpoint
     assert writes == []
 
     control = apply({"kind": "message", "text": "hello"})

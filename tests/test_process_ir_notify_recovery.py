@@ -1704,14 +1704,16 @@ def _m1_unsupported_action():
     components = _corpus.notify_dlq_components()
     for component in components:
         if component["key"] == "RESTOP":
-            component["config"]["method"] = "DELETE"
+            # #189 registered DELETE; OPTIONS stays unregistered while the
+            # REST operation builder still renders it.
+            component["config"]["method"] = "OPTIONS"
     document = copy.deepcopy(_corpus.NOTIFY_DLQ_DOCUMENT)
     _unit, placeholders = _corpus._normalized_notify_case(
         copy.deepcopy(document), copy.deepcopy(components),
         name=_corpus.NOTIFY_DLQ_GOLDEN_NAME, folder_name=_corpus.NOTIFY_GOLDEN_FOLDER_NAME,
     )
     symbols = _corpus._frozen_id_symbols(placeholders, _corpus._notify_frozen_ids())
-    assert {s.ref: s.action_type for s in symbols.symbols}["$ref:RESTOP"] == "DELETE"
+    assert {s.ref: s.action_type for s in symbols.symbols}["$ref:RESTOP"] == "OPTIONS"
     return (
         "trycatch_dlq:notify_document_cache_terminal",
         {"notify_dlq_components": lambda: copy.deepcopy(components)},

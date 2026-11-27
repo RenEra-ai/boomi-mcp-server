@@ -17,7 +17,9 @@ exported from ``compiler.process_ir.__all__``, and no MCP tool, schema, or
 builder may reach it — with ONE named exception. ``boomi_mcp.authoring.
 process_ir_projection`` may READ :data:`CONNECTOR_CALL_CAPABILITIES_V1` (through
 :func:`connector_capability_rows`) to derive the read-only
-``process_ir_authoring`` contract that ``get_schema_template`` serves.
+``process_ir_authoring`` contract that ``get_schema_template`` serves, and may
+call the pure role rule :func:`endpoint_roles_for` (#189) on those public rows so
+the served endpoint roles are the enforced ones.
 
 The exception is bounded exactly as it is for the body registry: the projection
 is output only and can never re-enter the compiler as capability context; this
@@ -170,6 +172,42 @@ CONNECTOR_CALL_CAPABILITIES_V1 = _rows(
         # action's platform semantics. ``lookup_capability`` derives
         # ``conditionally_idempotent`` from that observation, so a retry still
         # needs per-call ``key_reference`` evidence.
+        retry_safety="unverified",
+    ),
+    # REST Client PUT and DELETE (#189) — `rest_send`-class verbs with the same
+    # document shape as POST: each consumes the outbound document and declares a
+    # Response Profile. Both were already served as plain `target` methods by the
+    # typed recipes (database_to_api_sync, fanout 2.0.0, http_listener_to_rest)
+    # while the endpoint arm never consulted this table; the owner decision of
+    # 2026-11-26 keeps them served and registers them here, downstream only.
+    #   downstream <- the packaged replay observations (`connector_replay/
+    #                 registry_v1.json`, the PUT and DELETE evidence records; their
+    #                 provenance is under `tests/fixtures/boomi/connector_replay/
+    #                 captures/cap155-e6-put-attested/` and `cap155-e5-delete-
+    #                 attested/`): a downstream write that consumed its documents
+    #                 and returned the response documents it received. The DELETE
+    #                 capture was taken in a different account scope from PUT and
+    #                 POST.
+    #   entry      <- not evidenced, hence ``documents_required``.
+    # UNVERIFIED in the table for the same reason as POST: one endpoint's capture
+    # evidences that endpoint, not the action's platform semantics.
+    # ``lookup_capability`` derives ``conditionally_idempotent`` from the
+    # observation, so a retry still needs per-call ``key_reference`` evidence, and
+    # no PUT or DELETE operation grant is packaged.
+    ConnectorCapabilityV1(
+        family=REST_FAMILY,
+        action="PUT",
+        accepts_input="documents_required",
+        produces_output=True,
+        side_effect="write",
+        retry_safety="unverified",
+    ),
+    ConnectorCapabilityV1(
+        family=REST_FAMILY,
+        action="DELETE",
+        accepts_input="documents_required",
+        produces_output=True,
+        side_effect="write",
         retry_safety="unverified",
     ),
     # SOAP Client EXECUTE — the single action of `wssoapclientsdk` (#126),
@@ -435,6 +473,27 @@ def connector_capability_rows() -> Tuple[Mapping[str, Any], ...]:
     return tuple(sorted(rows, key=lambda row: (row["family"], row["action"])))
 
 
+#: The two legacy endpoint roles (#189). Admission is DERIVED from the row facts
+#: above, never listed per action.
+ENDPOINT_ROLES: Tuple[str, ...] = ("source", "target")
+
+
+def endpoint_roles_for(accepts_input: str, produces_output: bool) -> Tuple[str, ...]:
+    """The endpoint roles one capability row admits (#189).
+
+    A ``source`` opens the process: it runs with no inbound documents
+    (``accepts_input == "none_or_documents"``, the entry placement) AND hands
+    documents on (``produces_output``). A ``target`` receives arriving documents,
+    which both ``accepts_input`` values accept, so any row admits it.
+
+    Takes the two facts rather than a row so the compiler (model fields) and the
+    authoring projection (public row values) read ONE rule.
+    """
+    if accepts_input == "none_or_documents" and bool(produces_output):
+        return ENDPOINT_ROLES
+    return ("target",)
+
+
 def lookup_capability(family: str, action: str) -> Optional[ConnectorCapabilityV1]:
     """Resolve one CANONICAL (family, action) pair, or ``None`` when unsupported.
 
@@ -530,7 +589,9 @@ __all__ = [
     "PUBLIC_FAMILY_CAPABILITY_FIELDS",
     "ConnectorCapabilityV1",
     "ConnectorFamilyCapabilityV1",
+    "ENDPOINT_ROLES",
     "canonicalize_connector_metadata",
+    "endpoint_roles_for",
     "connector_capability_rows",
     "lookup_connector_family_capability",
     "lookup_capability",
