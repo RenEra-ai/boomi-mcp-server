@@ -381,6 +381,57 @@ def test_a_retried_rest_post_without_key_reference_evidence_is_refused():
     compile_process_ir_v1(parse_process_ir_v1(doc(0)), table)
 
 
+_PACKAGED_PATCH_CONTRACT = (
+    "$ref:icv1:rest:patch:resource_identity_upsert_static_route_same_effect:1"
+)
+
+
+@pytest.mark.parametrize("action", ["PUT", "DELETE"])
+def test_a_retried_rest_put_or_delete_needs_a_grant_the_package_does_not_carry(action):
+    """#189 (amendment 4). The PUT and DELETE rows are downstream writes whose
+    derived ``conditionally_idempotent`` demands per-call evidence, and no PUT or
+    DELETE operation grant is packaged. So a positive retry is refused at the
+    call's ``/idempotency`` both with no evidence and with the packaged PATCH
+    contract borrowed through the production grant projection; the retry-zero
+    guard over the same call compiles."""
+    from boomi_mcp.authoring.connector_resolution_snapshot import (
+        TrustedConnectorResolutionSnapshotV1,
+    )
+    from boomi_mcp.compiler.process_ir.connector_resolution import project_grants_for_root
+
+    def doc(count, idempotency=None):
+        call = {"kind": "connector_call", "operation_ref": "op_write"}
+        if idempotency is not None:
+            call["idempotency"] = idempotency
+        return {"version": "1", "body": {"kind": "sequence", "steps": [
+            {"kind": "connector_call", "operation_ref": "op"},
+            {"kind": "try_catch", "scope": "connector", "retry": {"count": count},
+             "try_body": {"steps": [call], "terminal": {"kind": "stop"}},
+             "catch_body": {"steps": [{"kind": "message", "text": "failed"}],
+                            "terminal": {"kind": "exception", "message_template": "caught {1}"}}},
+        ]}}
+
+    table = SymbolTableV1(symbols=rest_get_symbols().symbols + (
+        ComponentSymbolV1(ref="op_write", component_id="id_op_write",
+                          component_type="connector-action", connector_type="rest",
+                          action_type=action, connection_ref="conn"),
+    ))
+    pointer = "/body/steps/1/try_body/steps/0/idempotency"
+    assert compile_codes(doc(1), table)[0][:2] == (
+        PROCESS_IR_SEMANTIC_IDEMPOTENCY_EVIDENCE_MISSING, pointer)
+
+    borrowed = doc(1, {"kind": "key_reference", "contract_ref": _PACKAGED_PATCH_CONTRACT})
+    granted = project_grants_for_root(
+        parse_process_ir_v1(borrowed), table, process_root_ref="$ref:R",
+        snapshot=TrustedConnectorResolutionSnapshotV1(),
+    )
+    assert compile_codes(borrowed, granted)[0][:2] == (
+        PROCESS_IR_SEMANTIC_IDEMPOTENCY_EVIDENCE_MISSING, pointer)
+
+    # Control: the retry-zero guard (the dead-letter preset's shape) compiles.
+    compile_process_ir_v1(parse_process_ir_v1(doc(0)), table)
+
+
 # ---------------------------------------------------------------------------
 # Resolution — one negative per code
 # ---------------------------------------------------------------------------

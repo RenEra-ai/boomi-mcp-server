@@ -208,8 +208,8 @@
       "role": "xml",
       "family": "wss",
       "action": "listen",
-      "disposition": "compatibility-only",
-      "rationale": "A Web Services Server Listen start is the #158 listener ENTRY (kind listener), never a source endpoint; it has no capability row and stays served through the listener entry resolver."
+      "disposition": "listener-entry",
+      "rationale": "The canonical #158 listener ENTRY (kind listener, fused with the Start as start_listen), resolved by the native WSS listener resolver; never a source endpoint and never a capability-table row."
     },
     {
       "producer": "import:api_to_api_sync",

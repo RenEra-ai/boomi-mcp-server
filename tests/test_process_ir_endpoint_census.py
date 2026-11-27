@@ -8,7 +8,9 @@ table ``tests/fixtures/process_ir/endpoint_action_dispositions.json``:
   that role, citing the evidence the row rests on;
 * ``retired-with-rationale`` — a formerly admitted bypass the compiler now
   refuses, with the reason;
-* ``compatibility-only`` — a producer outside the production surface.
+* ``compatibility-only`` — a producer outside the production surface;
+* ``listener-entry`` — a Web Services Server Listen start in frozen XML: the
+  #158 listener entry, which is not an endpoint.
 
 Discovery never goes through admission: a recipe is run through its own
 registered executor and component preparer, not the compiler, so an unsupported
@@ -64,7 +66,8 @@ from boomi_mcp.recipes.registry import production_registry  # noqa: E402
 _TABLE_PATH = _HERE / "fixtures" / "process_ir" / "endpoint_action_dispositions.json"
 _GOLDENS = _HERE / "fixtures" / "wave_gate" / "goldens.jsonl"
 _EXAMPLE_DIRS = ("examples/authoring", "examples/m8", "examples/m11")
-_DISPOSITIONS = ("registered-with-evidence", "retired-with-rationale", "compatibility-only")
+_DISPOSITIONS = ("registered-with-evidence", "retired-with-rationale", "compatibility-only",
+                 "listener-entry")
 _METHODS = component_material._RestMethodV2
 _ROLES = ("source", "target")
 
@@ -367,7 +370,7 @@ def test_survivor_golden_pairs_are_registered_or_a_listener_start(observed):
         row = rows[key]
         _producer, site, _role, family, action = key
         if site == "listener_start":
-            assert row["disposition"] == "compatibility-only", row
+            assert row["disposition"] == "listener-entry", row
         else:
             assert lookup_capability(family, action) is not None, row
             assert row["disposition"] == "registered-with-evidence", row

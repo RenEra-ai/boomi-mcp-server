@@ -383,9 +383,16 @@ def test_a_clean_document_still_compiles_through_the_gate():
                     refs[nested] = {
                         "json": "profile.json", "xml": "profile.xml",
                     }.get(declared, declared or "profile.json")
+    # #189: the gate now admits an endpoint only by its resolved (family, action),
+    # exactly as it admits a call, so each operation carries a pair the
+    # capability table lists in both roles (database Get).
     symbols = SymbolTableV1(
         symbols=tuple(
-            ComponentSymbolV1(ref=r, component_id="id" + r, component_type=t)
+            ComponentSymbolV1(
+                ref=r, component_id="id" + r, component_type=t,
+                **({"connector_type": "database", "action_type": "Get"}
+                   if t == "connector-action" else {}),
+            )
             for r, t in sorted(refs.items())
         )
     )
@@ -776,13 +783,13 @@ def _policy_required_specimen():
                 ref="$ref:conn",
                 component_id="id-conn",
                 component_type="connector-settings",
-                connector_type="http",
+                connector_type="rest",
             ),
             ComponentSymbolV1(
                 ref="$ref:op",
                 component_id="id-op",
                 component_type="connector-action",
-                connector_type="http",
+                connector_type="rest",
                 action_type="GET",
                 connection_ref="$ref:conn",
             ),
@@ -790,14 +797,16 @@ def _policy_required_specimen():
                 ref="$ref:tconn",
                 component_id="id-tconn",
                 component_type="connector-settings",
-                connector_type="http",
+                connector_type="rest",
             ),
+            # #189: the target was http/SEND, a pair the capability table never
+            # listed; endpoints now read the table, so it is a registered pair.
             ComponentSymbolV1(
                 ref="$ref:top",
                 component_id="id-top",
                 component_type="connector-action",
-                connector_type="http",
-                action_type="SEND",
+                connector_type="rest",
+                action_type="POST",
                 connection_ref="$ref:tconn",
             ),
         )

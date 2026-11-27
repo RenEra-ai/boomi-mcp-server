@@ -38,7 +38,7 @@ from boomi_mcp.recipes.materialization import build_symbol_table  # noqa: E402
 
 from _m12_11_support import VALID_IR_DOC, components  # noqa: E402
 
-_META = {"db_op": ("database", "GET"), "api_op": ("http", "SEND")}
+_META = {"db_op": ("database", "GET"), "api_op": ("rest", "POST")}  # #189: registered target pair
 
 
 def _supporting():

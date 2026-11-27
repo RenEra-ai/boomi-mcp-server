@@ -56,7 +56,7 @@ def _symbols(entry_family="database"):
         _supporting(),
         connector_metadata={
             "db_op": (entry_family, "GET"),
-            "api_op": ("http", "SEND"),
+            "api_op": ("rest", "POST"),  # #189: a registered target pair
         },
     )
 

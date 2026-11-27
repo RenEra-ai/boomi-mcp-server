@@ -103,7 +103,7 @@ def _components():
 def _symbols():
     return build_symbol_table(
         _components(),
-        connector_metadata={"src_op": ("database", "GET"), "dst_op": ("http", "SEND")},
+        connector_metadata={"src_op": ("database", "GET"), "dst_op": ("rest", "POST")},  # #189: registered target pair
     )
 
 

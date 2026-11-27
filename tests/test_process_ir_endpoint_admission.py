@@ -301,6 +301,27 @@ def test_a_decision_true_arm_target_passes_through_the_same_check():
                 "/body/steps/1/true_arm/terminal/operation_ref")
 
 
+@pytest.mark.parametrize("family,action,component_type", [
+    pytest.param("http", None, "connector-action", id="family_without_action"),
+    pytest.param(None, None, "connector-action", id="no_metadata"),
+    pytest.param("  ", "GET", "connector-action", id="blank_family"),
+    pytest.param(None, None, "transform.map", id="not_an_operation"),
+])
+def test_a_resolved_operation_without_a_connector_pair_is_refused_like_a_call(
+        family, action, component_type):
+    """The endpoint mirrors the call path: an operation that resolves but carries no
+    (family, action) is an unsupported pair supplied by the caller — not a
+    compiler defect at compile while typed plan admitted it."""
+    symbols = SymbolTableV1(symbols=_symbols(src_op=_DB_GET).symbols + (
+        ComponentSymbolV1(ref="$ref:tgt_conn", component_id="tgt_conn",
+                          component_type="connector-settings"),
+        ComponentSymbolV1(ref="$ref:tgt_op", component_id="tgt_op",
+                          component_type=component_type, connector_type=family,
+                          action_type=action),
+    ))
+    _refused_at(_doc(_source(), _target(), _STOP), symbols, "/body/steps/1/operation_ref")
+
+
 # ---------------------------------------------------------------------------
 # Parsing stays structural; lowering serves the same diagnostic as a backstop
 # ---------------------------------------------------------------------------
@@ -395,8 +416,11 @@ def _plan_and_compile(raw):
 
 
 def _capability_items(result):
+    # A plan reports refusals in its result's `errors`; a compile rejection
+    # carries them in the envelope's `authoring_diagnostics`.
     payload = result.get("authoring_result") or {}
-    return [item for item in payload.get("errors") or ()
+    items = list(payload.get("errors") or ()) + list(result.get("authoring_diagnostics") or ())
+    return [item for item in items
             if _CODE == item.get("code") or _CODE in (item.get("cause_codes") or ())]
 
 

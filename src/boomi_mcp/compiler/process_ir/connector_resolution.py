@@ -999,8 +999,12 @@ def validate_endpoint_connector_actions(
     the refusal identical at every public entry point.
 
     Fail-fast, in CFG order: the first refused endpoint is the one reported.
-    An unresolvable operation, or one without connector metadata, is left to
-    the reference-resolution checks that already own those failures.
+    An operation that does not resolve is left to reference resolution. One
+    that resolves but carries no family/action — or only blanks — is refused
+    under the action code, exactly as the call path refuses it: the symbol
+    table is caller-supplied context, so this is a defect in what was supplied,
+    and leaving it to lowering served it as a compiler defect at compile while
+    typed plan (which never lowers) admitted it.
     """
     index = symbols.build_index()
     for node in cfg.nodes:
@@ -1008,13 +1012,11 @@ def validate_endpoint_connector_actions(
         if semantic.semantic_kind != "connector":
             continue
         operation = _symbol(index, getattr(semantic, "operation_ref", None))
-        if operation is None or not operation.connector_type or not operation.action_type:
+        if operation is None:
             continue
         family, action = canonicalize_connector_metadata(
-            operation.connector_type, operation.action_type
+            operation.connector_type or "", operation.action_type or ""
         )
-        if not family or not action:
-            continue
         require_endpoint_connector_capability(
             family, action, semantic.role, node.source_path, node.node_id
         )
