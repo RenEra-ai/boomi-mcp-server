@@ -1,4 +1,4 @@
-{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15285, "minimum_collected": 15285, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
+{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15294, "minimum_collected": 15294, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
 {"kind": "test", "id": "pytest-000001", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_get_returns_strict_schema_without_xml", "state": "active"}
 {"kind": "test", "id": "pytest-000002", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_list_includes_api_to_api_sync", "state": "active"}
 {"kind": "test", "id": "pytest-000003", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_schema_template_resolves", "state": "active"}
@@ -16271,3 +16271,12 @@
 {"kind": "test", "id": "pytest-016270", "node_id": "tests/test_process_ir_endpoint_census.py::test_the_guard_fails_on_a_new_method_or_pair", "state": "active"}
 {"kind": "test", "id": "pytest-016271", "node_id": "tests/test_process_ir_endpoint_census.py::test_the_guard_fails_on_a_new_example_terminal_and_on_a_vanished_one", "state": "active"}
 {"kind": "test", "id": "pytest-016272", "node_id": "tests/test_process_ir_endpoint_census.py::test_the_constructor_scan_sees_every_constructor_form", "state": "active"}
+{"kind": "test", "id": "pytest-016273", "node_id": "tests/test_process_ir_endpoint_admission.py::test_direct_lowering_refuses_incomplete_metadata_like_compile[family_without_action]", "state": "active"}
+{"kind": "test", "id": "pytest-016274", "node_id": "tests/test_process_ir_endpoint_admission.py::test_direct_lowering_refuses_incomplete_metadata_like_compile[no_metadata]", "state": "active"}
+{"kind": "test", "id": "pytest-016275", "node_id": "tests/test_process_ir_endpoint_admission.py::test_direct_lowering_refuses_incomplete_metadata_like_compile[blank_family]", "state": "active"}
+{"kind": "test", "id": "pytest-016276", "node_id": "tests/test_process_ir_endpoint_admission.py::test_direct_lowering_refuses_incomplete_metadata_like_compile[not_an_operation]", "state": "active"}
+{"kind": "test", "id": "pytest-016277", "node_id": "tests/test_process_ir_endpoint_census.py::test_every_cache_staged_scenario_emits_and_compiles_what_it_asked_for", "state": "active"}
+{"kind": "test", "id": "pytest-016278", "node_id": "tests/test_process_ir_endpoint_census.py::test_every_staged_target_position_carries_every_method", "state": "active"}
+{"kind": "test", "id": "pytest-016279", "node_id": "tests/test_process_ir_endpoint_census.py::test_the_handoff_reader_sees_a_dropped_or_late_cache_write", "state": "active"}
+{"kind": "test", "id": "pytest-016280", "node_id": "tests/test_process_ir_endpoint_census.py::test_the_compiler_refuses_a_staged_unit_whose_write_follows_its_reader", "state": "active"}
+{"kind": "test", "id": "pytest-016281", "node_id": "tests/test_process_ir_endpoint_census.py::test_the_staged_guards_fail_on_a_pinned_leg_and_on_a_whole_leg_swap", "state": "active"}
