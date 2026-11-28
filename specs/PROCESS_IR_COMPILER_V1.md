@@ -538,7 +538,13 @@ endpoint's `/operation_ref`; the pass is fail-fast in CFG order. Admission needs
 resolved, connection then operation, and the gate and lowering run one routine (`admit_endpoint`):
 an unresolved connection is `PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND` at the endpoint's
 `/connection_ref`, an unresolved operation `PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND` at its
-`/operation_ref`, identically from typed plan, both compile entries and direct lowering. One that resolves with a missing or blank
+`/operation_ref`, and a connection that resolves to a component of another kind (an operation named
+as its own connection) `PROCESS_IR_REFERENCE_CONNECTION_MISMATCH` at its `/connection_ref`, identically
+from the semantic report, both compile entries and direct lowering. The public typed routes lint the
+request's component dependencies first: a `$ref` no component in the request carries is
+`INTEGRATION_DEPENDENCY_REQUIRED` (or `INTEGRATION_DEPENDENCY_NOT_FOUND` once declared in `depends_on`)
+before any endpoint is admitted, so the reference codes above reach a typed caller only for a reference
+that passes that lint — a literal account id, or a key of the wrong kind. One that resolves with a missing or blank
 family or action has no row, so it is refused under the same code, as a connector call is.
 Lowering's `connector` arm calls the same routine as a backstop for direct `lower_cfg_to_emission_plan`
 callers, serving the identical diagnostic for every one of these cases; its emission canonicalization

@@ -62,6 +62,12 @@ from .error_handling import validate_error_handling
 
 CONNECTOR_ACTION_COMPONENT_TYPE = "connector-action"
 CONNECTOR_SETTINGS_COMPONENT_TYPE = "connector-settings"
+
+#: The component type the legacy flow-sequence adapter gives EVERY symbol of the
+#: alias table it lowers with (``legacy_adapters/flow_sequence.py``): its aliases
+#: carry real operation metadata but no component kind. Endpoint admission checks a
+#: connection's kind only when it has one, and this is the one value that names none.
+LEGACY_ADAPTER_SENTINEL_COMPONENT_TYPE = "sentinel"
 MAP_COMPONENT_TYPE = "transform.map"
 
 #: Boomi's profile component types. A profile REFERENCE must resolve to one of
@@ -966,7 +972,8 @@ def resolve_endpoint_references(
     same code and pointer. An unresolved reference is the caller's omission,
     not a compiler defect: it is ``PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND`` at
     ``/connection_ref`` or ``PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND`` at
-    ``/operation_ref``. Before L3c r1 the semantic gate skipped such an endpoint
+    ``/operation_ref``; a connection that resolves to a component of another kind
+    is ``PROCESS_IR_REFERENCE_CONNECTION_MISMATCH`` at ``/connection_ref``. Before L3c r1 the semantic gate skipped such an endpoint
     and left it to lowering, so typed plan (which never lowers) reported a
     document compile refuses as valid.
     """
@@ -974,6 +981,19 @@ def resolve_endpoint_references(
     if connection is None:
         raise raise_compile_error(
             PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND,
+            "reference_resolution",
+            "{0}/connection_ref".format(path),
+            internal_node_id=node_id,
+        )
+    # A connection_ref that resolves to a component of ANOTHER kind — an
+    # operation named as its own connection — is no connection (QA-189-r8-01):
+    # typed plan and compile admitted it, and only apply's symbol pass refused it.
+    if _canonical_type(connection) not in (
+        CONNECTOR_SETTINGS_COMPONENT_TYPE,
+        LEGACY_ADAPTER_SENTINEL_COMPONENT_TYPE,
+    ):
+        raise raise_compile_error(
+            PROCESS_IR_REFERENCE_CONNECTION_MISMATCH,
             "reference_resolution",
             "{0}/connection_ref".format(path),
             internal_node_id=node_id,

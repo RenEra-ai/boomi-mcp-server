@@ -274,17 +274,23 @@ _REMEDIATION = {
     ),
     # --- issue #140, first-class ConnectorCall --------------------------------
     PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND: (
-        "Provide a connector-action component symbol for this call's operation_ref."
+        "Provide a connector-action component for this step's operation_ref — a "
+        "connector_call's, or a source or target endpoint's — in the component "
+        "plan, or reuse one the account holds."
     ),
     PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND: (
-        "Name the connection on the OPERATION COMPONENT in the component plan: "
-        "set its `config.connection_ref_key` to the key of the connector-settings "
-        "component it binds to, and include that component in the plan. The IR "
-        "does not author this edge, so it cannot be inferred from the node."
+        "For a connector_call, name the connection on the OPERATION COMPONENT in "
+        "the component plan: set its `config.connection_ref_key` to the key of the "
+        "connector-settings component it binds to, and include that component in "
+        "the plan; the call node does not author this edge. For a source or target "
+        "endpoint, the step's own `connection_ref` names it: point it at a "
+        "connector-settings component the plan includes or the account holds."
     ),
     PROCESS_IR_REFERENCE_CONNECTION_MISMATCH: (
         "Bind the operation to a connector-settings component of the SAME connector "
-        "family as the operation."
+        "family as the operation — through the operation's `config.connection_ref_key` "
+        "for a connector_call, or the step's own `connection_ref` for a source or "
+        "target endpoint, which must name a connection, never an operation."
     ),
     PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED: (
         "Use a connector family/action pair from the verified connector-call "
@@ -525,11 +531,11 @@ _MESSAGES = {
     PROCESS_IR_COMPILE_XML_INVALID: "emitted process XML is invalid",
     PROCESS_IR_COMPILE_VERIFIER_FAILED: "the process graph verifier reported errors",
     PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND: (
-        "the connector call's operation reference does not resolve to a "
-        "connector-action symbol"
+        "the step's operation reference does not resolve to a connector-action "
+        "symbol"
     ),
     PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND: (
-        "the operation's connection is unknown or does not resolve to a symbol"
+        "the step's connection is unknown or does not resolve to a symbol"
     ),
     PROCESS_IR_REFERENCE_CONNECTION_MISMATCH: (
         "the resolved connection is not a connector-settings symbol of the "

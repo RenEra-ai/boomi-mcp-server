@@ -62,6 +62,7 @@ from boomi_mcp.compiler.process_ir.semantic_validation.pipeline import (  # noqa
 from boomi_mcp.errors import (  # noqa: E402
     PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED,
     PROCESS_IR_CAPABILITY_UNSUPPORTED,
+    PROCESS_IR_REFERENCE_CONNECTION_MISMATCH,
     PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND,
     PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND,
 )
@@ -437,6 +438,50 @@ def test_an_unresolved_endpoint_reference_is_refused_as_that_reference(pair, mis
     report = validate_process_ir(parse_process_ir_v1(payload), symbols)
     assert report.is_valid is False, report
     assert [(f.code, f.path) for f in report.errors][:1] == [(code, "/body/steps/1/" + field)]
+
+
+def _admission_refusals():
+    """Every refusal `admit_endpoint` can serve, TRIGGERED rather than listed:
+    a missing connection, a connection of another kind, a missing operation,
+    and an unadmitted pair. Returns {code: path}."""
+    def without(symbols, ref):
+        return SymbolTableV1(symbols=tuple(s for s in symbols.symbols if s.ref != ref))
+
+    base = _symbols(src_op=_DB_GET, tgt_op=_REST_POST)
+    wrong_kind = SymbolTableV1(symbols=tuple(
+        ComponentSymbolV1(ref=s.ref, component_id=s.component_id,
+                          component_type="connector-action", connector_type="rest",
+                          action_type="POST")
+        if s.ref == "$ref:tgt_conn" else s for s in base.symbols))
+    cases = (without(base, "$ref:tgt_conn"), wrong_kind, without(base, "$ref:tgt_op"),
+             _symbols(src_op=_DB_GET, tgt_op=(REST_FAMILY, "OPTIONS")))
+    refusals = {}
+    for symbols in cases:
+        code, _phase, path = _first_diagnostic_both_ways(_doc(_source(), _target(), _STOP), symbols)
+        refusals[code] = path
+    return refusals
+
+
+def test_every_admission_refusal_serves_text_for_an_endpoint():
+    """Structural (L3C-189-4, second instance of the served-text class): a code
+    endpoint admission raises must not serve only connector_call guidance. The
+    code set is derived from the routine's own refusals, and each one's served
+    message and remediation must address a step generally and name the endpoint
+    form, so the next code admission starts raising is covered by construction."""
+    from boomi_mcp.compiler.process_ir import diagnostics
+
+    refusals = _admission_refusals()
+    assert refusals == {
+        PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND: "/body/steps/1/connection_ref",
+        PROCESS_IR_REFERENCE_CONNECTION_MISMATCH: "/body/steps/1/connection_ref",
+        PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND: "/body/steps/1/operation_ref",
+        _CODE: "/body/steps/1/operation_ref",
+    }, refusals
+    for code in refusals:
+        remediation = diagnostics._REMEDIATION[code]
+        assert "source or target" in remediation, (code, remediation)
+        assert "this call's" not in diagnostics._MESSAGES[code], code
+        assert "connector call's" not in diagnostics._MESSAGES[code], code
 
 
 # ---------------------------------------------------------------------------

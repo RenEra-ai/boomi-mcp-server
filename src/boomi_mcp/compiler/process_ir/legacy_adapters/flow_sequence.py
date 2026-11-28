@@ -35,6 +35,7 @@ from ....models._process_ir_compat import (
     legacy_flow_sequence_to_ir,
 )
 from ....models.process_ir import ProcessIRV1
+from ..connector_resolution import LEGACY_ADAPTER_SENTINEL_COMPONENT_TYPE
 from ..contracts import ComponentSymbolV1, SymbolTableV1
 from ..lowering import lower_cfg_to_emission_plan, lower_process_ir_to_cfg
 from .contracts import (
@@ -303,7 +304,7 @@ def _requirements_from_ir(
             ComponentSymbolV1(
                 ref=alias,
                 component_id=alias,
-                component_type="sentinel",
+                component_type=LEGACY_ADAPTER_SENTINEL_COMPONENT_TYPE,
                 connector_type=(facts.get(alias) or {}).get("connector_type"),
                 action_type=(facts.get(alias) or {}).get("action_type"),
             )

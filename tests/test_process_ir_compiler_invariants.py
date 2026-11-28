@@ -1030,7 +1030,7 @@ def test_synthetic_stop_must_follow_its_routed_target():
     )
     symbols = SymbolTableV1(
         symbols=(
-            ComponentSymbolV1(ref="$ref:c", component_id="cid", component_type="t"),
+            ComponentSymbolV1(ref="$ref:c", component_id="cid", component_type="connector-settings"),
             # The plan checker now recomputes the emitter input from these, so
             # the operation symbol must carry its derived connector metadata.
             ComponentSymbolV1(
@@ -1226,7 +1226,7 @@ def test_synthetic_stop_may_not_carry_outgoing_flow():
     )
     symbols = SymbolTableV1(
         symbols=(
-            ComponentSymbolV1(ref="$ref:c", component_id="cid", component_type="t"),
+            ComponentSymbolV1(ref="$ref:c", component_id="cid", component_type="connector-settings"),
             # The plan checker now recomputes the emitter input from these, so
             # the operation symbol must carry its derived connector metadata.
             ComponentSymbolV1(
@@ -1675,7 +1675,7 @@ def test_synthetic_stop_with_flipped_continue_is_rejected():
     )
     symbols = SymbolTableV1(
         symbols=(
-            ComponentSymbolV1(ref="$ref:c", component_id="cid", component_type="t"),
+            ComponentSymbolV1(ref="$ref:c", component_id="cid", component_type="connector-settings"),
             ComponentSymbolV1(
                 ref="$ref:o",
                 component_id="oid",
