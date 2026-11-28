@@ -5658,7 +5658,7 @@
       "canonical_length": 3659,
       "producer": "integration_authoring.list_integration_archetypes_action()",
       "selector": "boomi.archetype.api_to_database_sync@1.0.0",
-      "sha256": "77d59069aeca201cd04f4bb2010735b88654c7bfc658785fba664ba2756ed9d5",
+      "sha256": "c2564edd3aaa33b8907b047282deefc230a5d8a94a2e9637510a734de8637ffa",
       "surface_class": "SS-ARCHETYPE-CATALOG",
       "value": {
         "adapter_target": null,
@@ -5790,12 +5790,12 @@
         ],
         "prerequisites": [],
         "provenance": {
-          "descriptor_sha256": "d584a523eeae9f0e15f044f90f18dc32d81616c1ea9b7d4cd07d5f101ad80631",
+          "descriptor_sha256": "5ed0a839f6ec57a4074f6ff52b37e6b6df4b2d4f0a287d9085680e7779edfc8e",
           "implementation_sha256": "0f5a353a663ab6eabfaab5422c357f61d43e30afac1a24b5fd3c12414fcdc5ea",
           "module": "boomi_mcp.recipes.builtins.sync",
           "package_name": "boomi_mcp",
           "package_version": "0.1.0",
-          "source_revision": "source-sha256:b57e7221f33ec10b235cfa8f7da35e13c20dd3fd1d42fae6f32539b69b7d3510",
+          "source_revision": "source-sha256:100ace7d786b536c318730a3589129b684788f6bb582ead401915ba57737517d",
           "symbol": "emit_api_to_database_sync_v1"
         },
         "recipe_id": "boomi.archetype.api_to_database_sync",
@@ -5806,10 +5806,10 @@
     },
     {
       "artifact_id": "SS-ARCHETYPE-CATALOG:boomi.archetype.database_to_api_sync@1.0.0",
-      "canonical_length": 5291,
+      "canonical_length": 5117,
       "producer": "integration_authoring.list_integration_archetypes_action()",
       "selector": "boomi.archetype.database_to_api_sync@1.0.0",
-      "sha256": "49e4ec5dfa1760b606eb1d6269bf93a7e9c6e43115a76d750cc2389f767e3b50",
+      "sha256": "3dfe389ef4ceee7408bb191f6c2be7a4cdfe271bec750bdb9e63b42f19525a3e",
       "surface_class": "SS-ARCHETYPE-CATALOG",
       "value": {
         "adapter_target": null,
@@ -5924,7 +5924,7 @@
           "Dead-letter routing takes only an existing, reference-only, unprofiled Document Cache (profileType profile.none) selected by base-component key (reliability.dlq.cache_key); a profiled or unreadable cache is refused at plan and compile (PROCESS_IR_SEMANTIC_PROFILE_MISMATCH), and the cache is never created.",
           "Literal REST query parameter names are limited to filter, limit, mode and offset.",
           "Watermark-sourced query parameters are recorded on the watermark declaration and never emitted; the watermark is recorded intent and no watermark update is wired.",
-          "With a dead-letter cache the REST send runs inside a guarded connector call, which supports only the methods GET, PATCH, POST; target.method PUT, DELETE passes the input schema but is refused at compile with PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED (the same method without a dead-letter cache is accepted).",
+          "With a dead-letter cache the REST send runs inside a guarded connector call, which supports every target.method: DELETE, GET, PATCH, POST, PUT.",
           "With a dead-letter cache the process is two connector-scoped Try/Catch guards (database read, then REST send) with retry count 0; catch_notify is a log-only Notify on both catch legs and requires a dead-letter cache.",
           "reliability.retry.max_attempts accepts only 1; 2 to 6 are refused with DB_TO_API_RETRY_UNAVAILABLE, because a retried REST send needs an attested operation grant the public path does not have yet (issue #199). No idempotency field is accepted."
         ],
@@ -5942,12 +5942,12 @@
         ],
         "prerequisites": [],
         "provenance": {
-          "descriptor_sha256": "a13329f4262d036de4598f9e4c6acdd823870c4a777b7a3fb1db12186ecb8133",
+          "descriptor_sha256": "b49646c9e811b69d84b0e64cc9ba7b83910c99f67490b67a8f5cb614f7dff770",
           "implementation_sha256": "5c19c0f13f5c8108d8de290e66ae1bbdbd06aa7e9b30044c690232245ca89f0b",
           "module": "boomi_mcp.recipes.builtins.database_to_api_sync",
           "package_name": "boomi_mcp",
           "package_version": "0.1.0",
-          "source_revision": "source-sha256:b57e7221f33ec10b235cfa8f7da35e13c20dd3fd1d42fae6f32539b69b7d3510",
+          "source_revision": "source-sha256:100ace7d786b536c318730a3589129b684788f6bb582ead401915ba57737517d",
           "symbol": "emit_database_to_api_sync"
         },
         "recipe_id": "boomi.archetype.database_to_api_sync",
@@ -6028,7 +6028,7 @@
       },
       "producer": "meta_tools.list_capabilities_action()",
       "selector": "authoring_contract",
-      "sha256": "98d4366ea42797e9b6e0ab1200c519f03a9d161f160eed7bfac943c57cd20eab",
+      "sha256": "761769417ad5074eb36a149fa5e0bd93dc970137f316169e9a61e3af6131191e",
       "surface_class": "SS-CAPABILITY-CATALOG",
       "value": {
         "actions": [
@@ -6133,11 +6133,11 @@
           }
         ],
         "capability_comparison": {
-          "actual_capability_revision": "sha256:30762fdd1fc62f4e387675f8f8c0c1cfc2cebf22f9eef6b3864acb3ad336da7f",
+          "actual_capability_revision": "sha256:28720861376535ad2b605e4f704b5c29c82d6662d8adffeb8c01195b2d30c762",
           "status": "not_requested"
         },
-        "capability_revision": "sha256:30762fdd1fc62f4e387675f8f8c0c1cfc2cebf22f9eef6b3864acb3ad336da7f",
-        "compiler_revision": "sha256:deb948600392f78439395e5c4b521484ea6b182de9e7f81602076354457109fa",
+        "capability_revision": "sha256:28720861376535ad2b605e4f704b5c29c82d6662d8adffeb8c01195b2d30c762",
+        "compiler_revision": "sha256:702001335374cd441703a96fe46e714fc2eb3b03b644cf6cc93d612b8ce397ed",
         "contract_version": "2",
         "intent_kinds": [
           "integration_spec",
@@ -6146,10 +6146,10 @@
         ],
         "manifest_version": "1",
         "process_ir_authoring": {
-          "entry_count": 220,
+          "entry_count": 222,
           "entry_counts_by_type": {
             "capability": 34,
-            "connector_action": 6,
+            "connector_action": 8,
             "diagnostic": 73,
             "doctrine": 39,
             "node": 25,
@@ -6381,7 +6381,7 @@
             "constraint_only",
             "executable_recipe"
           ],
-          "registry_revision": "4227abc6fb6c5ca466f59959227b3d94a294517904b462b60a0450e1df8b5a84",
+          "registry_revision": "d43b2a7c1d81cc8514d0dd8e22b89284499fb43ba2fe75bb50c063fbf991df9e",
           "schema_version": "1",
           "source_version": "0.1.0"
         },
@@ -6805,12 +6805,12 @@
       "canonical_length": 3786,
       "producer": "meta_tools.list_capabilities_action()",
       "selector": "recipe_registry",
-      "sha256": "6c5e6c703644e9a57d1d580b88bfaf86b2705f11a56fa5e0087bf84b83df1a27",
+      "sha256": "4aefb81c5600e75861d90bb15dd0958486746cae1d0ac5f40f520c6af3e77bc5",
       "surface_class": "SS-CAPABILITY-CATALOG",
       "value": {
         "capability_revisions": {
           "component_builder": "561fed7ab1ec3d75a1d99fc2cf299eb5eaab77a9c3926fc3be96d6d26c0b1d7d",
-          "connector_call": "9fde8f72dcf7502df7cb907d37c28d8d37c2fdf6d18d21096fbe6da466af035a",
+          "connector_call": "db22fa403317f9d57a6601c6ce38724b40760184f43b3def973c228f7e2cf07f",
           "process_body": "051a8ea0d5d10d3503419b112bd2ff97f05349fa259295acc5d115923ec9e162",
           "process_emitter": "a81ae130fa018c7edd65378be8d07225b95ee2f7601354bbdbf3adcbf952bd7c",
           "process_ir": "f0850ceb28cb01b4b41294d7e4bbf4d64c9982d392808ddd5609eaabfde4e00a",
@@ -6819,9 +6819,9 @@
         "entries": [
           {
             "adapter_target": null,
-            "descriptor_sha256": "ad2a0ae016536ae88f58701646cdcb322c2ca3fad85d12ed48543156a4d67b95",
+            "descriptor_sha256": "371b139ea35b0398f0a7b69f70555799e6434204af6dea90e68a080df6f1c501",
             "entry_kind": "advisory",
-            "implementation_sha256": "cbfe2a0fcadf169c95c1b60395f18645da29b2cd7506a616450fbcfc50d41dc2",
+            "implementation_sha256": "74fc7fbade9630fc3fefb197d88146b837cc93b61bd9d5d200908d98f6e74848",
             "is_default": true,
             "output_types": [],
             "recipe_id": "boomi.advisory.integration_design",
@@ -6829,7 +6829,7 @@
           },
           {
             "adapter_target": null,
-            "descriptor_sha256": "d584a523eeae9f0e15f044f90f18dc32d81616c1ea9b7d4cd07d5f101ad80631",
+            "descriptor_sha256": "5ed0a839f6ec57a4074f6ff52b37e6b6df4b2d4f0a287d9085680e7779edfc8e",
             "entry_kind": "executable_recipe",
             "implementation_sha256": "0f5a353a663ab6eabfaab5422c357f61d43e30afac1a24b5fd3c12414fcdc5ea",
             "is_default": true,
@@ -6842,7 +6842,7 @@
           },
           {
             "adapter_target": null,
-            "descriptor_sha256": "a13329f4262d036de4598f9e4c6acdd823870c4a777b7a3fb1db12186ecb8133",
+            "descriptor_sha256": "b49646c9e811b69d84b0e64cc9ba7b83910c99f67490b67a8f5cb614f7dff770",
             "entry_kind": "executable_recipe",
             "implementation_sha256": "5c19c0f13f5c8108d8de290e66ae1bbdbd06aa7e9b30044c690232245ca89f0b",
             "is_default": true,
@@ -6856,7 +6856,7 @@
           },
           {
             "adapter_target": null,
-            "descriptor_sha256": "4b4f5942270b088d0cddf733c786de755d4d03d5d3349082f7c4a437fd50171a",
+            "descriptor_sha256": "66bf35f2b50cd0a9460c4ecc79d8565aee51c066b1fb60f1fa1d18e647b7e451",
             "entry_kind": "executable_recipe",
             "implementation_sha256": "799631b0d8248ce300eda3c56f9c9661564c908272d57642aef66da4fbae18f7",
             "is_default": true,
@@ -6869,7 +6869,7 @@
           },
           {
             "adapter_target": null,
-            "descriptor_sha256": "9be0e1381a4064d49fceba7da13ca7ceba25dd37c8d3e10f1b318707406409eb",
+            "descriptor_sha256": "72751cd4bcb685b1e73f584e1e954a0ff82f158cfa1de2ccdcfcc3a38e644046",
             "entry_kind": "executable_recipe",
             "implementation_sha256": "ca32fff9ed9c85f1f13b9d3f230e8c846eabba0b5ec0fc4345220549d68fed27",
             "is_default": true,
@@ -6882,7 +6882,7 @@
           },
           {
             "adapter_target": null,
-            "descriptor_sha256": "f425353249412a305cfbf160569fd88d2a50ef1e49a410431890281d0c0f21cc",
+            "descriptor_sha256": "b1754f69430ac6515af45c4bf2655f487d713096ef040fa2f6953cbd31344532",
             "entry_kind": "executable_recipe",
             "implementation_sha256": "fbe3164aaaba77c563d97faa1414e89410e79f8b53953da7a948e6bae80af575",
             "is_default": true,
@@ -6895,7 +6895,7 @@
           },
           {
             "adapter_target": null,
-            "descriptor_sha256": "27c86ca4a5ee835b503e535a2b1689f1d53acddf954545887d25680bdf9ea6a8",
+            "descriptor_sha256": "4314c83fc0b9093de15cc9a5e63f9bd066610202f4b55ab707bef08e7c7ae56e",
             "entry_kind": "executable_recipe",
             "implementation_sha256": "1982a0a0700acf5b8b4c28e67ec821d3eee02f07d9000084bfd846a5ff7b4a37",
             "is_default": true,
@@ -6909,9 +6909,9 @@
           },
           {
             "adapter_target": null,
-            "descriptor_sha256": "000fa1702da13b249599619dfbf080d36d54a72d6913357c68d1a2cfd9d65eac",
+            "descriptor_sha256": "43bce64cf007e6c92b4bc9fd53589a9652dbcc09bf00e12872e4323e48fd4d60",
             "entry_kind": "constraint_only",
-            "implementation_sha256": "e8e39a6f4ff6a48877619bfc95672fcf42914b8252f0107e36b7cf747154b403",
+            "implementation_sha256": "dfa317e1664f03e6a60097b3d3099f25045d3fa8a0b7276da4760ce4aafa38b0",
             "is_default": true,
             "output_types": [
               "constraint_requirement"
@@ -6920,9 +6920,9 @@
             "recipe_version": "1.0.0"
           }
         ],
-        "registry_revision": "4227abc6fb6c5ca466f59959227b3d94a294517904b462b60a0450e1df8b5a84",
+        "registry_revision": "d43b2a7c1d81cc8514d0dd8e22b89284499fb43ba2fe75bb50c063fbf991df9e",
         "schema_version": "1",
-        "source_revision": "source-sha256:b57e7221f33ec10b235cfa8f7da35e13c20dd3fd1d42fae6f32539b69b7d3510",
+        "source_revision": "source-sha256:100ace7d786b536c318730a3589129b684788f6bb582ead401915ba57737517d",
         "source_revision_kind": "source_digest",
         "source_version": "0.1.0"
       },
@@ -11867,7 +11867,7 @@
       },
       "producer": "meta_tools.get_schema_template_action(...)",
       "selector": "schema_name=AuthoringCompileResultV1",
-      "sha256": "5e1302f617bf3352a01e8082274c9d115c90c3deb5e0689daa5177aa20aec065",
+      "sha256": "7cb32d882b242b67618c8a1505dc00d0a429eacfdb287d8e2032357bd4ec6fb1",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "_success": true,
@@ -17361,8 +17361,8 @@
         "raw_xml_exposed": false,
         "read_only": true,
         "revision_binding": {
-          "capability_revision": "sha256:30762fdd1fc62f4e387675f8f8c0c1cfc2cebf22f9eef6b3864acb3ad336da7f",
-          "compiler_revision": "sha256:deb948600392f78439395e5c4b521484ea6b182de9e7f81602076354457109fa",
+          "capability_revision": "sha256:28720861376535ad2b605e4f704b5c29c82d6662d8adffeb8c01195b2d30c762",
+          "compiler_revision": "sha256:702001335374cd441703a96fe46e714fc2eb3b03b644cf6cc93d612b8ce397ed",
           "contract_version": "2",
           "schema_revision": "sha256:fccc6886dfef093ef801d318ff269144da563526a91cc1cf9a9fddac5e4fb3b7"
         },
@@ -17383,7 +17383,7 @@
       },
       "producer": "meta_tools.get_schema_template_action(...)",
       "selector": "schema_name=AuthoringPlanResultV1",
-      "sha256": "0797e7aa4ceae623483dcbeb29c173922fbc436cd687afd1e9c8f26f73241c3b",
+      "sha256": "d072f08b33e1bb9e5be5fa7ed0d3c4824f10fea6acdcaac525c6630ee725524a",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "_success": true,
@@ -22807,8 +22807,8 @@
         "raw_xml_exposed": false,
         "read_only": true,
         "revision_binding": {
-          "capability_revision": "sha256:30762fdd1fc62f4e387675f8f8c0c1cfc2cebf22f9eef6b3864acb3ad336da7f",
-          "compiler_revision": "sha256:deb948600392f78439395e5c4b521484ea6b182de9e7f81602076354457109fa",
+          "capability_revision": "sha256:28720861376535ad2b605e4f704b5c29c82d6662d8adffeb8c01195b2d30c762",
+          "compiler_revision": "sha256:702001335374cd441703a96fe46e714fc2eb3b03b644cf6cc93d612b8ce397ed",
           "contract_version": "2",
           "schema_revision": "sha256:fccc6886dfef093ef801d318ff269144da563526a91cc1cf9a9fddac5e4fb3b7"
         },
@@ -22829,7 +22829,7 @@
       },
       "producer": "meta_tools.get_schema_template_action(...)",
       "selector": "schema_name=AuthoringRequestV1",
-      "sha256": "4d73abfd52d90b876da295895b8d4f3183b65cef8f64aaab4050090bc7089841",
+      "sha256": "71431b9fa79f05e52586c16dba72ff72b8ecb1cb88511a00622ffc6c049e3ead",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "_success": true,
@@ -27007,8 +27007,8 @@
         "raw_xml_exposed": false,
         "read_only": true,
         "revision_binding": {
-          "capability_revision": "sha256:30762fdd1fc62f4e387675f8f8c0c1cfc2cebf22f9eef6b3864acb3ad336da7f",
-          "compiler_revision": "sha256:deb948600392f78439395e5c4b521484ea6b182de9e7f81602076354457109fa",
+          "capability_revision": "sha256:28720861376535ad2b605e4f704b5c29c82d6662d8adffeb8c01195b2d30c762",
+          "compiler_revision": "sha256:702001335374cd441703a96fe46e714fc2eb3b03b644cf6cc93d612b8ce397ed",
           "contract_version": "2",
           "schema_revision": "sha256:fccc6886dfef093ef801d318ff269144da563526a91cc1cf9a9fddac5e4fb3b7"
         },
@@ -29832,7 +29832,7 @@
       },
       "producer": "meta_tools.get_schema_template_action(...)",
       "selector": "schema_name=authoring_workflow",
-      "sha256": "64b53bed27769709ac817f38aecfc37942f3de136a3fc977743d3d54a196d826",
+      "sha256": "e6d6569f493d45e982bc386272f91e189dd3cc11a502c1fd6ff5c881d9c31522",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "_success": true,
@@ -29902,8 +29902,8 @@
         "raw_xml_exposed": false,
         "read_only": true,
         "revision_binding": {
-          "capability_revision": "sha256:30762fdd1fc62f4e387675f8f8c0c1cfc2cebf22f9eef6b3864acb3ad336da7f",
-          "compiler_revision": "sha256:deb948600392f78439395e5c4b521484ea6b182de9e7f81602076354457109fa",
+          "capability_revision": "sha256:28720861376535ad2b605e4f704b5c29c82d6662d8adffeb8c01195b2d30c762",
+          "compiler_revision": "sha256:702001335374cd441703a96fe46e714fc2eb3b03b644cf6cc93d612b8ce397ed",
           "contract_version": "2",
           "schema_revision": "sha256:fccc6886dfef093ef801d318ff269144da563526a91cc1cf9a9fddac5e4fb3b7"
         },
@@ -31057,7 +31057,7 @@
       },
       "producer": "meta_tools.get_schema_template_action(...)",
       "selector": "schema_name=recipe:boomi.archetype.api_to_database_sync@1.0.0",
-      "sha256": "f12c04dfd34f0b0df5bc34a72e50fdd44874769ec6796db0ebcacda82f60d5c3",
+      "sha256": "29c778fac22e2e74aba38f0b883673cb8edba808882317356619f49c3292a381",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "_success": true,
@@ -32009,12 +32009,12 @@
           ],
           "prerequisites": [],
           "provenance": {
-            "descriptor_sha256": "d584a523eeae9f0e15f044f90f18dc32d81616c1ea9b7d4cd07d5f101ad80631",
+            "descriptor_sha256": "5ed0a839f6ec57a4074f6ff52b37e6b6df4b2d4f0a287d9085680e7779edfc8e",
             "implementation_sha256": "0f5a353a663ab6eabfaab5422c357f61d43e30afac1a24b5fd3c12414fcdc5ea",
             "module": "boomi_mcp.recipes.builtins.sync",
             "package_name": "boomi_mcp",
             "package_version": "0.1.0",
-            "source_revision": "source-sha256:b57e7221f33ec10b235cfa8f7da35e13c20dd3fd1d42fae6f32539b69b7d3510",
+            "source_revision": "source-sha256:100ace7d786b536c318730a3589129b684788f6bb582ead401915ba57737517d",
             "symbol": "emit_api_to_database_sync_v1"
           },
           "recipe_id": "boomi.archetype.api_to_database_sync",
@@ -32211,7 +32211,7 @@
     },
     {
       "artifact_id": "SS-SCHEMA-TEMPLATES:schema_name=recipe:boomi.archetype.database_to_api_sync@1.0.0",
-      "canonical_length": 30429,
+      "canonical_length": 30255,
       "legacy_excerpt": {
         "descriptor.input_schema_id": "boomi_mcp.recipes.builtins.database_to_api_sync.DatabaseToApiSyncInputV1",
         "descriptor.provenance.module": "boomi_mcp.recipes.builtins.database_to_api_sync",
@@ -32221,7 +32221,7 @@
       },
       "producer": "meta_tools.get_schema_template_action(...)",
       "selector": "schema_name=recipe:boomi.archetype.database_to_api_sync@1.0.0",
-      "sha256": "9d3b2749e986982ccd79e689f221b148642345f339add4fcc8d13aa47081e99e",
+      "sha256": "e9cd0a6cc8ebcb3b0b33358733c65f2dda4c61a5834827bfc62d128aec3499a6",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "_success": true,
@@ -33094,7 +33094,7 @@
             "Dead-letter routing takes only an existing, reference-only, unprofiled Document Cache (profileType profile.none) selected by base-component key (reliability.dlq.cache_key); a profiled or unreadable cache is refused at plan and compile (PROCESS_IR_SEMANTIC_PROFILE_MISMATCH), and the cache is never created.",
             "Literal REST query parameter names are limited to filter, limit, mode and offset.",
             "Watermark-sourced query parameters are recorded on the watermark declaration and never emitted; the watermark is recorded intent and no watermark update is wired.",
-            "With a dead-letter cache the REST send runs inside a guarded connector call, which supports only the methods GET, PATCH, POST; target.method PUT, DELETE passes the input schema but is refused at compile with PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED (the same method without a dead-letter cache is accepted).",
+            "With a dead-letter cache the REST send runs inside a guarded connector call, which supports every target.method: DELETE, GET, PATCH, POST, PUT.",
             "With a dead-letter cache the process is two connector-scoped Try/Catch guards (database read, then REST send) with retry count 0; catch_notify is a log-only Notify on both catch legs and requires a dead-letter cache.",
             "reliability.retry.max_attempts accepts only 1; 2 to 6 are refused with DB_TO_API_RETRY_UNAVAILABLE, because a retried REST send needs an attested operation grant the public path does not have yet (issue #199). No idempotency field is accepted."
           ],
@@ -33112,12 +33112,12 @@
           ],
           "prerequisites": [],
           "provenance": {
-            "descriptor_sha256": "a13329f4262d036de4598f9e4c6acdd823870c4a777b7a3fb1db12186ecb8133",
+            "descriptor_sha256": "b49646c9e811b69d84b0e64cc9ba7b83910c99f67490b67a8f5cb614f7dff770",
             "implementation_sha256": "5c19c0f13f5c8108d8de290e66ae1bbdbd06aa7e9b30044c690232245ca89f0b",
             "module": "boomi_mcp.recipes.builtins.database_to_api_sync",
             "package_name": "boomi_mcp",
             "package_version": "0.1.0",
-            "source_revision": "source-sha256:b57e7221f33ec10b235cfa8f7da35e13c20dd3fd1d42fae6f32539b69b7d3510",
+            "source_revision": "source-sha256:100ace7d786b536c318730a3589129b684788f6bb582ead401915ba57737517d",
             "symbol": "emit_database_to_api_sync"
           },
           "recipe_id": "boomi.archetype.database_to_api_sync",
@@ -37451,7 +37451,7 @@
       "canonical_length": 6420,
       "producer": "meta_tools.get_schema_template_action(...)",
       "selector": "schema_name=recipe_registry",
-      "sha256": "795fd9bd2e8b15036cc60ca90f49cc4327dc4008bce07e4d93942df8a4ee360d",
+      "sha256": "7684667c1add685b9a94c065ec1ef197b19448867e6be2775e8dd975ed9fc274",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "_success": true,
@@ -37555,7 +37555,7 @@
         "snapshot": {
           "capability_revisions": {
             "component_builder": "561fed7ab1ec3d75a1d99fc2cf299eb5eaab77a9c3926fc3be96d6d26c0b1d7d",
-            "connector_call": "9fde8f72dcf7502df7cb907d37c28d8d37c2fdf6d18d21096fbe6da466af035a",
+            "connector_call": "db22fa403317f9d57a6601c6ce38724b40760184f43b3def973c228f7e2cf07f",
             "process_body": "051a8ea0d5d10d3503419b112bd2ff97f05349fa259295acc5d115923ec9e162",
             "process_emitter": "a81ae130fa018c7edd65378be8d07225b95ee2f7601354bbdbf3adcbf952bd7c",
             "process_ir": "f0850ceb28cb01b4b41294d7e4bbf4d64c9982d392808ddd5609eaabfde4e00a",
@@ -37564,9 +37564,9 @@
           "entries": [
             {
               "adapter_target": null,
-              "descriptor_sha256": "ad2a0ae016536ae88f58701646cdcb322c2ca3fad85d12ed48543156a4d67b95",
+              "descriptor_sha256": "371b139ea35b0398f0a7b69f70555799e6434204af6dea90e68a080df6f1c501",
               "entry_kind": "advisory",
-              "implementation_sha256": "cbfe2a0fcadf169c95c1b60395f18645da29b2cd7506a616450fbcfc50d41dc2",
+              "implementation_sha256": "74fc7fbade9630fc3fefb197d88146b837cc93b61bd9d5d200908d98f6e74848",
               "is_default": true,
               "output_types": [],
               "recipe_id": "boomi.advisory.integration_design",
@@ -37574,7 +37574,7 @@
             },
             {
               "adapter_target": null,
-              "descriptor_sha256": "d584a523eeae9f0e15f044f90f18dc32d81616c1ea9b7d4cd07d5f101ad80631",
+              "descriptor_sha256": "5ed0a839f6ec57a4074f6ff52b37e6b6df4b2d4f0a287d9085680e7779edfc8e",
               "entry_kind": "executable_recipe",
               "implementation_sha256": "0f5a353a663ab6eabfaab5422c357f61d43e30afac1a24b5fd3c12414fcdc5ea",
               "is_default": true,
@@ -37587,7 +37587,7 @@
             },
             {
               "adapter_target": null,
-              "descriptor_sha256": "a13329f4262d036de4598f9e4c6acdd823870c4a777b7a3fb1db12186ecb8133",
+              "descriptor_sha256": "b49646c9e811b69d84b0e64cc9ba7b83910c99f67490b67a8f5cb614f7dff770",
               "entry_kind": "executable_recipe",
               "implementation_sha256": "5c19c0f13f5c8108d8de290e66ae1bbdbd06aa7e9b30044c690232245ca89f0b",
               "is_default": true,
@@ -37601,7 +37601,7 @@
             },
             {
               "adapter_target": null,
-              "descriptor_sha256": "4b4f5942270b088d0cddf733c786de755d4d03d5d3349082f7c4a437fd50171a",
+              "descriptor_sha256": "66bf35f2b50cd0a9460c4ecc79d8565aee51c066b1fb60f1fa1d18e647b7e451",
               "entry_kind": "executable_recipe",
               "implementation_sha256": "799631b0d8248ce300eda3c56f9c9661564c908272d57642aef66da4fbae18f7",
               "is_default": true,
@@ -37614,7 +37614,7 @@
             },
             {
               "adapter_target": null,
-              "descriptor_sha256": "9be0e1381a4064d49fceba7da13ca7ceba25dd37c8d3e10f1b318707406409eb",
+              "descriptor_sha256": "72751cd4bcb685b1e73f584e1e954a0ff82f158cfa1de2ccdcfcc3a38e644046",
               "entry_kind": "executable_recipe",
               "implementation_sha256": "ca32fff9ed9c85f1f13b9d3f230e8c846eabba0b5ec0fc4345220549d68fed27",
               "is_default": true,
@@ -37627,7 +37627,7 @@
             },
             {
               "adapter_target": null,
-              "descriptor_sha256": "f425353249412a305cfbf160569fd88d2a50ef1e49a410431890281d0c0f21cc",
+              "descriptor_sha256": "b1754f69430ac6515af45c4bf2655f487d713096ef040fa2f6953cbd31344532",
               "entry_kind": "executable_recipe",
               "implementation_sha256": "fbe3164aaaba77c563d97faa1414e89410e79f8b53953da7a948e6bae80af575",
               "is_default": true,
@@ -37640,7 +37640,7 @@
             },
             {
               "adapter_target": null,
-              "descriptor_sha256": "27c86ca4a5ee835b503e535a2b1689f1d53acddf954545887d25680bdf9ea6a8",
+              "descriptor_sha256": "4314c83fc0b9093de15cc9a5e63f9bd066610202f4b55ab707bef08e7c7ae56e",
               "entry_kind": "executable_recipe",
               "implementation_sha256": "1982a0a0700acf5b8b4c28e67ec821d3eee02f07d9000084bfd846a5ff7b4a37",
               "is_default": true,
@@ -37654,9 +37654,9 @@
             },
             {
               "adapter_target": null,
-              "descriptor_sha256": "000fa1702da13b249599619dfbf080d36d54a72d6913357c68d1a2cfd9d65eac",
+              "descriptor_sha256": "43bce64cf007e6c92b4bc9fd53589a9652dbcc09bf00e12872e4323e48fd4d60",
               "entry_kind": "constraint_only",
-              "implementation_sha256": "e8e39a6f4ff6a48877619bfc95672fcf42914b8252f0107e36b7cf747154b403",
+              "implementation_sha256": "dfa317e1664f03e6a60097b3d3099f25045d3fa8a0b7276da4760ce4aafa38b0",
               "is_default": true,
               "output_types": [
                 "constraint_requirement"
@@ -37665,9 +37665,9 @@
               "recipe_version": "1.0.0"
             }
           ],
-          "registry_revision": "4227abc6fb6c5ca466f59959227b3d94a294517904b462b60a0450e1df8b5a84",
+          "registry_revision": "d43b2a7c1d81cc8514d0dd8e22b89284499fb43ba2fe75bb50c063fbf991df9e",
           "schema_version": "1",
-          "source_revision": "source-sha256:b57e7221f33ec10b235cfa8f7da35e13c20dd3fd1d42fae6f32539b69b7d3510",
+          "source_revision": "source-sha256:100ace7d786b536c318730a3589129b684788f6bb582ead401915ba57737517d",
           "source_revision_kind": "source_digest",
           "source_version": "0.1.0"
         },
@@ -37681,7 +37681,7 @@
       "legacy_excerpt": {},
       "producer": "meta_tools.get_schema_template_action(...) [all axes]",
       "selector": "walked_surface_digest",
-      "sha256": "a0a383327ea4c6acf387f6bf1919908cd27b708af84317dbccfa0d1c94f6cfe7",
+      "sha256": "fe6b3d5e4bed27363594901a546d2954a884e069f89cda01d6bc38245254448d",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "resource_type=component": "55ba0a46f10742a5bfa269767c7ba040532f5d7900c7e56953f8e57469ceecf3",
@@ -37960,20 +37960,20 @@
         "resource_type=trading_partner|operation=update|standard=rosettanet": "83537ac74be6088a4607997d0e200d76ec7c6367c900aa9923e823d610dd27e1",
         "resource_type=trading_partner|operation=update|standard=tradacoms": "83537ac74be6088a4607997d0e200d76ec7c6367c900aa9923e823d610dd27e1",
         "resource_type=trading_partner|operation=update|standard=x12": "83537ac74be6088a4607997d0e200d76ec7c6367c900aa9923e823d610dd27e1",
-        "schema_name=AuthoringBuildProvenanceV1": "40a12864ab4535780e1bffb2a37cf7e76a77c9e8dade6e68dc5bd16fc9c44fce",
-        "schema_name=AuthoringCompileResultV1": "5e1302f617bf3352a01e8082274c9d115c90c3deb5e0689daa5177aa20aec065",
-        "schema_name=AuthoringPlanResultV1": "0797e7aa4ceae623483dcbeb29c173922fbc436cd687afd1e9c8f26f73241c3b",
-        "schema_name=AuthoringRequestV1": "4d73abfd52d90b876da295895b8d4f3183b65cef8f64aaab4050090bc7089841",
-        "schema_name=AuthoringRevisionBindingV1": "60ec6cd937911e5e7a6c1457cd36391c2bbb25219ba60db07c5cba5cb8fd326d",
-        "schema_name=DerivedFlowRowV1": "7c324ca19c576a1cf9155128c7cd5e4477b6e9c5b33043679712ba85fdc002ce",
+        "schema_name=AuthoringBuildProvenanceV1": "88180076f772975cd251f73c9c8d1846a5b7988bf6787fd697fa060d3fa75359",
+        "schema_name=AuthoringCompileResultV1": "7cb32d882b242b67618c8a1505dc00d0a429eacfdb287d8e2032357bd4ec6fb1",
+        "schema_name=AuthoringPlanResultV1": "d072f08b33e1bb9e5be5fa7ed0d3c4824f10fea6acdcaac525c6630ee725524a",
+        "schema_name=AuthoringRequestV1": "71431b9fa79f05e52586c16dba72ff72b8ecb1cb88511a00622ffc6c049e3ead",
+        "schema_name=AuthoringRevisionBindingV1": "3f3104f41cef2e1aaf9c6f33488aecb31b6f1c2024f856b6d5fcc41134cb5323",
+        "schema_name=DerivedFlowRowV1": "cdd45d9f6bcd69cccca417ab67e30bcd3002884b7009d70faa862658c0226219",
         "schema_name=IntegrationSpecV1": "43a6423a70b847b3c86d498927fb74e661ec3e20b5a89355aa5ada7af4e1e8f8",
-        "schema_name=ProcessIRV1": "5c0a7f1ab3017a71f25043f4b6bc3ec7cb28fe8df8abd791b6ee1a83c48761a3",
-        "schema_name=RecordedIntentV1": "618b41a91986eb1566ecac78e67280941c51fe7b3ad49ad403e5b6434a563c9f",
-        "schema_name=SystemTopologySpecV1": "03e3cdbbdfecb5233f9301934c110b14697ac727e6172634e8a9a4323dda2b06",
-        "schema_name=WatermarkDeclarationV1": "9ca7bbf7aa1be6cf395ed3085623a9a7e8e5b60ac68ee3494d73ee17238dbc40",
+        "schema_name=ProcessIRV1": "302bcbb58dc8c108ca79a1e1348fb00289ea3baf3d7ab5bde74a91aea01c4683",
+        "schema_name=RecordedIntentV1": "f0e8e566ef4d513fd4279c1fd14882ca01a0ebe217d8becad0697c3c44ef26c9",
+        "schema_name=SystemTopologySpecV1": "274813729224e873b29f46c3858757abad476b175df3aaf7d2d0fa458574471d",
+        "schema_name=WatermarkDeclarationV1": "7acd66e1c7badc3f682b830da1ea6d030a3796f205928ed098f0df43670c266a",
         "schema_name=account_governance": "d0773b315a5b59bad4bbb0021a2468e5cb4d3a85c4dbac216a887f0194a2ecdc",
         "schema_name=api_service": "c7be12ec5b2c503bd54088bd2c7b00adfa435e3f3fc9610bae0b91117657911b",
-        "schema_name=authoring_workflow": "64b53bed27769709ac817f38aecfc37942f3de136a3fc977743d3d54a196d826",
+        "schema_name=authoring_workflow": "e6d6569f493d45e982bc386272f91e189dd3cc11a502c1fd6ff5c881d9c31522",
         "schema_name=cache_property_authoring": "484017df545d247be99c71ef4be4edf8d47013e565a6e05119c357699229ed6f",
         "schema_name=design_doctrine": "458e7385ec9ad21c5d8f1d319a1db3252c9c1e017640967bfdc9714c38bb38b5",
         "schema_name=design_pattern:api_pagination_contract": "77ea438ede0b16d9e37650f116d9f9e57ad753929ec52c475cd7e9d6b6818806",
@@ -38035,21 +38035,21 @@
         "schema_name=governance_pattern:support_folder_isolation_and_privacy": "4f0b206e14ad2f2272b03dfc8c9575dbcc3d454d28894a42602a9cca546de2ed",
         "schema_name=governance_pattern:tools_utilities_folder_non_integration": "50ddcf761e63e68f305271b4f079d8a7effd9b750726a8be784c2c52993c2cbc",
         "schema_name=governance_pattern:tracked_field_naming_generic_and_unique": "42ae3917d1ddb0f23a9dd0e9083a9106a3ed6c18bc06e740a1c07014830204d1",
-        "schema_name=process_ir_authoring": "2c0d51e7f66b9ce4558559ba0d15f03eda347aa5efc47f6d237d0a164430a092",
+        "schema_name=process_ir_authoring": "130f0cf258562235bd8ed21c2fea58840fd154ce9dbc2f8988c20d1c07504b5c",
         "schema_name=process_property": "43c9cf66e73fb39b6f1625d00a9a01f876005bfa94b34fb99cb14e0deebe699b",
-        "schema_name=recipe:boomi.advisory.integration_design@1.0.0": "d7b9ceaf07dc8ea01bc0dc9fa3a2f36c44fddc305d0b8c51a7042ab21d43a11f",
-        "schema_name=recipe:boomi.archetype.api_to_database_sync@1.0.0": "f12c04dfd34f0b0df5bc34a72e50fdd44874769ec6796db0ebcacda82f60d5c3",
-        "schema_name=recipe:boomi.archetype.database_to_api_sync@1.0.0": "9d3b2749e986982ccd79e689f221b148642345f339add4fcc8d13aa47081e99e",
-        "schema_name=recipe:boomi.archetype.http_listener_to_db@1.0.0": "7dee957f9973370be365b085a65f81b9a6f62de4986de9b08a304f307b10a19e",
-        "schema_name=recipe:boomi.archetype.http_listener_to_rest@1.0.0": "090b9d1e27bbbe2aac507d478dc021c121e717538a7b8a6e20b1b3686bd2dbc8",
-        "schema_name=recipe:boomi.archetype.stub_minimal@1.0.0": "d5124fd8ed7dedbffb738dd6bf7d220dd116bb41bf623b6efc53ee1e51cebb43",
-        "schema_name=recipe:boomi.compose.db_rest_fanout@2.0.0": "685b57af0fa29acaa9e5871ec34cc77cc2713c4f46a3a6f4044b6f52dce30023",
-        "schema_name=recipe:boomi.constraint.inbound_validate@1.0.0": "d787370ebb3276e813dd1915f2c3c64f3d1d31b7eced9cc281ed616534b2f74c",
+        "schema_name=recipe:boomi.advisory.integration_design@1.0.0": "7c978ca705e7713418ba3c45a98384fac66b3b6e98c920089075d8edf973df19",
+        "schema_name=recipe:boomi.archetype.api_to_database_sync@1.0.0": "29c778fac22e2e74aba38f0b883673cb8edba808882317356619f49c3292a381",
+        "schema_name=recipe:boomi.archetype.database_to_api_sync@1.0.0": "e9cd0a6cc8ebcb3b0b33358733c65f2dda4c61a5834827bfc62d128aec3499a6",
+        "schema_name=recipe:boomi.archetype.http_listener_to_db@1.0.0": "138b81e1a074fc8098e773be1635228ca208827510412fb5b7ccde4cb7c5d52f",
+        "schema_name=recipe:boomi.archetype.http_listener_to_rest@1.0.0": "5c27ff7efbcd79405aea78608d438faea53bef8a59f72217e6a25f71d75855dd",
+        "schema_name=recipe:boomi.archetype.stub_minimal@1.0.0": "3f8ca4543a3fb911367dcfdce43a1c71ce561b4f44cbb571ffdb13d21e1666c9",
+        "schema_name=recipe:boomi.compose.db_rest_fanout@2.0.0": "e7edaad7e9104322c8781de9c51c34ca3bfd041c251d4e0fefa8bc0881179148",
+        "schema_name=recipe:boomi.constraint.inbound_validate@1.0.0": "3902c7c26cadd2ad2bdd1d6f8b01862160f01ae945703c42bf89462594cae977",
         "schema_name=recipe_contributions": "c4fcb681577d9ecaf9f86e1ecc9ff8b7c4a93de4196034f3049f5ab3308d0496",
-        "schema_name=recipe_registry": "795fd9bd2e8b15036cc60ca90f49cc4327dc4008bce07e4d93942df8a4ee360d",
+        "schema_name=recipe_registry": "7684667c1add685b9a94c065ec1ef197b19448867e6be2775e8dd975ed9fc274",
         "schema_name=script_dataprocess": "7726b3de17162d10d9b51aa5f05f26a168f12c562221121f6459ea70917c97cb",
         "schema_name=script_mapping": "165e78ea08d24f54221f6da5973cbe20c7747d1a37f9fde496a42876b594e029",
-        "schema_name=validation_report": "a4dbc133beac951950fbc251663088a2db0e490af86bdd3b78df37e8b8adfdc5",
+        "schema_name=validation_report": "81e89c207e43691508ac038b461c6c4b4d180ddc8c97e0bd63893b6a542aa8be",
         "schema_name=workflow:build_and_verify_http_listener": "ce9863e578d60efcfafa3e8f79bd2dc6a8e20e4f3e967016d44812711b574365",
         "schema_name=workflow:build_integration_from_description": "7cf51a3a226e6c3b7dabe58e14fbbcb95bb271e080138fbc2b2ea091bbe20584",
         "schema_name=workflow:compose_multi_target_integration": "5a8ba8f11cf7943ee16674b87afe4171ffb8ab9bddb5e8e423352ba84f8b3d15",
