@@ -35,6 +35,7 @@ from typing import Any, List, Mapping, Optional, Tuple
 from pydantic import Field
 
 from ...errors import (
+    PROCESS_IR_COMPILE_INTERNAL,
     PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED,
     PROCESS_IR_CAPABILITY_DYNAMIC_PATH_UNSUPPORTED,
     PROCESS_IR_SEMANTIC_DYNAMIC_PATH_REQUIRED,
@@ -59,7 +60,7 @@ from ...models.process_ir_document_semantics import (
     ZERO_EMISSION_SEMANTIC_KINDS,
 )
 from .contracts import ComponentSymbolV1, SemanticCfgV1, SymbolTableV1, _CompilerModel
-from .diagnostics import raise_compile_error
+from .diagnostics import ProcessIRCompileError, raise_compile_error
 from .error_handling import validate_error_handling
 
 CONNECTOR_ACTION_COMPONENT_TYPE = "connector-action"
@@ -1058,6 +1059,20 @@ def require_endpoint_connector_capability(
         )
 
 
+#: THE CLOSED SET of codes endpoint admission may refuse with (L3C-189-9). It is a
+#: contract the routine ENFORCES, not a description of it: :func:`admit_endpoint`
+#: turns any other code raised anywhere beneath it into a compiler defect
+#: (``PROCESS_IR_COMPILE_INTERNAL``), so a refusal added to a helper can never reach
+#: a caller with served text nobody checked for an endpoint. Tests pin each code's
+#: served message and remediation, and trigger each one through a real endpoint.
+ENDPOINT_ADMISSION_CODES = frozenset({
+    PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND,
+    PROCESS_IR_REFERENCE_CONNECTION_MISMATCH,
+    PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND,
+    PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED,
+})
+
+
 def admit_endpoint(
     index: Mapping[str, Any], semantic: Any, path: str, node_id: Optional[str]
 ) -> Tuple[ComponentSymbolV1, ComponentSymbolV1]:
@@ -1071,12 +1086,26 @@ def admit_endpoint(
     lowering ran its own resolution and canonicalization ahead of a shared check
     (CDX-189-1, ARC-189-2, L3C-189-1). Lowering's emission canonicalization is
     separate and happens only after admission. Returns the resolved pair.
+
+    Every refusal is one of :data:`ENDPOINT_ADMISSION_CODES`; any other code
+    raised beneath this routine is reported as ``PROCESS_IR_COMPILE_INTERNAL``.
     """
-    connection, operation = resolve_endpoint_references(index, semantic, path, node_id)
-    family, action = canonicalize_connector_metadata(
-        operation.connector_type or "", operation.action_type or ""
-    )
-    require_endpoint_connector_capability(family, action, semantic.role, path, node_id)
+    try:
+        connection, operation = resolve_endpoint_references(index, semantic, path, node_id)
+        family, action = canonicalize_connector_metadata(
+            operation.connector_type or "", operation.action_type or ""
+        )
+        require_endpoint_connector_capability(family, action, semantic.role, path, node_id)
+    except ProcessIRCompileError as exc:
+        if all(item.code in ENDPOINT_ADMISSION_CODES for item in exc.diagnostics):
+            raise
+        raise raise_compile_error(
+            PROCESS_IR_COMPILE_INTERNAL,
+            "reference_resolution",
+            path,
+            internal_node_id=node_id,
+            message="endpoint admission raised a code outside its declared contract",
+        ) from exc
     return connection, operation
 
 
@@ -1159,6 +1188,7 @@ __all__ = [
     "profile_bound_input_types",
     "validate_listener_entry",
     "validate_dynamic_path_capability",
+    "ENDPOINT_ADMISSION_CODES",
     "admit_endpoint",
     "require_endpoint_connector_capability",
     "resolve_endpoint_references",

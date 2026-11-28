@@ -481,88 +481,17 @@ def test_a_sentinel_typed_connection_is_exempt_only_inside_the_legacy_adapter():
         lower_cfg_to_emission_plan(cfg, symbols)
 
 
-def _admission_codes_in_source():
-    """Every code `admit_endpoint` can raise, read from the SOURCE (L3C-189-6/-8):
-    the first argument of each `raise_compile_error` in `admit_endpoint` and in
-    every function it calls, transitively, ACROSS modules — each callee is
-    resolved through the calling function's own globals and parsed from its own
-    source. A callee that cannot be accounted for (not a plain function, a
-    builtin or a class) fails the walk instead of being skipped, so a refusal
-    added anywhere in the admission chain is in the set by construction."""
-    import ast
-    import builtins
-    import inspect
-    import textwrap
-    import types
-
-    from boomi_mcp import errors
-    from boomi_mcp.compiler.process_ir import connector_resolution as module
-
-    def code_of(node, fn):
-        if isinstance(node, ast.Name):
-            value = fn.__globals__.get(node.id, getattr(errors, node.id, None))
-            assert isinstance(value, str), (fn.__qualname__, node.id)
-            return value
-        raise AssertionError("unaccountable refusal code in {0}".format(fn.__qualname__))
-
-    seen, pending, codes = set(), [module.admit_endpoint], set()
-    while pending:
-        fn = pending.pop()
-        key = (fn.__module__, fn.__qualname__)
-        if key in seen:
-            continue
-        seen.add(key)
-        tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
-        for call in ast.walk(tree):
-            if not isinstance(call, ast.Call):
-                continue
-            if isinstance(call.func, ast.Name):
-                name = call.func.id
-                if name == "raise_compile_error":
-                    codes.add(code_of(call.args[0], fn))
-                    continue
-                target = fn.__globals__.get(name, getattr(builtins, name, None))
-                if target is None:
-                    # A function-local import: resolve it in the module it names.
-                    target = _local_import(tree, name, fn)
-            else:
-                continue  # attribute calls: methods on values (str.strip, ...), never a refusal site
-            if isinstance(target, types.FunctionType):
-                if target.__module__.startswith("boomi_mcp"):
-                    pending.append(target)
-                continue
-            assert isinstance(target, (type, types.BuiltinFunctionType)) or target is None or callable(target), (
-                fn.__qualname__, name, target)
-    qualnames = {qual for _mod, qual in seen}
-    assert {"admit_endpoint", "resolve_endpoint_references",
-            "require_endpoint_connector_capability", "canonicalize_connector_metadata",
-            "lookup_capability"} <= qualnames, sorted(qualnames)
-    return codes
-
-
-def _local_import(tree, name, fn):
-    import ast
-    import importlib
-
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and any(a.asname == name or a.name == name for a in node.names):
-            package = fn.__module__.rsplit(".", node.level)[0] if node.level else ""
-            module = importlib.import_module(
-                (package + "." + node.module) if node.level and node.module else (node.module or package))
-            return getattr(module, name)
-    raise AssertionError("unresolvable callee {0} in {1}".format(name, fn.__qualname__))
-
-
 def test_every_admission_refusal_serves_text_for_an_endpoint():
-    """Structural (L3C-189-4, second instance of the served-text class): a code
-    endpoint admission raises must not serve only connector_call guidance. The
-    code set is DERIVED from the routine's source; every code in it must also be
-    triggered by a real endpoint (so the set is not vacuous) and must serve a
-    message addressing a step generally and a remediation naming the endpoint
-    form, so the next code admission starts raising is covered by construction."""
+    """Structural (L3C-189-4/-6/-8/-9, the served-text class): the codes endpoint
+    admission may refuse with are the CLOSED contract `ENDPOINT_ADMISSION_CODES`,
+    which `admit_endpoint` enforces at runtime (any other code beneath it is a
+    compiler defect — witnessed below). Every declared code is triggered by a
+    real endpoint, so the contract is not vacuous, and each serves a message
+    addressing a step generally and a remediation naming the endpoint form."""
     from boomi_mcp.compiler.process_ir import diagnostics
+    from boomi_mcp.compiler.process_ir.connector_resolution import ENDPOINT_ADMISSION_CODES
 
-    derived = _admission_codes_in_source()
+    derived = set(ENDPOINT_ADMISSION_CODES)
     refusals = _admission_refusals()
     assert set(refusals) == derived, (sorted(refusals), sorted(derived))
     assert refusals == {
@@ -576,6 +505,26 @@ def test_every_admission_refusal_serves_text_for_an_endpoint():
         assert "source or target" in remediation, (code, remediation)
         assert "this call's" not in diagnostics._MESSAGES[code], code
         assert "connector call's" not in diagnostics._MESSAGES[code], code
+
+
+def test_a_refusal_outside_the_admission_contract_is_a_compiler_defect(monkeypatch):
+    """The contract is enforced, not described: a helper beneath `admit_endpoint`
+    that starts refusing with an undeclared code — however it is called, module-
+    qualified or not — reaches the caller as PROCESS_IR_COMPILE_INTERNAL, never as
+    a refusal whose served text was never checked for an endpoint."""
+    from boomi_mcp.compiler.process_ir import connector_capabilities as caps
+    from boomi_mcp.compiler.process_ir import diagnostics
+
+    def refusing(_family, _action):
+        raise diagnostics.raise_compile_error(
+            PROCESS_IR_CAPABILITY_UNSUPPORTED, "reference_resolution", "/body")
+
+    monkeypatch.setattr(caps, "lookup_capability", refusing)
+    monkeypatch.setattr(
+        "boomi_mcp.compiler.process_ir.connector_resolution.lookup_capability", refusing)
+    code, _phase, path = _first_diagnostic_both_ways(
+        _doc(_source(), _target(), _STOP), _symbols(src_op=_DB_GET, tgt_op=_REST_POST))
+    assert (code, path) == ("PROCESS_IR_COMPILE_INTERNAL", "/body/steps/0"), (code, path)
 
 
 # ---------------------------------------------------------------------------
@@ -736,8 +685,16 @@ def _submitted_source_request(subtype):
     source = _rest_op("src", "GET")
     # The capture's own route, so the truthful control declares nothing false.
     source["config"]["path"] = "/admin/refdata/api/v1/rdcds/currency/QA_currency_E0D9B5299C"
-    source["config"]["xml"] = (
-        xml.replace(" " + _REST_SUBTYPE, "") if subtype == "" else xml.replace(_REST_SUBTYPE, subtype))
+    if subtype == "untyped_root":
+        # L3C-189-10: the root names neither its type nor its subtype, while an
+        # inner field still carries a `type` attribute — the case a reader taking
+        # the first `type` it meets would have mistaken for the document's kind.
+        stripped = xml.replace(" " + _REST_SUBTYPE, "").replace(' type="connector-action"', "", 1)
+        assert 'type="connector-action"' not in stripped.split(">", 1)[0] and ' type="' in stripped
+        source["config"]["xml"] = stripped
+    else:
+        source["config"]["xml"] = (
+            xml.replace(" " + _REST_SUBTYPE, "") if subtype == "" else xml.replace(_REST_SUBTYPE, subtype))
     components = (APPLIABLE_CONN, source, _rest_op("dst", "POST"))
     doc = _doc(
         {"kind": "source", "connection_ref": "$ref:conn", "operation_ref": "$ref:src"},
@@ -755,8 +712,9 @@ def _submitted_source_request(subtype):
     )).model_dump(mode="json")
 
 
-@pytest.mark.parametrize("subtype", [_OEM_SUBTYPE, 'subType=""', ""],
-                         ids=["unrecognized_family", "blank_subtype", "no_subtype"])
+@pytest.mark.parametrize("subtype", [_OEM_SUBTYPE, 'subType=""', "", "untyped_root"],
+                         ids=["unrecognized_family", "blank_subtype", "no_subtype",
+                              "no_root_type_or_subtype"])
 def test_submitted_xml_of_an_unrecognized_family_cannot_be_declared_rest(subtype):
     """ARC-189-1 and its reopened sibling: bytes naming an unrecognized family,
     or naming none at all, cannot stand behind a declared REST pair."""
