@@ -530,10 +530,12 @@ through the semantic report) agree on code and pointer. The role rule is derived
 | `target` | the row exists |
 
 A refusal is `PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED` in `reference_resolution` at the
-endpoint's `/operation_ref`; the pass is fail-fast in CFG order. An operation that does not resolve or
-carries no connector metadata is left to the reference-resolution checks that own those failures.
-Lowering's `connector` arm calls the same helper as a backstop for direct `lower_cfg_to_emission_plan`
-callers, serving the identical diagnostic. The census of every retained endpoint pair, with its
+endpoint's `/operation_ref`; the pass is fail-fast in CFG order. An operation that does not resolve is
+left to the reference-resolution checks that own that failure. One that resolves with a missing or blank
+family or action has no row, so it is refused under the same code, as a connector call is.
+Lowering's `connector` arm canonicalizes the metadata the same way and calls the same helper as a
+backstop for direct `lower_cfg_to_emission_plan` callers, serving the identical diagnostic for every one
+of these cases. The census of every retained endpoint pair, with its
 disposition, is `tests/fixtures/process_ir/endpoint_action_dispositions.json`, enforced by
 `tests/test_process_ir_endpoint_census.py`. This check is action admission only: endpoint stream
 profiles stay unchecked as described in §11 (owned by #201).

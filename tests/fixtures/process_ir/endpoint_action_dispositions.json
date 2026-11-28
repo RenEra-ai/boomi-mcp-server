@@ -9,6 +9,10 @@
       "route": "import_draft",
       "rationale": "_api_to_api_unit_draft authors the direct api_to_api_sync unit; enumerated over the method vocabulary."
     },
+    "src/boomi_mcp/compiler/process_ir/legacy_adapters/sync_pipeline.py": {
+      "route": "compatibility-only",
+      "rationale": "_binding_slots builds the legacy sync_pipeline adapter's source and target nodes from its kind parameter; the adapter lowers through lower_cfg_to_emission_plan, whose connector arm runs the same admission check, and #160 deletes the dialect."
+    },
     "src/boomi_mcp/models/_process_ir_compat.py": {
       "route": "compatibility-only",
       "rationale": "The legacy codec (legacy_flow_sequence_to_ir, _convert_target_binding) converts legacy configs for the compatibility adapters; every pair it produces now meets the same compile-time admission check, and #160 deletes the dialect."

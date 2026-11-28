@@ -961,27 +961,13 @@ def _emitter_input_for(node: CfgNodeV1, symbols: Mapping[str, Any]) -> Any:
     if kind == "connector":
         connection = _resolve(symbols, semantic.connection_ref, path, node_id)
         operation = _resolve(symbols, semantic.operation_ref, path, node_id)
-        if not operation.connector_type or not operation.action_type:
-            raise raise_compile_error(
-                PROCESS_IR_COMPILE_EMISSION_PLAN_INVALID,
-                "reference_resolution",
-                path,
-                internal_node_id=node_id,
-                message="operation symbol is missing derived connector metadata",
-            )
+        # Canonicalized exactly as the semantic pass does it — missing metadata
+        # becomes a blank, and a blank (or a whitespace-only family that strips
+        # to one) has no row — so a missing, blank or unadmitted pair reaches
+        # the one shared check below instead of a lowering-only guard.
         connector_type, action_type = _canonical_connector_metadata(
-            semantic.role, operation.connector_type, operation.action_type
+            semantic.role, operation.connector_type or "", operation.action_type or ""
         )
-        # Canonicalization can still yield a blank (e.g. a whitespace-only
-        # family passes the non-empty check above but strips to "").
-        if not connector_type or not action_type:
-            raise raise_compile_error(
-                PROCESS_IR_COMPILE_EMISSION_PLAN_INVALID,
-                "reference_resolution",
-                path,
-                internal_node_id=node_id,
-                message="connector metadata is blank after canonicalization",
-            )
         # #189: endpoint action admission. The semantic gate that both compile
         # entries and typed plan share (`validate_endpoint_connector_actions`)
         # refuses an unadmitted endpoint first, so from those entries this is

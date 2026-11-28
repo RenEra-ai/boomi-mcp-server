@@ -301,24 +301,31 @@ def test_a_decision_true_arm_target_passes_through_the_same_check():
                 "/body/steps/1/true_arm/terminal/operation_ref")
 
 
-@pytest.mark.parametrize("family,action,component_type", [
+_INCOMPLETE_METADATA = [
     pytest.param("http", None, "connector-action", id="family_without_action"),
     pytest.param(None, None, "connector-action", id="no_metadata"),
     pytest.param("  ", "GET", "connector-action", id="blank_family"),
     pytest.param(None, None, "transform.map", id="not_an_operation"),
-])
-def test_a_resolved_operation_without_a_connector_pair_is_refused_like_a_call(
-        family, action, component_type):
-    """The endpoint mirrors the call path: an operation that resolves but carries no
-    (family, action) is an unsupported pair supplied by the caller — not a
-    compiler defect at compile while typed plan admitted it."""
-    symbols = SymbolTableV1(symbols=_symbols(src_op=_DB_GET).symbols + (
+]
+
+
+def _incomplete_target_symbols(family, action, component_type):
+    return SymbolTableV1(symbols=_symbols(src_op=_DB_GET).symbols + (
         ComponentSymbolV1(ref="$ref:tgt_conn", component_id="tgt_conn",
                           component_type="connector-settings"),
         ComponentSymbolV1(ref="$ref:tgt_op", component_id="tgt_op",
                           component_type=component_type, connector_type=family,
                           action_type=action),
     ))
+
+
+@pytest.mark.parametrize("family,action,component_type", _INCOMPLETE_METADATA)
+def test_a_resolved_operation_without_a_connector_pair_is_refused_like_a_call(
+        family, action, component_type):
+    """The endpoint mirrors the call path: an operation that resolves but carries no
+    (family, action) is an unsupported pair supplied by the caller — not a
+    compiler defect at compile while typed plan admitted it."""
+    symbols = _incomplete_target_symbols(family, action, component_type)
     _refused_at(_doc(_source(), _target(), _STOP), symbols, "/body/steps/1/operation_ref")
 
 
@@ -335,6 +342,20 @@ def test_bare_parsing_accepts_the_structurally_valid_negatives():
 def test_direct_lowering_serves_the_identical_diagnostic():
     payload, symbols = _linear(_DB_GET, (REST_FAMILY, "OPTIONS"))
     cfg = lower_process_ir_to_cfg(parse_process_ir_v1(payload))
+    with pytest.raises(ProcessIRCompileError) as excinfo:
+        lower_cfg_to_emission_plan(cfg, symbols)
+    assert [(d.code, d.phase, d.path) for d in excinfo.value.diagnostics] == [
+        (_CODE, "reference_resolution", "/body/steps/1/operation_ref")]
+
+
+@pytest.mark.parametrize("family,action,component_type", _INCOMPLETE_METADATA)
+def test_direct_lowering_refuses_incomplete_metadata_like_compile(
+        family, action, component_type):
+    """The backstop is the same check, not a lowering-only guard: a missing or
+    blank pair is the action code at `/operation_ref` here too, never
+    `PROCESS_IR_COMPILE_EMISSION_PLAN_INVALID` at the node."""
+    symbols = _incomplete_target_symbols(family, action, component_type)
+    cfg = lower_process_ir_to_cfg(parse_process_ir_v1(_doc(_source(), _target(), _STOP)))
     with pytest.raises(ProcessIRCompileError) as excinfo:
         lower_cfg_to_emission_plan(cfg, symbols)
     assert [(d.code, d.phase, d.path) for d in excinfo.value.diagnostics] == [

@@ -131,13 +131,22 @@ def _set_path(raw, path, value):
             raw[head] = value
 
 
-def _fanout_cache_staged(raw):
-    """The fan-out example with its first target staged through a document cache."""
+def _fanout_cache_staged(raw, rotation):
+    """The fan-out example with its first target staged through a document cache.
+
+    Each leg gets its own method, rotated through the vocabulary by ``rotation``,
+    so across the rotations every method lands on the cache-staged leg AND on the
+    stream leg, and within one rotation the legs differ — a regression confined
+    to one handoff route or one leg changes what that leg is observed to carry.
+    """
     parts = [target["part_key"] for target in raw.get("targets") or ()]
     if not parts or "transform" not in raw:
         return None
+    methods = typing.get_args(_METHODS)
     shape = raw["transform"]["part_key"]
     staged = copy.deepcopy(raw)
+    for index, target in enumerate(staged["targets"]):
+        target["method"] = methods[(rotation + index) % len(methods)]
     staged["links"] = [{"from_part": raw["source"]["part_key"], "to_part": shape}] + [
         {"from_part": shape, "to_part": part,
          "handoff": {"mode": "document_cache" if index == 0 else "document_stream"}}
@@ -154,14 +163,17 @@ def _recipe_scenarios(descriptor, model):
                 raw = copy.deepcopy(example.raw_input)
                 _set_path(raw, path, method)
                 yield "method:{0}={1}".format("/".join(path), method), raw, example.component_material
-        staged = _fanout_cache_staged(example.raw_input)
-        if staged is not None:
-            yield "cache_staged", staged, example.component_material
+        for rotation in range(len(typing.get_args(_METHODS))):
+            staged = _fanout_cache_staged(example.raw_input, rotation)
+            if staged is None:
+                break
+            yield ("cache_staged:{0}:{1}".format(example.example_id, rotation), staged,
+                   example.component_material)
 
 
 def _observe_recipes(registry=None):
     registry = registry or production_registry()
-    observations, scenarios = [], Counter()
+    observations, scenarios, staged = [], Counter(), []
     for descriptor in registry.descriptors():
         if descriptor.entry_kind != "executable_recipe":
             continue
@@ -186,7 +198,13 @@ def _observe_recipes(registry=None):
                     family, action = metadata.get(ref[len("$ref:"):], (None, None))
                     assert family and action, (producer, scenario, ref)
                     observations.append((producer, site, role) + _canonical_pair(family, action))
-    return observations, scenarios
+                    if scenario.startswith("cache_staged:"):
+                        # Kept apart from the census key, which carries no
+                        # scenario or leg identity: this is what lets a test see
+                        # what each staged leg carried in each rotation.
+                        staged.append((producer, scenario, site, ref, role)
+                                      + _canonical_pair(family, action))
+    return observations, scenarios, staged
 
 
 def _observe_import_drafts():
@@ -287,10 +305,11 @@ def _compare(observed, rows):
 
 @pytest.fixture(scope="module")
 def observed():
-    recipes, scenarios = _observe_recipes()
+    recipes, scenarios, staged = _observe_recipes()
     goldens, by_golden = _observe_survivor_goldens()
     return SimpleNamespace(
-        recipes=recipes, scenarios=scenarios, goldens=goldens, by_golden=by_golden,
+        recipes=recipes, scenarios=scenarios, staged=staged,
+        goldens=goldens, by_golden=by_golden,
         drafts=_observe_import_drafts(), examples=_observe_examples(),
     )
 
@@ -351,6 +370,46 @@ def test_rest_targets_expand_over_the_full_method_vocabulary(observed):
         assert actions == vocabulary, (producer, actions)
 
 
+def _staged_leg_actions(staged):
+    """{(producer, leg ref): {action}} and {(producer, scenario): [action per leg]}."""
+    per_leg, per_scenario = {}, {}
+    for producer, scenario, site, ref, role, _family, action in staged:
+        if site != "branch_leg" or role != "target":
+            continue
+        per_leg.setdefault((producer, ref), set()).add(action)
+        per_scenario.setdefault((producer, scenario), []).append(action)
+    return per_leg, per_scenario
+
+
+def test_every_cache_staged_leg_carries_every_method(observed):
+    """The census key drops scenario and leg identity, so it cannot see a staged leg.
+
+    This node does: every leg of every cache-staged fan-out is observed with the
+    whole method vocabulary across the rotations, and within a rotation the legs
+    carry different methods (the variation is per leg, not one method for all).
+    """
+    vocabulary = {method.casefold() for method in typing.get_args(_METHODS)}
+    per_leg, per_scenario = _staged_leg_actions(observed.staged)
+    producers = {producer for producer, _ref in per_leg}
+    assert producers == {"recipe:boomi.compose.db_rest_fanout@2.0.0"}, producers
+    assert len(per_leg) >= 2, per_leg
+    for leg, actions in per_leg.items():
+        assert actions == vocabulary, (leg, actions)
+    assert len(per_scenario) == len(vocabulary), sorted(per_scenario)
+    for scenario, actions in per_scenario.items():
+        assert len(set(actions)) == len(actions) >= 2, (scenario, actions)
+
+
+def test_the_staged_guard_fails_when_a_leg_loses_a_method(observed):
+    """Non-vacuity: dropping one staged leg's method in one rotation is caught."""
+    vocabulary = {method.casefold() for method in typing.get_args(_METHODS)}
+    victim = next(row for row in observed.staged if row[2] == "branch_leg")
+    damaged = [row for row in observed.staged
+               if not (row[1] == victim[1] and row[3] == victim[3])]
+    per_leg, _per_scenario = _staged_leg_actions(damaged)
+    assert per_leg[(victim[0], victim[3])] != vocabulary
+
+
 def test_registered_rows_are_admitted_in_their_role_and_retired_rows_are_refused():
     for row in _table()["rows"]:
         if row["role"] not in _ROLES:
@@ -381,12 +440,60 @@ def test_survivor_golden_pairs_are_registered_or_a_listener_start(observed):
     assert put == ["golden-000002"] and delete == [], (put, delete)
 
 
+def _role_constant(node):
+    return isinstance(node, ast.Constant) and node.value in _ROLES
+
+
+def _builds_dynamic_endpoint(tree):
+    """A ``{"kind": <param>}`` dict in a function the same module calls with a role.
+
+    The node's role is a parameter (``sync_pipeline._binding_slots(binding, base,
+    kind)``), so no literal role appears at the dict. The construction is
+    recognized from the two facts that make it an endpoint: the dict's ``kind``
+    is the function's own parameter, and some call of that function in the
+    module passes ``"source"``/``"target"`` in that parameter's position or by
+    its name.
+    """
+    functions = {}
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        params = [arg.arg for arg in node.args.posonlyargs + node.args.args
+                  + node.args.kwonlyargs]
+        kinds = {
+            value.id
+            for inner in ast.walk(node) if isinstance(inner, ast.Dict)
+            for key, value in zip(inner.keys, inner.values)
+            if isinstance(key, ast.Constant) and key.value == "kind"
+            and isinstance(value, ast.Name) and value.id in params
+        }
+        if kinds:
+            functions[node.name] = (params, kinds)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+        if name not in functions:
+            continue
+        params, kinds = functions[name]
+        for kind in kinds:
+            position = params.index(kind)
+            if position < len(node.args) and _role_constant(node.args[position]):
+                return True
+            if any(keyword.arg == kind and _role_constant(keyword.value)
+                   for keyword in node.keywords):
+                return True
+    return False
+
+
 def _constructor_modules(base=None, relative_to=None):
     base = base or (_ROOT / "src" / "boomi_mcp")
     relative_to = relative_to or _ROOT
     found = set()
     for path in sorted(base.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
+        if _builds_dynamic_endpoint(tree):
+            found.add(str(path.relative_to(relative_to)))
         for node in ast.walk(tree):
             if isinstance(node, ast.Dict):
                 for key, value in zip(node.keys, node.values):
@@ -458,7 +565,17 @@ def test_the_constructor_scan_sees_every_constructor_form(tmp_path):
         "call.py": 'NODE = dict(kind="source", operation_ref="$ref:x")\n',
         "model.py": 'NODE = SourceEndpointV1(connection_ref="a", operation_ref="b")\n',
         "other.py": 'NODE = {"kind": "message", "text": "hi"}\n',
+        "dynamic.py": ('def slot(binding, kind):\n'
+                       '    return {"kind": kind, "operation_ref": binding}\n'
+                       'NODE = slot("$ref:x", "target")\n'),
+        "dynamic_keyword.py": ('def slot(binding, kind=None):\n'
+                               '    return {"kind": kind}\n'
+                               'NODE = slot("$ref:x", kind="source")\n'),
+        "dynamic_other.py": ('def slot(binding, kind):\n'
+                             '    return {"kind": kind}\n'
+                             'NODE = slot("$ref:x", "message")\n'),
     }
     for name, text in forms.items():
         (tmp_path / name).write_text(text, encoding="utf-8")
-    assert _constructor_modules(tmp_path, tmp_path) == {"literal.py", "call.py", "model.py"}
+    assert _constructor_modules(tmp_path, tmp_path) == {
+        "literal.py", "call.py", "model.py", "dynamic.py", "dynamic_keyword.py"}
