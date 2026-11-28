@@ -99,6 +99,46 @@ def _endpoints(node, site="root"):
     return found
 
 
+def _branch_leg_handoffs(node):
+    """(handoff, operation_ref) for every branch-leg target, read off the EMITTED body.
+
+    A leg is ``document_cache`` only when it opens with a ``cache_get`` of a cache
+    that a sibling leg's terminal ``cache_put`` writes; any other target leg is
+    ``document_stream``. Read from the ProcessIR itself, never from the input
+    that asked for the staging, so a body that drops the cache write or read is
+    observed as a stream leg.
+    """
+    found = []
+    if isinstance(node, dict):
+        if node.get("kind") == "branch":
+            legs = node.get("legs") or ()
+            written = {leg["terminal"].get("cache_ref") for leg in legs
+                       if (leg.get("terminal") or {}).get("kind") == "cache_put"}
+            for leg in legs:
+                terminal = leg.get("terminal") or {}
+                if terminal.get("kind") != "target":
+                    continue
+                staged = any(step.get("kind") == "cache_get"
+                             and step.get("cache_ref") in written
+                             for step in leg.get("steps") or ())
+                found.append(("document_cache" if staged else "document_stream",
+                              terminal["operation_ref"]))
+        for value in node.values():
+            found.extend(_branch_leg_handoffs(value))
+    elif isinstance(node, list):
+        for value in node:
+            found.extend(_branch_leg_handoffs(value))
+    return found
+
+
+def _staged_assignment(raw):
+    """The (handoff, method) pairs the generator asked for, one per target leg."""
+    modes = {link["to_part"]: link["handoff"]["mode"]
+             for link in raw.get("links") or () if link.get("handoff")}
+    return sorted((modes[target["part_key"]], target["method"].casefold())
+                  for target in raw["targets"])
+
+
 def _method_paths(model, prefix=()):
     """Every input-field path typed with the REST method vocabulary (by identity)."""
     paths = []
@@ -198,12 +238,14 @@ def _observe_recipes(registry=None):
                     family, action = metadata.get(ref[len("$ref:"):], (None, None))
                     assert family and action, (producer, scenario, ref)
                     observations.append((producer, site, role) + _canonical_pair(family, action))
-                    if scenario.startswith("cache_staged:"):
-                        # Kept apart from the census key, which carries no
-                        # scenario or leg identity: this is what lets a test see
-                        # what each staged leg carried in each rotation.
-                        staged.append((producer, scenario, site, ref, role)
-                                      + _canonical_pair(family, action))
+                if scenario.startswith("cache_staged:"):
+                    # Kept apart from the census key, which carries no scenario
+                    # or leg identity: per staged scenario, what the generator
+                    # asked for beside what the emitted body actually carries.
+                    emitted = sorted(
+                        (handoff, _canonical_pair(*metadata[ref[len("$ref:"):]])[1])
+                        for handoff, ref in _branch_leg_handoffs(body["body"]))
+                    staged.append((producer, scenario, _staged_assignment(raw), emitted))
     return observations, scenarios, staged
 
 
@@ -370,44 +412,44 @@ def test_rest_targets_expand_over_the_full_method_vocabulary(observed):
         assert actions == vocabulary, (producer, actions)
 
 
-def _staged_leg_actions(staged):
-    """{(producer, leg ref): {action}} and {(producer, scenario): [action per leg]}."""
-    per_leg, per_scenario = {}, {}
-    for producer, scenario, site, ref, role, _family, action in staged:
-        if site != "branch_leg" or role != "target":
-            continue
-        per_leg.setdefault((producer, ref), set()).add(action)
-        per_scenario.setdefault((producer, scenario), []).append(action)
-    return per_leg, per_scenario
-
-
-def test_every_cache_staged_leg_carries_every_method(observed):
+def test_every_cache_staged_scenario_emits_the_handoffs_it_asked_for(observed):
     """The census key drops scenario and leg identity, so it cannot see a staged leg.
 
-    This node does: every leg of every cache-staged fan-out is observed with the
-    whole method vocabulary across the rotations, and within a rotation the legs
-    carry different methods (the variation is per leg, not one method for all).
+    This node does, per staged scenario: the emitted body's (handoff, method)
+    pairs — the handoff read from the body's own cache_put/cache_get, not from
+    the scenario's name — equal the pairs the generator assigned. Expectations
+    come from each example's own assignment, so any example shape and any
+    number of targets is graded against itself.
     """
+    assert observed.staged, "no cache-staged scenario was generated at all"
+    for producer, scenario, asked, emitted in observed.staged:
+        assert emitted == asked, (producer, scenario, asked, emitted)
     vocabulary = {method.casefold() for method in typing.get_args(_METHODS)}
-    per_leg, per_scenario = _staged_leg_actions(observed.staged)
-    producers = {producer for producer, _ref in per_leg}
-    assert producers == {"recipe:boomi.compose.db_rest_fanout@2.0.0"}, producers
-    assert len(per_leg) >= 2, per_leg
-    for leg, actions in per_leg.items():
-        assert actions == vocabulary, (leg, actions)
-    assert len(per_scenario) == len(vocabulary), sorted(per_scenario)
-    for scenario, actions in per_scenario.items():
-        assert len(set(actions)) == len(actions) >= 2, (scenario, actions)
+    cached = {}
+    for producer, scenario, asked, _emitted in observed.staged:
+        example = scenario.split(":")[1]
+        cached.setdefault((producer, example), set()).update(
+            method for handoff, method in asked if handoff == "document_cache")
+    for key, methods in cached.items():
+        assert methods == vocabulary, (key, methods)
 
 
-def test_the_staged_guard_fails_when_a_leg_loses_a_method(observed):
-    """Non-vacuity: dropping one staged leg's method in one rotation is caught."""
-    vocabulary = {method.casefold() for method in typing.get_args(_METHODS)}
-    victim = next(row for row in observed.staged if row[2] == "branch_leg")
-    damaged = [row for row in observed.staged
-               if not (row[1] == victim[1] and row[3] == victim[3])]
-    per_leg, _per_scenario = _staged_leg_actions(damaged)
-    assert per_leg[(victim[0], victim[3])] != vocabulary
+def test_the_handoff_reader_sees_a_dropped_cache_write_or_read():
+    """Non-vacuity: a staged body that loses its cache_put or its cache_get reads as stream."""
+    staged = {"kind": "branch", "legs": [
+        {"steps": [], "terminal": {"kind": "cache_put", "cache_ref": "$ref:c"}},
+        {"steps": [{"kind": "cache_get", "cache_ref": "$ref:c"}],
+         "terminal": {"kind": "target", "operation_ref": "$ref:a"}},
+        {"steps": [], "terminal": {"kind": "target", "operation_ref": "$ref:b"}},
+    ]}
+    assert sorted(_branch_leg_handoffs(staged)) == [
+        ("document_cache", "$ref:a"), ("document_stream", "$ref:b")]
+    no_write = copy.deepcopy(staged)
+    no_write["legs"][0]["terminal"] = {"kind": "stop"}
+    no_read = copy.deepcopy(staged)
+    no_read["legs"][1]["steps"] = []
+    for damaged in (no_write, no_read):
+        assert ("document_cache", "$ref:a") not in _branch_leg_handoffs(damaged)
 
 
 def test_registered_rows_are_admitted_in_their_role_and_retired_rows_are_refused():
