@@ -59,7 +59,11 @@ from boomi_mcp.compiler.process_ir.connector_capabilities import (  # noqa: E402
     endpoint_roles_for,
     lookup_capability,
 )
+from boomi_mcp.compiler.process_ir.diagnostics import ProcessIRCompileError  # noqa: E402
+from boomi_mcp.compiler.process_ir.pipeline import compile_process_ir_model_v1  # noqa: E402
+from boomi_mcp.models.process_ir import parse_process_ir_v1  # noqa: E402
 from boomi_mcp.recipes import component_material  # noqa: E402
+from boomi_mcp.recipes.materialization import build_symbol_table  # noqa: E402
 from boomi_mcp.recipes.engine import _validate_input  # noqa: E402
 from boomi_mcp.recipes.registry import production_registry  # noqa: E402
 
@@ -100,29 +104,31 @@ def _endpoints(node, site="root"):
 
 
 def _branch_leg_handoffs(node):
-    """(handoff, operation_ref) for every branch-leg target, read off the EMITTED body.
+    """(handoff, operation_ref) for every branch-leg target, in leg order, read off
+    the EMITTED body.
 
-    A leg is ``document_cache`` only when it opens with a ``cache_get`` of a cache
-    that a sibling leg's terminal ``cache_put`` writes; any other target leg is
+    Branch legs run sequentially in leg order (PROCESS_IR_SEMANTIC_VALIDATION_V1
+    §6), so a leg is ``document_cache`` only when it opens with a ``cache_get`` of
+    a cache that an EARLIER leg's ``cache_put`` wrote; any other target leg is
     ``document_stream``. Read from the ProcessIR itself, never from the input
-    that asked for the staging, so a body that drops the cache write or read is
-    observed as a stream leg.
+    that asked for the staging, so a body that drops the cache write or read, or
+    places the write after its reader, is observed as a stream leg.
     """
     found = []
     if isinstance(node, dict):
         if node.get("kind") == "branch":
-            legs = node.get("legs") or ()
-            written = {leg["terminal"].get("cache_ref") for leg in legs
-                       if (leg.get("terminal") or {}).get("kind") == "cache_put"}
-            for leg in legs:
+            written = set()
+            for leg in node.get("legs") or ():
                 terminal = leg.get("terminal") or {}
-                if terminal.get("kind") != "target":
-                    continue
-                staged = any(step.get("kind") == "cache_get"
-                             and step.get("cache_ref") in written
-                             for step in leg.get("steps") or ())
-                found.append(("document_cache" if staged else "document_stream",
-                              terminal["operation_ref"]))
+                if terminal.get("kind") == "target":
+                    staged = any(step.get("kind") == "cache_get"
+                                 and step.get("cache_ref") in written
+                                 for step in leg.get("steps") or ())
+                    found.append(("document_cache" if staged else "document_stream",
+                                  terminal["operation_ref"]))
+                written.update(item.get("cache_ref")
+                               for item in list(leg.get("steps") or ()) + [terminal]
+                               if item.get("kind") == "cache_put")
         for value in node.values():
             found.extend(_branch_leg_handoffs(value))
     elif isinstance(node, list):
@@ -132,11 +138,17 @@ def _branch_leg_handoffs(node):
 
 
 def _staged_assignment(raw):
-    """The (handoff, method) pairs the generator asked for, one per target leg."""
+    """The (handoff, method) the generator asked for, one per target, in target order.
+
+    Identity is the target's POSITION, which the input fixes and no key
+    derivation can rename: the executor and the preparer share the derived
+    operation keys, so a key the two agree on swapping would follow a method to
+    the wrong leg unseen, while a position cannot.
+    """
     modes = {link["to_part"]: link["handoff"]["mode"]
              for link in raw.get("links") or () if link.get("handoff")}
-    return sorted((modes[target["part_key"]], target["method"].casefold())
-                  for target in raw["targets"])
+    return [(modes[target["part_key"]], target["method"].casefold())
+            for target in raw["targets"]]
 
 
 def _method_paths(model, prefix=()):
@@ -213,7 +225,7 @@ def _recipe_scenarios(descriptor, model):
 
 def _observe_recipes(registry=None):
     registry = registry or production_registry()
-    observations, scenarios, staged = [], Counter(), []
+    observations, scenarios, staged, units = [], Counter(), [], {}
     for descriptor in registry.descriptors():
         if descriptor.entry_kind != "executable_recipe":
             continue
@@ -241,12 +253,29 @@ def _observe_recipes(registry=None):
                 if scenario.startswith("cache_staged:"):
                     # Kept apart from the census key, which carries no scenario
                     # or leg identity: per staged scenario, what the generator
-                    # asked for beside what the emitted body actually carries.
-                    emitted = sorted(
+                    # asked for beside what the emitted body actually carries,
+                    # leg by leg in order, and what the compiler makes of it.
+                    emitted = [
                         (handoff, _canonical_pair(*metadata[ref[len("$ref:"):]])[1])
-                        for handoff, ref in _branch_leg_handoffs(body["body"]))
-                    staged.append((producer, scenario, _staged_assignment(raw), emitted))
-    return observations, scenarios, staged
+                        for handoff, ref in _branch_leg_handoffs(body["body"])]
+                    symbols = build_symbol_table(list(components), connector_metadata=metadata)
+                    staged.append((producer, scenario, _staged_assignment(raw), emitted,
+                                   _compile_codes(contribution.unit.process_ir, symbols)))
+                    units[(producer, scenario)] = (contribution.unit.process_ir, symbols)
+    return observations, scenarios, staged, units
+
+
+def _compile_codes(ir, symbols):
+    """The compiler's codes for ``ir`` — () when it compiles clean.
+
+    The compiler, not this census, owns cache lineage: a cache read placed before
+    its writer is its PROCESS_IR_SEMANTIC_LINEAGE_BRANCH_ORDER_INVALID.
+    """
+    try:
+        compile_process_ir_model_v1(ir, symbols)
+    except ProcessIRCompileError as exc:
+        return tuple(diagnostic.code for diagnostic in exc.diagnostics)
+    return ()
 
 
 def _observe_import_drafts():
@@ -347,10 +376,10 @@ def _compare(observed, rows):
 
 @pytest.fixture(scope="module")
 def observed():
-    recipes, scenarios, staged = _observe_recipes()
+    recipes, scenarios, staged, staged_units = _observe_recipes()
     goldens, by_golden = _observe_survivor_goldens()
     return SimpleNamespace(
-        recipes=recipes, scenarios=scenarios, staged=staged,
+        recipes=recipes, scenarios=scenarios, staged=staged, staged_units=staged_units,
         goldens=goldens, by_golden=by_golden,
         drafts=_observe_import_drafts(), examples=_observe_examples(),
     )
@@ -412,44 +441,100 @@ def test_rest_targets_expand_over_the_full_method_vocabulary(observed):
         assert actions == vocabulary, (producer, actions)
 
 
-def test_every_cache_staged_scenario_emits_the_handoffs_it_asked_for(observed):
+def _position_methods(staged):
+    """{(producer, example, position): (handoffs, methods)} over every staged rotation."""
+    coverage = {}
+    for producer, scenario, _asked, emitted, _codes in staged:
+        example = scenario.split(":")[1]
+        for position, (handoff, method) in enumerate(emitted):
+            handoffs, methods = coverage.setdefault((producer, example, position), (set(), set()))
+            handoffs.add(handoff)
+            methods.add(method)
+    return coverage
+
+
+def test_every_cache_staged_scenario_emits_and_compiles_what_it_asked_for(observed):
     """The census key drops scenario and leg identity, so it cannot see a staged leg.
 
     This node does, per staged scenario: the emitted body's (handoff, method)
-    pairs — the handoff read from the body's own cache_put/cache_get, not from
-    the scenario's name — equal the pairs the generator assigned. Expectations
-    come from each example's own assignment, so any example shape and any
-    number of targets is graded against itself.
+    leg by leg — the handoff read from the body's own cache_put/cache_get in leg
+    order, never from the scenario's name — equals what the generator assigned
+    to each target position, and the emitted unit compiles clean, so the
+    compiler's own lineage rules (a read before its writer) apply. Expectations
+    come from each example's own assignment, so any example and any number of
+    targets is graded against itself.
     """
     assert observed.staged, "no cache-staged scenario was generated at all"
-    for producer, scenario, asked, emitted in observed.staged:
+    for producer, scenario, asked, emitted, codes in observed.staged:
         assert emitted == asked, (producer, scenario, asked, emitted)
+        assert codes == (), (producer, scenario, codes)
+
+
+def test_every_staged_target_position_carries_every_method(observed):
+    """Full method vocabulary per target POSITION, stream legs as well as cache legs.
+
+    A producer-wide union would pass a stream leg pinned to one verb while the
+    cache leg rotated; per position it cannot.
+    """
     vocabulary = {method.casefold() for method in typing.get_args(_METHODS)}
-    cached = {}
-    for producer, scenario, asked, _emitted in observed.staged:
-        example = scenario.split(":")[1]
-        cached.setdefault((producer, example), set()).update(
-            method for handoff, method in asked if handoff == "document_cache")
-    for key, methods in cached.items():
+    coverage = _position_methods(observed.staged)
+    assert {handoff for handoffs, _methods in coverage.values() for handoff in handoffs} \
+        == {"document_cache", "document_stream"}, coverage
+    for key, (handoffs, methods) in coverage.items():
+        assert len(handoffs) == 1, (key, handoffs)
         assert methods == vocabulary, (key, methods)
 
 
-def test_the_handoff_reader_sees_a_dropped_cache_write_or_read():
-    """Non-vacuity: a staged body that loses its cache_put or its cache_get reads as stream."""
+def test_the_handoff_reader_sees_a_dropped_or_late_cache_write():
+    """Non-vacuity of the reader: losing the write, losing the read, or writing
+    after the reader is observed as a stream leg."""
     staged = {"kind": "branch", "legs": [
         {"steps": [], "terminal": {"kind": "cache_put", "cache_ref": "$ref:c"}},
         {"steps": [{"kind": "cache_get", "cache_ref": "$ref:c"}],
          "terminal": {"kind": "target", "operation_ref": "$ref:a"}},
         {"steps": [], "terminal": {"kind": "target", "operation_ref": "$ref:b"}},
     ]}
-    assert sorted(_branch_leg_handoffs(staged)) == [
+    assert _branch_leg_handoffs(staged) == [
         ("document_cache", "$ref:a"), ("document_stream", "$ref:b")]
     no_write = copy.deepcopy(staged)
     no_write["legs"][0]["terminal"] = {"kind": "stop"}
     no_read = copy.deepcopy(staged)
     no_read["legs"][1]["steps"] = []
-    for damaged in (no_write, no_read):
-        assert ("document_cache", "$ref:a") not in _branch_leg_handoffs(damaged)
+    late_write = copy.deepcopy(staged)
+    late_write["legs"] = late_write["legs"][1:] + late_write["legs"][:1]
+    for damaged in (no_write, no_read, late_write):
+        assert ("document_cache", "$ref:a") not in _branch_leg_handoffs(damaged), damaged
+
+
+def test_the_compiler_refuses_a_staged_unit_whose_write_follows_its_reader(observed):
+    """Non-vacuity of the compile check, on a real emitted unit: move the cache
+    write after its consumer and the compiler refuses the branch order."""
+    (ir, symbols) = next(iter(observed.staged_units.values()))
+    body = ir.model_dump(mode="json", exclude_none=True)
+    branch = next(step for step in body["body"]["steps"] if step["kind"] == "branch")
+    writer = next(i for i, leg in enumerate(branch["legs"])
+                  if (leg.get("terminal") or {}).get("kind") == "cache_put")
+    branch["legs"].append(branch["legs"].pop(writer))
+    assert _compile_codes(ir, symbols) == ()
+    assert "PROCESS_IR_SEMANTIC_LINEAGE_BRANCH_ORDER_INVALID" in _compile_codes(
+        parse_process_ir_v1(body), symbols)
+
+
+def test_the_staged_guards_fail_on_a_pinned_leg_and_on_a_transposed_target(observed):
+    """Non-vacuity of the comparison: pinning the stream position to one verb in
+    every rotation fails the per-position check, and swapping two positions'
+    emitted methods in one rotation fails the assignment equality."""
+    vocabulary = {method.casefold() for method in typing.get_args(_METHODS)}
+    stream = next(position for position, (handoff, _method) in enumerate(observed.staged[0][3])
+                  if handoff == "document_stream")
+    pinned = [(producer, scenario, asked,
+               [(handoff, "post" if index == stream else method)
+                for index, (handoff, method) in enumerate(emitted)], codes)
+              for producer, scenario, asked, emitted, codes in observed.staged]
+    assert any(methods != vocabulary for _handoffs, methods in _position_methods(pinned).values())
+    producer, scenario, asked, emitted, codes = observed.staged[0]
+    transposed = [(emitted[0][0], emitted[1][1]), (emitted[1][0], emitted[0][1])] + emitted[2:]
+    assert emitted == asked and transposed != asked
 
 
 def test_registered_rows_are_admitted_in_their_role_and_retired_rows_are_refused():
