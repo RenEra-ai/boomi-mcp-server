@@ -28,6 +28,8 @@ error names the authored JSON path and nothing else.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any, List, Mapping, Optional, Tuple
 
 from pydantic import Field
@@ -65,9 +67,24 @@ CONNECTOR_SETTINGS_COMPONENT_TYPE = "connector-settings"
 
 #: The component type the legacy flow-sequence adapter gives EVERY symbol of the
 #: alias table it lowers with (``legacy_adapters/flow_sequence.py``): its aliases
-#: carry real operation metadata but no component kind. Endpoint admission checks a
-#: connection's kind only when it has one, and this is the one value that names none.
+#: carry real operation metadata but no component kind.
 LEGACY_ADAPTER_SENTINEL_COMPONENT_TYPE = "sentinel"
+
+#: Set ONLY while that adapter lowers its alias table (:func:`legacy_alias_lowering`).
+#: The exemption from the endpoint connection-kind check is scoped to that call, not
+#: to the type value: a public request can name any component type, so a value-keyed
+#: exemption let a request type its "connection" ``sentinel`` and pass the check.
+_LEGACY_ALIAS_LOWERING: ContextVar[bool] = ContextVar("_LEGACY_ALIAS_LOWERING", default=False)
+
+
+@contextmanager
+def legacy_alias_lowering():
+    """Lower the legacy adapter's sentinel alias table (its only caller)."""
+    token = _LEGACY_ALIAS_LOWERING.set(True)
+    try:
+        yield
+    finally:
+        _LEGACY_ALIAS_LOWERING.reset(token)
 MAP_COMPONENT_TYPE = "transform.map"
 
 #: Boomi's profile component types. A profile REFERENCE must resolve to one of
@@ -988,10 +1005,11 @@ def resolve_endpoint_references(
     # A connection_ref that resolves to a component of ANOTHER kind — an
     # operation named as its own connection — is no connection (QA-189-r8-01):
     # typed plan and compile admitted it, and only apply's symbol pass refused it.
-    if _canonical_type(connection) not in (
-        CONNECTOR_SETTINGS_COMPONENT_TYPE,
-        LEGACY_ADAPTER_SENTINEL_COMPONENT_TYPE,
-    ):
+    _kind = _canonical_type(connection)
+    _legacy_alias = (
+        _LEGACY_ALIAS_LOWERING.get() and _kind == LEGACY_ADAPTER_SENTINEL_COMPONENT_TYPE
+    )
+    if _kind != CONNECTOR_SETTINGS_COMPONENT_TYPE and not _legacy_alias:
         raise raise_compile_error(
             PROCESS_IR_REFERENCE_CONNECTION_MISMATCH,
             "reference_resolution",

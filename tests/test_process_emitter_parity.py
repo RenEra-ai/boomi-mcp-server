@@ -84,6 +84,7 @@ if str(_ROOT) not in sys.path:
 if str(_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(_ROOT / "src"))
 
+from boomi_mcp.compiler.process_ir.connector_resolution import legacy_alias_lowering  # noqa: E402
 from boomi_mcp.categories.components.builders.connector_builder import (
     BuilderValidationError,
 )
@@ -229,7 +230,9 @@ def _build_legacy(config, name="ParityProcess"):
 def _emit(doc_name):
     ir = parse_process_ir_v1(GOLDEN_DOCS[doc_name])
     cfg = lowering.lower_process_ir_to_cfg(ir)
-    plan = lowering.lower_cfg_to_emission_plan(cfg, _sentinel_symbols(cfg))
+    # The adapter's own sentinel pass, so the adapter's scoped exemption (#189).
+    with legacy_alias_lowering():
+        plan = lowering.lower_cfg_to_emission_plan(cfg, _sentinel_symbols(cfg))
     symbols = _symbols_from_plan(plan)
     return ir, emit_process(plan, symbols)
 

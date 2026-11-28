@@ -3144,6 +3144,20 @@ def test_the_exit_rule_holds_on_every_shape_at_once():
 # ---------------------------------------------------------------------------
 
 
+def _issue154_source_symbols():
+    """The fixture source's own connection and operation (#189: an endpoint's
+    references must resolve for the semantic report to judge the rest)."""
+    from boomi_mcp.compiler.process_ir.contracts import ComponentSymbolV1, SymbolTableV1
+
+    return SymbolTableV1(symbols=(
+        ComponentSymbolV1(ref="$ref:CONN", component_id="CONN",
+                          component_type="connector-settings", connector_type="database"),
+        ComponentSymbolV1(ref="$ref:GETOP", component_id="GETOP",
+                          component_type="connector-action", connector_type="database",
+                          action_type="Get"),
+    ))
+
+
 def test_a_legs_normal_write_reaches_the_next_leg():
     """§6 eval-3 F1. The next leg was seeded from a CONTINUATION, not a guarantee.
 
@@ -3179,7 +3193,7 @@ def test_a_legs_normal_write_reaches_the_next_leg():
             {"steps": [], "terminal": throwing},
             {"steps": [read_p], "terminal": {"kind": "stop"}}]}]}})
 
-    assert validate_process_ir(child, SymbolTableV1(symbols=())).errors == ()
+    assert validate_process_ir(child, _issue154_source_symbols()).errors == ()
     reads, writes, _replay = derive_subprocess_effect(child).effect
     assert ("dpp", "P") not in reads, reads
     assert ("dpp", "P") in writes, writes
@@ -3452,7 +3466,7 @@ def test_a_throwing_arm_does_not_drop_what_the_continuing_arm_established():
                 {"steps": [read_p], "terminal": {"kind": "stop"}}]}]}})
 
     throwing = child({"kind": "exception", "message_template": "x {1}"})
-    assert validate_process_ir(throwing, SymbolTableV1(symbols=())).errors == ()
+    assert validate_process_ir(throwing, _issue154_source_symbols()).errors == ()
     reads, writes, _replay = derive_subprocess_effect(throwing).effect
     assert ("dpp", "P") not in reads, reads
     assert ("dpp", "P") in writes, writes
@@ -3462,7 +3476,7 @@ def test_a_throwing_arm_does_not_drop_what_the_continuing_arm_established():
     # the false arm.
     continuing = child({"kind": "stop"})
     codes = {e.code for e in
-             validate_process_ir(continuing, SymbolTableV1(symbols=())).errors}
+             validate_process_ir(continuing, _issue154_source_symbols()).errors}
     assert any("READ_BEFORE_WRITE" in c for c in codes), codes
 
 

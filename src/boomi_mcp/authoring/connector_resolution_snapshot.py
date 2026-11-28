@@ -1419,10 +1419,20 @@ def assert_declared_matches_resolved(
         # subtype's bytes compiled as a REST endpoint and wrote the OEM component:
         # the family comparison below skips an unknown family, and only this
         # guard knows the document named one.
+        # A SUBMITTED document that names NO family — its subtype absent or
+        # blank — settles nothing either (reopened ARC-189-1): the caller's own
+        # bytes are what apply installs, so a declaration cannot stand in for a
+        # family those bytes omit. The account's bytes keep "could not tell".
         _submitted = getattr(identity, "authority", None) == "submitted_xml"
+        _submitted_names_none = (
+            _submitted
+            and "connector" in (identity.document_component_type or "")
+            and identity.family is None
+            and not identity.family_unrecognized
+        )
         if (
-            (identity.source == "live" or _submitted)
-            and identity.family_unrecognized
+            ((identity.source == "live" or _submitted) and identity.family_unrecognized
+             or _submitted_names_none)
             and declared_family is not None
             and str(declared_family).strip()
         ):
@@ -1430,14 +1440,16 @@ def assert_declared_matches_resolved(
                 CONNECTOR_REPLAY_IDENTITY_MISMATCH,
                 (
                     "component {0!r} is declared with family {1!r}, but {2} "
-                    "is of a connector family that is not recognized. The "
-                    "declaration is an assertion, not an override."
+                    "{3}. The declaration is an assertion, not an override."
                 ).format(
                     key,
                     declared_family,
                     "the XML this request submits"
                     if _submitted
                     else "the component stored in the account",
+                    "names no connector family"
+                    if _submitted_names_none
+                    else "is of a connector family that is not recognized",
                 ),
                 component_key=key,
                 field="family",

@@ -138,7 +138,10 @@ Sequence rules (local/structural — the CFG-aware checks are #137/#143):
   sequences keep the shapes they had before #140, with one change made by #189: a `source`/`target`
   endpoint's resolved (family, action) is admitted by the same closed capability allowlist a
   `connector_call` is checked against. A `source` opens the process, so it needs a row that runs with
-  no inbound documents and produces documents; a `target` needs any row. Anything else is refused with
+  no inbound documents and produces documents; a `target` needs any row. Both references must first
+  resolve — an unresolved `connection_ref` or `operation_ref` is the reference code at that field, and a
+  `connection_ref` naming a component that is not a connection is `PROCESS_IR_REFERENCE_CONNECTION_MISMATCH`
+  there. Any other pair is refused with
   `PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED` at the endpoint's `operation_ref` —
   `/body/steps/{i}/operation_ref` for a root step, `/body/steps/{i}/legs/{j}/terminal/operation_ref`
   for a Branch-leg target and `/body/steps/{i}/true_arm/terminal/operation_ref` for a Decision

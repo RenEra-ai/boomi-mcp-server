@@ -462,22 +462,75 @@ def _admission_refusals():
     return refusals
 
 
+def test_a_sentinel_typed_connection_is_exempt_only_inside_the_legacy_adapter():
+    """The legacy adapter's alias-table exemption is scoped to its own lowering
+    call: a caller that types its "connection" `sentinel` is refused like any
+    other non-connection, and the same symbols lower inside the scope."""
+    from boomi_mcp.compiler.process_ir.connector_resolution import legacy_alias_lowering
+
+    base = _symbols(src_op=_DB_GET, tgt_op=_REST_POST)
+    symbols = SymbolTableV1(symbols=tuple(
+        ComponentSymbolV1(ref=s.ref, component_id=s.component_id, component_type="sentinel")
+        if s.ref == "$ref:tgt_conn" else s for s in base.symbols))
+    payload = _doc(_source(), _target(), _STOP)
+    assert _first_diagnostic_both_ways(payload, symbols) == (
+        PROCESS_IR_REFERENCE_CONNECTION_MISMATCH, "reference_resolution",
+        "/body/steps/1/connection_ref")
+    cfg = lower_process_ir_to_cfg(parse_process_ir_v1(payload))
+    with legacy_alias_lowering():
+        lower_cfg_to_emission_plan(cfg, symbols)
+
+
+def _admission_codes_in_source():
+    """Every code `admit_endpoint` can raise, read from the SOURCE (L3C-189-6):
+    the first argument of each `raise_compile_error` in `admit_endpoint` and in
+    every function of its module it calls, transitively. Derived, not listed, so
+    a refusal added to the routine or a helper is in the set by construction."""
+    import ast
+    import inspect
+
+    from boomi_mcp import errors
+    from boomi_mcp.compiler.process_ir import connector_resolution as module
+
+    tree = ast.parse(inspect.getsource(module))
+    functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+    seen, pending, codes = set(), ["admit_endpoint"], set()
+    while pending:
+        name = pending.pop()
+        if name in seen or name not in functions:
+            continue
+        seen.add(name)
+        for call in ast.walk(functions[name]):
+            if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name):
+                continue
+            if call.func.id == "raise_compile_error":
+                codes.add(getattr(errors, call.args[0].id))
+            else:
+                pending.append(call.func.id)
+    assert {"admit_endpoint", "resolve_endpoint_references",
+            "require_endpoint_connector_capability"} <= seen, seen
+    return codes
+
+
 def test_every_admission_refusal_serves_text_for_an_endpoint():
     """Structural (L3C-189-4, second instance of the served-text class): a code
     endpoint admission raises must not serve only connector_call guidance. The
-    code set is derived from the routine's own refusals, and each one's served
-    message and remediation must address a step generally and name the endpoint
+    code set is DERIVED from the routine's source; every code in it must also be
+    triggered by a real endpoint (so the set is not vacuous) and must serve a
+    message addressing a step generally and a remediation naming the endpoint
     form, so the next code admission starts raising is covered by construction."""
     from boomi_mcp.compiler.process_ir import diagnostics
 
+    derived = _admission_codes_in_source()
     refusals = _admission_refusals()
+    assert set(refusals) == derived, (sorted(refusals), sorted(derived))
     assert refusals == {
         PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND: "/body/steps/1/connection_ref",
         PROCESS_IR_REFERENCE_CONNECTION_MISMATCH: "/body/steps/1/connection_ref",
         PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND: "/body/steps/1/operation_ref",
         _CODE: "/body/steps/1/operation_ref",
     }, refusals
-    for code in refusals:
+    for code in derived:
         remediation = diagnostics._REMEDIATION[code]
         assert "source or target" in remediation, (code, remediation)
         assert "this call's" not in diagnostics._MESSAGES[code], code
@@ -642,7 +695,8 @@ def _submitted_source_request(subtype):
     source = _rest_op("src", "GET")
     # The capture's own route, so the truthful control declares nothing false.
     source["config"]["path"] = "/admin/refdata/api/v1/rdcds/currency/QA_currency_E0D9B5299C"
-    source["config"]["xml"] = xml.replace(_REST_SUBTYPE, subtype)
+    source["config"]["xml"] = (
+        xml.replace(" " + _REST_SUBTYPE, "") if subtype == "" else xml.replace(_REST_SUBTYPE, subtype))
     components = (APPLIABLE_CONN, source, _rest_op("dst", "POST"))
     doc = _doc(
         {"kind": "source", "connection_ref": "$ref:conn", "operation_ref": "$ref:src"},
@@ -660,8 +714,12 @@ def _submitted_source_request(subtype):
     )).model_dump(mode="json")
 
 
-def test_submitted_xml_of_an_unrecognized_family_cannot_be_declared_rest():
-    planned, compiled = _plan_and_compile(_submitted_source_request(_OEM_SUBTYPE))
+@pytest.mark.parametrize("subtype", [_OEM_SUBTYPE, 'subType=""', ""],
+                         ids=["unrecognized_family", "blank_subtype", "no_subtype"])
+def test_submitted_xml_of_an_unrecognized_family_cannot_be_declared_rest(subtype):
+    """ARC-189-1 and its reopened sibling: bytes naming an unrecognized family,
+    or naming none at all, cannot stand behind a declared REST pair."""
+    planned, compiled = _plan_and_compile(_submitted_source_request(subtype))
     _assert_refused_envelopes(planned, compiled)
     for result in (planned, compiled):
         assert "CONNECTOR_REPLAY_IDENTITY_MISMATCH" in _cause_codes(result), _cause_codes(result)

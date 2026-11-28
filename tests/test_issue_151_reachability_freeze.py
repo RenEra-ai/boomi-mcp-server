@@ -51,6 +51,7 @@ _HERE = pathlib.Path(__file__).resolve().parent
 if str(_HERE) not in sys.path:  # the corpus module is a sibling, not a package
     sys.path.insert(0, str(_HERE))
 
+from boomi_mcp.compiler.process_ir.connector_resolution import legacy_alias_lowering  # noqa: E402
 from boomi_mcp.categories.components.builders.process_flow_builder import (  # noqa: E402
     PROCESS_FLOW_BUILDERS,
     ProcessFlowBuilder,
@@ -239,8 +240,10 @@ def _direct_route_keys():
         if tag == "root":
             ir = parse_process_ir_v1(doc)
             cfg = lowering.lower_process_ir_to_cfg(ir)
-            plan = lowering.lower_cfg_to_emission_plan(
-                cfg, _sentinel_symbols(cfg, bindings))
+            # The adapter's own sentinel pass, under its scoped exemption (#189).
+            with legacy_alias_lowering():
+                plan = lowering.lower_cfg_to_emission_plan(
+                    cfg, _sentinel_symbols(cfg, bindings))
         elif tag == "rich":
             (_cfg, plan), _tbl = corpus.rich_compile_doc(doc)
         elif tag == "listener":

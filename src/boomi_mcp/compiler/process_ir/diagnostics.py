@@ -287,10 +287,11 @@ _REMEDIATION = {
         "connector-settings component the plan includes or the account holds."
     ),
     PROCESS_IR_REFERENCE_CONNECTION_MISMATCH: (
-        "Bind the operation to a connector-settings component of the SAME connector "
-        "family as the operation — through the operation's `config.connection_ref_key` "
-        "for a connector_call, or the step's own `connection_ref` for a source or "
-        "target endpoint, which must name a connection, never an operation."
+        "For a connector_call, bind the operation, through its "
+        "`config.connection_ref_key`, to a connector-settings component of the SAME "
+        "connector family as the operation. For a source or target endpoint, the "
+        "step's own `connection_ref` must name a connector-settings component, "
+        "never an operation or another component kind."
     ),
     PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED: (
         "Use a connector family/action pair from the verified connector-call "

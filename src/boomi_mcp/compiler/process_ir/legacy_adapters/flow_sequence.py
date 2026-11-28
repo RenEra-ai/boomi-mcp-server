@@ -35,7 +35,10 @@ from ....models._process_ir_compat import (
     legacy_flow_sequence_to_ir,
 )
 from ....models.process_ir import ProcessIRV1
-from ..connector_resolution import LEGACY_ADAPTER_SENTINEL_COMPONENT_TYPE
+from ..connector_resolution import (
+    LEGACY_ADAPTER_SENTINEL_COMPONENT_TYPE,
+    legacy_alias_lowering,
+)
 from ..contracts import ComponentSymbolV1, SymbolTableV1
 from ..lowering import lower_cfg_to_emission_plan, lower_process_ir_to_cfg
 from .contracts import (
@@ -311,7 +314,8 @@ def _requirements_from_ir(
             for alias in sorted(aliases)
         )
     )
-    plan = lower_cfg_to_emission_plan(cfg, sentinel)
+    with legacy_alias_lowering():
+        plan = lower_cfg_to_emission_plan(cfg, sentinel)
 
     id_type: Dict[str, str] = {}
     role: Dict[str, str] = {}
