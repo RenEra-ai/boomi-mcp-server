@@ -956,6 +956,39 @@ def validate_dynamic_path_required(
         )
 
 
+def resolve_endpoint_references(
+    index: Mapping[str, Any], semantic: Any, path: str, node_id: Optional[str]
+) -> Tuple[ComponentSymbolV1, ComponentSymbolV1]:
+    """The ``(connection, operation)`` a ``source``/``target`` endpoint names (#189).
+
+    ONE resolution order for the semantic gate and for lowering — connection,
+    then operation — so both refuse an unresolved endpoint reference with the
+    same code and pointer. An unresolved reference is the caller's omission,
+    not a compiler defect: it is ``PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND`` at
+    ``/connection_ref`` or ``PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND`` at
+    ``/operation_ref``. Before L3c r1 the semantic gate skipped such an endpoint
+    and left it to lowering, so typed plan (which never lowers) reported a
+    document compile refuses as valid.
+    """
+    connection = _symbol(index, getattr(semantic, "connection_ref", None))
+    if connection is None:
+        raise raise_compile_error(
+            PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND,
+            "reference_resolution",
+            "{0}/connection_ref".format(path),
+            internal_node_id=node_id,
+        )
+    operation = _symbol(index, getattr(semantic, "operation_ref", None))
+    if operation is None:
+        raise raise_compile_error(
+            PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND,
+            "reference_resolution",
+            "{0}/operation_ref".format(path),
+            internal_node_id=node_id,
+        )
+    return connection, operation
+
+
 def require_endpoint_connector_capability(
     family: str, action: str, role: str, path: str, node_id: Optional[str]
 ) -> None:
@@ -987,6 +1020,28 @@ def require_endpoint_connector_capability(
         )
 
 
+def admit_endpoint(
+    index: Mapping[str, Any], semantic: Any, path: str, node_id: Optional[str]
+) -> Tuple[ComponentSymbolV1, ComponentSymbolV1]:
+    """THE endpoint admission routine (#189), for the semantic gate AND lowering.
+
+    Resolve the connection then the operation (:func:`resolve_endpoint_references`),
+    canonicalize the operation's metadata with the one admission canonicalizer,
+    and check the pair and role against the capability table. Both callers run
+    exactly this, in this order, so no entry can serve a different first
+    diagnostic for the same endpoint — the defect class two reviews found when
+    lowering ran its own resolution and canonicalization ahead of a shared check
+    (CDX-189-1, ARC-189-2, L3C-189-1). Lowering's emission canonicalization is
+    separate and happens only after admission. Returns the resolved pair.
+    """
+    connection, operation = resolve_endpoint_references(index, semantic, path, node_id)
+    family, action = canonicalize_connector_metadata(
+        operation.connector_type or "", operation.action_type or ""
+    )
+    require_endpoint_connector_capability(family, action, semantic.role, path, node_id)
+    return connection, operation
+
+
 def validate_endpoint_connector_actions(
     cfg: SemanticCfgV1, symbols: SymbolTableV1
 ) -> None:
@@ -999,11 +1054,10 @@ def validate_endpoint_connector_actions(
     the refusal identical at every public entry point.
 
     Fail-fast, in CFG order: the first refused endpoint is the one reported.
-    Admission needs BOTH references resolved, exactly as lowering resolves the
-    connection and then the operation before it consults the table: an endpoint
-    whose connection or operation does not resolve is left to reference
-    resolution, so compile and direct lowering serve the same diagnostic for it
-    (ARC-189-2). An operation that resolves but carries no family/action — or
+    Admission needs BOTH references resolved, in the order lowering resolves
+    them (:func:`resolve_endpoint_references`, which both call): an unresolved
+    connection or operation is refused as the missing reference, so typed plan,
+    compile and direct lowering serve one diagnostic for it (ARC-189-2). An operation that resolves but carries no family/action — or
     only blanks — is refused under the action code, exactly as the call path
     refuses it. One
     that resolves but carries no family/action — or only blanks — is refused
@@ -1022,16 +1076,7 @@ def validate_endpoint_connector_actions(
         semantic = node.semantic
         if semantic.semantic_kind != "connector":
             continue
-        connection = _symbol(index, getattr(semantic, "connection_ref", None))
-        operation = _symbol(index, getattr(semantic, "operation_ref", None))
-        if connection is None or operation is None:
-            continue
-        family, action = canonicalize_connector_metadata(
-            operation.connector_type or "", operation.action_type or ""
-        )
-        require_endpoint_connector_capability(
-            family, action, semantic.role, node.source_path, node.node_id
-        )
+        admit_endpoint(index, semantic, node.source_path, node.node_id)
 
 
 def validate_connector_calls(cfg: SemanticCfgV1, symbols: SymbolTableV1) -> None:
@@ -1076,7 +1121,9 @@ __all__ = [
     "profile_bound_input_types",
     "validate_listener_entry",
     "validate_dynamic_path_capability",
+    "admit_endpoint",
     "require_endpoint_connector_capability",
+    "resolve_endpoint_references",
     "validate_endpoint_connector_actions",
     "resolve_connector_call_bindings",
     "validate_connector_call_semantics",

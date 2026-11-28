@@ -285,8 +285,10 @@ def _compile_codes(ir, symbols):
     """The compiler's codes for ``ir`` — () when it compiles clean.
 
     The compiler, not this census, owns reference resolution and cache lineage:
-    a dangling ref is its PROCESS_IR_COMPILE_EMISSION_PLAN_INVALID, a cache read
-    placed before its writer its PROCESS_IR_SEMANTIC_LINEAGE_BRANCH_ORDER_INVALID.
+    an endpoint connection_ref that resolves to nothing is its
+    PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND (an operation_ref, its
+    PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND), a cache read placed before its
+    writer its PROCESS_IR_SEMANTIC_LINEAGE_BRANCH_ORDER_INVALID.
     """
     try:
         compile_process_ir_model_v1(ir, symbols)
@@ -512,7 +514,17 @@ def _run_recipe(registry, descriptor, raw, material, base):
 
 
 def _observe_invocation(result, registry, descriptor, producer, scenario, raw, material, base,
-                        model=None):
+                        model=None, requested_method=None):
+    """Run one invocation and grade every process unit it returns.
+
+    ``requested_method`` is an expectation INDEPENDENT of ``raw``: the method a
+    caller asked a producer (the importer) for, before that producer generated
+    the invocation. When given it replaces the method read off the invocation at
+    every method-typed position, so a generator that swaps verbs is graded
+    against what was asked, not against what it wrote. A successful return with
+    no process unit is itself a graded row when the input asked for positions:
+    an executor cannot make a scenario vanish by emitting nothing.
+    """
     try:
         validated, components, contributions = _run_recipe(registry, descriptor, raw, material, base)
     except (RecipeError, pydantic.ValidationError) as exc:
@@ -521,9 +533,14 @@ def _observe_invocation(result, registry, descriptor, producer, scenario, raw, m
     dumped = validated.model_dump(mode="json", exclude_none=True)
     method_typed = model is None or bool(_method_paths(model))
     asked = _asked_positions(dumped, method_typed)
-    for contribution in contributions:
-        if contribution.contribution_kind != "process_unit":
-            continue
+    if requested_method is not None:
+        asked = [(handoff, requested_method.casefold() if method is not None else None)
+                 for handoff, method in asked]
+    units = [contribution for contribution in contributions
+             if contribution.contribution_kind == "process_unit"]
+    if not units and asked:
+        result.graded.append((producer, scenario, asked, [], ()))
+    for contribution in units:
         observations, row, unit = _observe_unit(
             producer, scenario, contribution.unit.process_ir, components, asked)
         result.observations.extend(observations)
@@ -663,7 +680,7 @@ def _observe_import_drafts(registry=None):
                     into, registry, descriptor, producer,
                     "{0}:{1}".format(scenario, invocation["invocation_id"]),
                     invocation["raw_input"], invocation.get("component_material"),
-                    base, registry.input_model_for(descriptor))
+                    base, registry.input_model_for(descriptor), requested_method=method)
                 if not draft:
                     result.blocked.setdefault(preset, []).append(
                         into.graded[-1][4] if dumped is None else ())
@@ -1508,7 +1525,7 @@ def test_every_unit_is_compiled_so_a_dangling_connection_fails(monkeypatch):
     _mutate_root(monkeypatch, fanout, "_root_v2", dangle)
     bad = _disagreements(_observe_recipes().graded)
     assert bad and not any(row[1].startswith("cache_staged:") for row in bad), bad
-    assert any("PROCESS_IR_COMPILE_EMISSION_PLAN_INVALID" in row[4] for row in bad), bad
+    assert all(row[4] == ("PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND",) for row in bad), bad
 
 
 def test_a_dropped_fanout_leg_fails_the_position_grading(monkeypatch):
@@ -1529,6 +1546,65 @@ def test_a_dropped_fanout_leg_fails_the_position_grading(monkeypatch):
     bad = _disagreements(recipes.graded)
     assert set(recipes.observations) == baseline
     assert bad and all(codes == () for *_rest, codes in bad), bad
+
+
+def test_an_executor_that_emits_no_unit_fails_the_position_grading():
+    """L3C-189-3: an executor that returns an EMPTY tuple for all-stream DELETE
+    fan-outs passes the engine's contribution validation, keeps the scenario
+    counts and (through the cache-staged runs) the census key set, so only a
+    graded row for the missing unit sees the scenarios it made disappear."""
+    from boomi_mcp.recipes.builtins import fanout
+
+    real = production_registry()
+
+    class Silent:
+        def __getattr__(self, name):
+            return getattr(real, name)
+
+        def executor_for(self, descriptor):
+            executor = real.executor_for(descriptor)
+            if descriptor.recipe_id != "boomi.compose.db_rest_fanout":
+                return executor
+
+            def run(inp):
+                if _stream_only(inp) and all(t.method == "DELETE" for t in inp.targets):
+                    return ()
+                return executor(inp)
+
+            return run
+
+    baseline = _observe_recipes()
+    recipes = _observe_recipes(Silent())
+    assert recipes.scenarios == baseline.scenarios
+    assert set(recipes.observations) == set(baseline.observations)
+    bad = _disagreements(recipes.graded)
+    assert len(bad) == 6, bad
+    assert all(emitted == [] and codes == () and asked for _p, _s, asked, emitted, codes in bad), bad
+
+
+def test_a_recipe_backed_import_is_graded_against_the_requested_method(monkeypatch):
+    """L3C-189-2: an importer that swaps PUT and DELETE while generating the
+    http_listener_to_rest invocation leaves the preset states and the census key
+    set unchanged (both verbs are still emitted), so only grading against the
+    method the ARTIFACT requested sees it."""
+    original = _import._recipe_invocation_draft
+
+    def swapped(preset, params, name, gaps):
+        draft = original(preset, params, name, gaps)
+        for invocation in draft["intent"]["invocations"]:
+            target = invocation["raw_input"].get("target") or {}
+            target["method"] = {"PUT": "DELETE", "DELETE": "PUT"}.get(
+                target.get("method"), target.get("method"))
+        return draft
+
+    baseline = _observe_import_drafts()
+    monkeypatch.setattr(_import, "_recipe_invocation_draft", swapped)
+    drafts = _observe_import_drafts()
+    assert drafts.states == baseline.states
+    assert set(drafts.observations) == set(baseline.observations)
+    bad = _disagreements(drafts.graded)
+    assert sorted(row[1].split(":")[1] for row in bad) == ["DELETE", "PUT"], bad
+    assert all(row[0] == "import:http_listener_to_rest" for row in bad), bad
 
 
 def test_a_malformed_contribution_is_refused_as_the_engine_refuses_it():

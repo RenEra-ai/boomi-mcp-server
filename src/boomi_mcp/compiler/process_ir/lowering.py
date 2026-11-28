@@ -959,28 +959,23 @@ def _emitter_input_for(node: CfgNodeV1, symbols: Mapping[str, Any]) -> Any:
         )
 
     if kind == "connector":
-        connection = _resolve(symbols, semantic.connection_ref, path, node_id)
-        operation = _resolve(symbols, semantic.operation_ref, path, node_id)
-        # Canonicalized exactly as the semantic pass does it — missing metadata
-        # becomes a blank, and a blank (or a whitespace-only family that strips
-        # to one) has no row — so a missing, blank or unadmitted pair reaches
-        # the one shared check below instead of a lowering-only guard.
+        # #189: endpoint admission is THE routine the semantic gate runs
+        # (`admit_endpoint`): connection, then operation, then the pair and role
+        # against the capability table, with one admission canonicalizer. The
+        # gate that both compile entries and typed plan share refuses first, so
+        # from those entries this is unreachable; it stays as the backstop for
+        # direct callers of `lower_cfg_to_emission_plan` (the legacy adapters'
+        # requirement pass and the invariant checker's re-derivation), and since
+        # it is the same call it cannot serve a different first diagnostic. A
+        # Listen action of any family has no row, so a listener source is refused
+        # by absence like any other unadmitted pair.
+        from .connector_resolution import admit_endpoint
+
+        connection, operation = admit_endpoint(symbols, semantic, path, node_id)
+        # EMISSION canonicalization, after admission and separate from it: the
+        # legacy builder's family-conditional spelling the emitted XML carries.
         connector_type, action_type = _canonical_connector_metadata(
             semantic.role, operation.connector_type or "", operation.action_type or ""
-        )
-        # #189: endpoint action admission. The semantic gate that both compile
-        # entries and typed plan share (`validate_endpoint_connector_actions`)
-        # refuses an unadmitted endpoint first, so from those entries this is
-        # unreachable; it stays as the backstop for direct callers of
-        # `lower_cfg_to_emission_plan` (the legacy adapters' requirement pass and
-        # the invariant checker's re-derivation) and serves the identical code,
-        # phase and pointer — never a second report. It replaces the old
-        # listener-spelling check: a Listen action of any family has no row, so
-        # a listener source is refused by absence like any other unadmitted pair.
-        from .connector_resolution import require_endpoint_connector_capability
-
-        require_endpoint_connector_capability(
-            connector_type, action_type, semantic.role, path, node_id
         )
         return ConnectorActionInputV1(
             emitter_kind=(

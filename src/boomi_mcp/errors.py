@@ -1379,8 +1379,9 @@ ERROR_TAXONOMY: Dict[str, ErrorCodeSpec] = {
             summary=(
                 "The connector family/action pair is not in the verified connector-call "
                 "capability registry, a source/target endpoint's pair is not admitted "
-                "in that role, or an authored action asserts a different action than "
-                "the operation's."
+                "in that role (an operation that declares no family/action has no "
+                "pair), or an authored action asserts a different action than the "
+                "operation's."
             ),
             owner="#140",
         ),

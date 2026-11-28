@@ -535,13 +535,14 @@ through the semantic report) agree on code and pointer. The role rule is derived
 
 A refusal is `PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED` in `reference_resolution` at the
 endpoint's `/operation_ref`; the pass is fail-fast in CFG order. Admission needs both references
-resolved, in the order lowering resolves them: an endpoint whose connection or operation does not
-resolve is left to the reference-resolution checks that own that failure, so compile and direct
-lowering serve the same diagnostic for it. One that resolves with a missing or blank
+resolved, connection then operation, and the gate and lowering run one routine (`admit_endpoint`):
+an unresolved connection is `PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND` at the endpoint's
+`/connection_ref`, an unresolved operation `PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND` at its
+`/operation_ref`, identically from typed plan, both compile entries and direct lowering. One that resolves with a missing or blank
 family or action has no row, so it is refused under the same code, as a connector call is.
-Lowering's `connector` arm canonicalizes the metadata the same way and calls the same helper as a
-backstop for direct `lower_cfg_to_emission_plan` callers, serving the identical diagnostic for every one
-of these cases. The census of every retained endpoint pair, with its
+Lowering's `connector` arm calls the same routine as a backstop for direct `lower_cfg_to_emission_plan`
+callers, serving the identical diagnostic for every one of these cases; its emission canonicalization
+runs only after admission. The census of every retained endpoint pair, with its
 disposition, is `tests/fixtures/process_ir/endpoint_action_dispositions.json`, enforced by
 `tests/test_process_ir_endpoint_census.py`. This check is action admission only: endpoint stream
 profiles stay unchecked as described in §11 (owned by #201).

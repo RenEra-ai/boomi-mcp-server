@@ -1160,10 +1160,13 @@ def test_terminal_error_diagnostics_are_stable():
     cases.append(capability.value.diagnostics[0])
 
     assert [(d.code, d.phase, d.path) for d in cases] == [
+        # #189 L3C-189-1: an unresolved ENDPOINT reference is the caller's
+        # omission, refused at its own field by the routine the semantic gate
+        # shares — no longer a compiler-defect EMISSION_PLAN_INVALID at the node.
         (
-            "PROCESS_IR_COMPILE_EMISSION_PLAN_INVALID",
+            "PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND",
             "reference_resolution",
-            "/body/steps/0",
+            "/body/steps/0/connection_ref",
         ),
         ("PROCESS_IR_SCHEMA_VERSION_UNSUPPORTED", "schema", "/version"),
         (

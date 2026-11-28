@@ -56,9 +56,14 @@ from boomi_mcp.compiler.process_ir.connector_capabilities import (  # noqa: E402
 )
 from boomi_mcp.compiler.process_ir.contracts import LISTENER_CONNECTOR_TYPES  # noqa: E402
 from boomi_mcp.compiler.process_ir.pipeline import compile_process_ir_model_v1  # noqa: E402
+from boomi_mcp.compiler.process_ir.semantic_validation.pipeline import (  # noqa: E402
+    validate_process_ir,
+)
 from boomi_mcp.errors import (  # noqa: E402
     PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED,
     PROCESS_IR_CAPABILITY_UNSUPPORTED,
+    PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND,
+    PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND,
 )
 from boomi_mcp.models.authoring_workflow import (  # noqa: E402
     AuthoringRequestV1,
@@ -410,14 +415,28 @@ def test_a_path_bound_endpoint_on_an_unregistered_pair_is_refused_for_its_pair()
         _CODE, "reference_resolution", "/body/steps/1/operation_ref")
 
 
-def test_an_endpoint_whose_connection_does_not_resolve_is_left_to_reference_resolution():
-    """Admission needs both references resolved, as lowering resolves them:
-    an unregistered verb behind a missing connection is the missing reference."""
-    symbols = _symbols(src_op=_DB_GET, tgt_op=(REST_FAMILY, "OPTIONS"))
+@pytest.mark.parametrize("pair", [(REST_FAMILY, "OPTIONS"), _REST_POST],
+                         ids=["unregistered_verb", "registered_verb"])
+@pytest.mark.parametrize("missing,code,field", [
+    ("$ref:tgt_conn", PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND, "connection_ref"),
+    ("$ref:tgt_op", PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND, "operation_ref"),
+], ids=["connection", "operation"])
+def test_an_unresolved_endpoint_reference_is_refused_as_that_reference(pair, missing, code, field):
+    """Admission needs both references resolved, in lowering's order: an
+    unresolved one is the missing reference at its own field, identically from
+    compile, direct lowering and the semantic report typed plan serves (L3C-189-1)
+    — whatever pair sits behind it, so a registered verb is no longer a
+    compiler-defect EMISSION_PLAN_INVALID and an unregistered one is not the
+    action code."""
+    symbols = _symbols(src_op=_DB_GET, tgt_op=pair)
     symbols = SymbolTableV1(symbols=tuple(
-        symbol for symbol in symbols.symbols if symbol.ref != "$ref:tgt_conn"))
-    code, _phase, path = _first_diagnostic_both_ways(_doc(_source(), _target(), _STOP), symbols)
-    assert code != _CODE and path == "/body/steps/1", (code, path)
+        symbol for symbol in symbols.symbols if symbol.ref != missing))
+    payload = _doc(_source(), _target(), _STOP)
+    expected = (code, "reference_resolution", "/body/steps/1/" + field)
+    assert _first_diagnostic_both_ways(payload, symbols) == expected
+    report = validate_process_ir(parse_process_ir_v1(payload), symbols)
+    assert report.is_valid is False, report
+    assert [(f.code, f.path) for f in report.errors][:1] == [(code, "/body/steps/1/" + field)]
 
 
 # ---------------------------------------------------------------------------
