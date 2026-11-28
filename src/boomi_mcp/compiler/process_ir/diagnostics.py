@@ -539,8 +539,8 @@ _MESSAGES = {
         "the step's connection is unknown or does not resolve to a symbol"
     ),
     PROCESS_IR_REFERENCE_CONNECTION_MISMATCH: (
-        "the resolved connection is not a connector-settings symbol of the "
-        "operation's connector family"
+        "the step's connection does not resolve to a connector-settings symbol "
+        "(for a connector_call, one of the operation's connector family)"
     ),
     PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED: (
         "the connector family/action pair is not a verified capability for this "

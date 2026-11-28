@@ -482,34 +482,75 @@ def test_a_sentinel_typed_connection_is_exempt_only_inside_the_legacy_adapter():
 
 
 def _admission_codes_in_source():
-    """Every code `admit_endpoint` can raise, read from the SOURCE (L3C-189-6):
+    """Every code `admit_endpoint` can raise, read from the SOURCE (L3C-189-6/-8):
     the first argument of each `raise_compile_error` in `admit_endpoint` and in
-    every function of its module it calls, transitively. Derived, not listed, so
-    a refusal added to the routine or a helper is in the set by construction."""
+    every function it calls, transitively, ACROSS modules — each callee is
+    resolved through the calling function's own globals and parsed from its own
+    source. A callee that cannot be accounted for (not a plain function, a
+    builtin or a class) fails the walk instead of being skipped, so a refusal
+    added anywhere in the admission chain is in the set by construction."""
     import ast
+    import builtins
     import inspect
+    import textwrap
+    import types
 
     from boomi_mcp import errors
     from boomi_mcp.compiler.process_ir import connector_resolution as module
 
-    tree = ast.parse(inspect.getsource(module))
-    functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
-    seen, pending, codes = set(), ["admit_endpoint"], set()
+    def code_of(node, fn):
+        if isinstance(node, ast.Name):
+            value = fn.__globals__.get(node.id, getattr(errors, node.id, None))
+            assert isinstance(value, str), (fn.__qualname__, node.id)
+            return value
+        raise AssertionError("unaccountable refusal code in {0}".format(fn.__qualname__))
+
+    seen, pending, codes = set(), [module.admit_endpoint], set()
     while pending:
-        name = pending.pop()
-        if name in seen or name not in functions:
+        fn = pending.pop()
+        key = (fn.__module__, fn.__qualname__)
+        if key in seen:
             continue
-        seen.add(name)
-        for call in ast.walk(functions[name]):
-            if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name):
+        seen.add(key)
+        tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
+        for call in ast.walk(tree):
+            if not isinstance(call, ast.Call):
                 continue
-            if call.func.id == "raise_compile_error":
-                codes.add(getattr(errors, call.args[0].id))
+            if isinstance(call.func, ast.Name):
+                name = call.func.id
+                if name == "raise_compile_error":
+                    codes.add(code_of(call.args[0], fn))
+                    continue
+                target = fn.__globals__.get(name, getattr(builtins, name, None))
+                if target is None:
+                    # A function-local import: resolve it in the module it names.
+                    target = _local_import(tree, name, fn)
             else:
-                pending.append(call.func.id)
+                continue  # attribute calls: methods on values (str.strip, ...), never a refusal site
+            if isinstance(target, types.FunctionType):
+                if target.__module__.startswith("boomi_mcp"):
+                    pending.append(target)
+                continue
+            assert isinstance(target, (type, types.BuiltinFunctionType)) or target is None or callable(target), (
+                fn.__qualname__, name, target)
+    qualnames = {qual for _mod, qual in seen}
     assert {"admit_endpoint", "resolve_endpoint_references",
-            "require_endpoint_connector_capability"} <= seen, seen
+            "require_endpoint_connector_capability", "canonicalize_connector_metadata",
+            "lookup_capability"} <= qualnames, sorted(qualnames)
     return codes
+
+
+def _local_import(tree, name, fn):
+    import ast
+    import importlib
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and any(a.asname == name or a.name == name for a in node.names):
+            package = fn.__module__.rsplit(".", node.level)[0] if node.level else ""
+            module = importlib.import_module(
+                (package + "." + node.module) if node.level and node.module else (node.module or package))
+            return getattr(module, name)
+    raise AssertionError("unresolvable callee {0} in {1}".format(name, fn.__qualname__))
 
 
 def test_every_admission_refusal_serves_text_for_an_endpoint():

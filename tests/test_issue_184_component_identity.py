@@ -3140,6 +3140,21 @@ def _r32_raw(spec):
     return spec
 
 
+#: #189 (L3C-189-7): a submitted operation's bytes must name its family, so the raw-XML
+#: OPERATION arm submits a packaged REST PATCH capture (proven-operable, cap159-s3) rather
+#: than the document-cache placeholder, with the spec's declared route aligned to it.
+_R32_PATCH_CAPTURE = (Path(__file__).resolve().parent / "fixtures" / "boomi" / "replay_identity"
+                      / "cap159-s3-bound-profiles" / "op-patch-db9108fc.xml")
+_R32_PATCH_CAPTURE_PATH = "/admin/refdata/api/v1/rdcds/currency/QA_currency_E0D9B5299C"
+
+
+def _r32_raw_operation(spec):
+    spec = copy.deepcopy(spec)
+    spec["config"]["xml"] = _R32_PATCH_CAPTURE.read_text(encoding="utf-8")
+    spec["config"]["path"] = _R32_PATCH_CAPTURE_PATH
+    return spec
+
+
 def _r32_without_profile(spec):
     spec = copy.deepcopy(spec)
     del spec["config"]["profile_id"]
@@ -3244,7 +3259,7 @@ _R32_READ_ARMS = {
     "patch_declares_another": (_cache("c", "p2", "other", "new"), _rest_operation("op_patch", "PATCH", request="p1"),
                                [(_MISMATCH, _R32_PATCH_PATH)]),
     "patch_declares_none": (_cache("c", "p2", "other", "new"), _rest_operation("op_patch", "PATCH"), []),
-    "patch_raw_xml": (_cache("c", "p2", "other", "new"), _r32_raw(_rest_operation("op_patch", "PATCH", request="p2")),
+    "patch_raw_xml": (_cache("c", "p2", "other", "new"), _r32_raw_operation(_rest_operation("op_patch", "PATCH", request="p2")),
                       [(_MISMATCH, _R32_PATCH_PATH)]),
     "cache_raw_xml": (_r32_raw(_cache("c", "p2", "other", "new")), _rest_operation("op_patch", "PATCH", request="p2"),
                       [(_MISMATCH, _R32_PUT_PATH)]),

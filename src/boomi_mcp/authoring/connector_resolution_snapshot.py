@@ -1424,11 +1424,13 @@ def assert_declared_matches_resolved(
         # bytes are what apply installs, so a declaration cannot stand in for a
         # family those bytes omit. The account's bytes keep "could not tell".
         _submitted = getattr(identity, "authority", None) == "submitted_xml"
+        # Whatever the document says it is: this loop sees only components the
+        # REQUEST submits as connectors (`identity_reads_component`), and the
+        # reader's `document_component_type` is the first `type` attribute in the
+        # document, which an untyped root leaves to an inner field (L3C-189-7) —
+        # so it cannot decide which submitted bytes escape this rule.
         _submitted_names_none = (
-            _submitted
-            and "connector" in (identity.document_component_type or "")
-            and identity.family is None
-            and not identity.family_unrecognized
+            _submitted and identity.family is None and not identity.family_unrecognized
         )
         if (
             ((identity.source == "live" or _submitted) and identity.family_unrecognized
