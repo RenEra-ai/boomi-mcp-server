@@ -69,6 +69,11 @@ def _read_dpp(name):
 _PROFILE_TYPE_BY_REF = {"$ref:profile2": "profile.xml"}
 
 
+#: A registered endpoint pair per role (#189): a database Get opens the process
+#: and returns documents; a REST POST consumes them.
+_ENDPOINT_PAIR_BY_ROLE = {"source": ("database", "Get"), "target": ("rest", "POST")}
+
+
 def _symbols_for(ir):
     """A symbol table covering every ref the document mentions.
 
@@ -89,13 +94,17 @@ def _symbols_for(ir):
         "cache_ref": "documentcache",
         "process_ref": "process",
     }
-    refs = {}
+    refs, pairs = {}, {}
     for node in cfg.nodes:
         sem = node.semantic
         for role, component_type in by_role.items():
             value = getattr(sem, role, None)
             if isinstance(value, str) and value:
                 refs[value] = component_type
+        # #189: an endpoint's operation carries a registered (family, action)
+        # for its role — the capability table admits nothing without one.
+        if sem.semantic_kind == "connector" and getattr(sem, "operation_ref", None):
+            pairs[sem.operation_ref] = _ENDPOINT_PAIR_BY_ROLE[sem.role]
         for container in ("steps", "source_values"):
             for item in getattr(sem, container, ()) or ():
                 nested = getattr(item, "profile_ref", None)
@@ -107,6 +116,8 @@ def _symbols_for(ir):
                 ref=ref,
                 component_id="id{0}".format(index),
                 component_type=refs[ref],
+                connector_type=pairs.get(ref, (None, None))[0],
+                action_type=pairs.get(ref, (None, None))[1],
             )
             for index, ref in enumerate(sorted(refs))
         )
@@ -585,6 +596,8 @@ def _rebound(ir, ref, component_type):
                 ref=s.ref,
                 component_id=s.component_id,
                 component_type=component_type if s.ref == ref else s.component_type,
+                connector_type=s.connector_type,
+                action_type=s.action_type,
             )
             for s in _symbols_for(ir).symbols
         )
@@ -853,17 +866,20 @@ _REPORT_PROBE = (
     "roles={'connection_ref':'connector-settings','operation_ref':'connector-action',"
     "'map_ref':'transform.map','cache_ref':'documentcache','process_ref':'process'};"
     "DP={'json':'profile.json','xml':'profile.xml'};refs={}\n"
+    "PAIR={'source':('database','Get'),'target':('rest','POST')};pairs={}\n"
     "for n in cfg.nodes:\n"
     "    for r,t in roles.items():\n"
     "        v=getattr(n.semantic,r,None)\n"
     "        if isinstance(v,str) and v: refs[v]=t\n"
+    "    if n.semantic.semantic_kind=='connector': pairs[n.semantic.operation_ref]=PAIR[n.semantic.role]\n"
     "    for c in ('steps','source_values'):\n"
     "        for i in (getattr(n.semantic,c,()) or ()):\n"
     "            pr=getattr(i,'profile_ref',None)\n"
     "            if isinstance(pr,str) and pr:\n"
     "                d=getattr(i,'profile_type',None);refs[pr]=DP.get(d,d or 'profile.json')\n"
     "st=SymbolTableV1(symbols=tuple(ComponentSymbolV1(ref=r,component_id='id'+r,"
-    "component_type=t) for r,t in sorted(refs.items())))\n"
+    "component_type=t,connector_type=pairs.get(r,(None,None))[0],"
+    "action_type=pairs.get(r,(None,None))[1]) for r,t in sorted(refs.items())))\n"
     "sys.stdout.write(canonical_report_json(validate_process_ir(ir,st)))\n"
 )
 
@@ -923,12 +939,13 @@ def test_an_unbound_external_writer_contract_is_reported_and_does_not_downgrade(
                  "empty_cache_behavior": "stopprocess", "external_writer": True}])
     ir = parse_process_ir_v1(doc)
     symbols = _ST(symbols=tuple(
-        ComponentSymbolV1(ref=r, component_id="id" + r, component_type=t)
-        for r, t in (("$ref:conn", "connector-settings"),
-                     ("$ref:op", "connector-action"),
-                     ("$ref:tconn", "connector-settings"),
-                     ("$ref:top", "connector-action"),
-                     ("$ref:k", "documentcache"))))
+        ComponentSymbolV1(ref=r, component_id="id" + r, component_type=t,
+                          connector_type=pair[0], action_type=pair[1])
+        for r, t, pair in (("$ref:conn", "connector-settings", (None, None)),
+                           ("$ref:op", "connector-action", ("database", "Get")),
+                           ("$ref:tconn", "connector-settings", (None, None)),
+                           ("$ref:top", "connector-action", ("rest", "POST")),
+                           ("$ref:k", "documentcache", (None, None)))))
 
     def _codes(cache_ref):
         caps = ProcessIRValidationCapabilitiesV1(
