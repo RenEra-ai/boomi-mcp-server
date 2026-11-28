@@ -114,7 +114,8 @@ def components(process_kind=None):
         # listed and the endpoint dialect admitted only because it did not read
         # the table. The specimen now targets a registered pair, REST POST.
         component(
-            "api_conn", "connector-settings", "M12.11 API Conn", connector_type="rest"
+            "api_conn", "connector-settings", "M12.11 API Conn", connector_type="rest",
+            base_url="https://orders.example.invalid", auth="NONE",
         ),
         component(
             "api_op",

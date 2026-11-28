@@ -3099,7 +3099,7 @@ class _CanonicalProcessPlanFingerprintProvider:
             ),
             IntegrationComponentSpec(
                 key="dst_conn", type="connector-settings", name="Dst Conn",
-                config={"connector_type": "http"},
+                config={"connector_type": "rest"},
             ),
             IntegrationComponentSpec(
                 key="dst_op", type="connector-operation", name="Dst Op",
@@ -3110,7 +3110,7 @@ class _CanonicalProcessPlanFingerprintProvider:
             list(components),
             connector_metadata={
                 "src_op": ("database", "GET"),
-                "dst_op": ("http", "SEND"),
+                "dst_op": ("rest", "POST"),
             },
         )
 

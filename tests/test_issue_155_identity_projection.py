@@ -4531,13 +4531,42 @@ def test_the_plan_surface_compares_the_declared_route_against_the_account():
             "xml": operation_xml if is_operation else connection_xml,
         }
 
+    from boomi_mcp.models.process_component import (
+        ProcessAuthoringUnitV1,
+        ProcessComponentEnvelopeV1,
+    )
+    from boomi_mcp.models.process_ir import parse_process_ir_v1
+    from _m12_11_support import APPLIABLE_OP  # noqa: E402
+
+    # #189: a PATCH operation is never a source (it needs inbound documents), so
+    # the captured PATCH operation is the TARGET and a GET operation feeds it.
+    source_op = dict(APPLIABLE_OP, key="src_op", name="M12.15 src op",
+                     config=dict(APPLIABLE_OP["config"],
+                                 component_name="M12.15 src op"))
+    unit = ProcessAuthoringUnitV1(
+        envelope=ProcessComponentEnvelopeV1(
+            component_key="proc", name="M12.15 Process", action="create",
+            depends_on=("conn", "src_op", "op")),
+        process_ir=parse_process_ir_v1({
+            "version": "1",
+            "body": {"kind": "sequence", "steps": [
+                {"kind": "source", "connection_ref": "$ref:conn",
+                 "operation_ref": "$ref:src_op"},
+                {"kind": "target", "connection_ref": "$ref:conn",
+                 "operation_ref": "$ref:op"},
+                {"kind": "stop"},
+            ]},
+        }),
+    )
+
     def _plan(declared_path):
         declared = appliable_op_matching_the_capture()
         declared["config"]["path"] = declared_path
-        request = appliable_process_ir_request(components=(
+        request = appliable_process_ir_request(units=(unit,), components=(
             dict(APPLIABLE_CONN, component_id=connection.component_id,
                  action="create",
                  config=reuse_binding(APPLIABLE_CONN)),
+            source_op,
             dict(declared, component_id=operation.component_id, action="create",
                  config=dict(declared["config"], reference_only=True,
                              method="PATCH")),
