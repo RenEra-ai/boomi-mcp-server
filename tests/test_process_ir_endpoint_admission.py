@@ -262,23 +262,47 @@ def _branch(*terminal_ops):
     ]}
 
 
+def _emitted_targets(payload, symbols):
+    """What an ADMITTED routed document emits (ARC-189-10): per target, its
+    source path, the action its emitter input carries, and the synthetic role
+    of the one shape it leads to — a terminal Stop the plan also lists."""
+    assert _three_entries(payload, symbols) == ()
+    _cfg, plan = compile_process_ir_v1(parse_process_ir_v1(payload), symbols)
+    by_shape = {node.shape_id: node for node in plan.nodes}
+    emitted = []
+    for node in plan.nodes:
+        if getattr(node.emitter_input, "emitter_kind", None) != "connectoraction_target":
+            continue
+        (edge,) = node.outgoing
+        stop = by_shape[edge.to_shape_id]
+        assert stop.shape_id in plan.terminal_shape_ids, (stop.shape_id, plan.terminal_shape_ids)
+        emitted.append((node.source_path, node.emitter_input.action_type, stop.synthetic_role))
+    return sorted(emitted)
+
+
 def test_branch_leg_targets_admit_put_and_delete_and_refuse_an_unregistered_verb():
     symbols = _symbols(src_op=_DB_GET, put_op=(REST_FAMILY, "PUT"),
                        delete_op=(REST_FAMILY, "DELETE"), bad_op=(REST_FAMILY, "OPTIONS"))
     admitted = _doc(_source(), _branch("put_op", "delete_op"))
-    assert _three_entries(admitted, symbols) == ()
+    assert _emitted_targets(admitted, symbols) == [
+        ("/body/steps/1/legs/0/terminal", "PUT", "terminal_stop"),
+        ("/body/steps/1/legs/1/terminal", "DELETE", "terminal_stop"),
+    ]
     refused = _doc(_source(), _branch("put_op", "bad_op", "delete_op"))
     _refused_at(refused, symbols, "/body/steps/1/legs/1/terminal/operation_ref")
 
 
 def test_passthrough_root_branch_leg_targets_pass_through_the_same_check():
-    symbols = _symbols(put_op=(REST_FAMILY, "PUT"), post_op=_REST_POST,
-                       bad_op=("invented_family_189", "Push"))
+    symbols = _symbols(put_op=(REST_FAMILY, "PUT"), delete_op=(REST_FAMILY, "DELETE"),
+                       bad_op=(REST_FAMILY, "OPTIONS"))
     entry = {"kind": "passthrough", "label": "Receive"}
-    admitted = _doc(entry, _branch("put_op", "post_op"))
-    assert _three_entries(admitted, symbols) == ()
-    refused = _doc(entry, _branch("bad_op", "post_op"))
-    _refused_at(refused, symbols, "/body/steps/1/legs/0/terminal/operation_ref")
+    admitted = _doc(entry, _branch("put_op", "delete_op"))
+    assert _emitted_targets(admitted, symbols) == [
+        ("/body/steps/1/legs/0/terminal", "PUT", "terminal_stop"),
+        ("/body/steps/1/legs/1/terminal", "DELETE", "terminal_stop"),
+    ]
+    refused = _doc(entry, _branch("put_op", "bad_op"))
+    _refused_at(refused, symbols, "/body/steps/1/legs/1/terminal/operation_ref")
 
 
 def _decision_with_target(op):
@@ -296,7 +320,8 @@ def _decision_with_target(op):
 def test_a_decision_true_arm_target_passes_through_the_same_check():
     symbols = _symbols(src_op=_DB_GET, put_op=(REST_FAMILY, "PUT"),
                        bad_op=(REST_FAMILY, "OPTIONS"))
-    assert _three_entries(_doc(_source(), _decision_with_target("put_op")), symbols) == ()
+    assert _emitted_targets(_doc(_source(), _decision_with_target("put_op")), symbols) == [
+        ("/body/steps/1/true_arm/terminal", "PUT", "terminal_stop")]
     _refused_at(_doc(_source(), _decision_with_target("bad_op")), symbols,
                 "/body/steps/1/true_arm/terminal/operation_ref")
 
@@ -360,6 +385,39 @@ def test_direct_lowering_refuses_incomplete_metadata_like_compile(
         lower_cfg_to_emission_plan(cfg, symbols)
     assert [(d.code, d.phase, d.path) for d in excinfo.value.diagnostics] == [
         (_CODE, "reference_resolution", "/body/steps/1/operation_ref")]
+
+
+def _first_diagnostic_both_ways(payload, symbols):
+    """(code, phase, path) of the FIRST diagnostic from compile and from direct
+    lowering, asserted equal (ARC-189-2): one admission order for both."""
+    with pytest.raises(ProcessIRCompileError) as compiled:
+        compile_process_ir_v1(parse_process_ir_v1(payload), symbols)
+    cfg = lower_process_ir_to_cfg(parse_process_ir_v1(payload))
+    with pytest.raises(ProcessIRCompileError) as lowered:
+        lower_cfg_to_emission_plan(cfg, symbols)
+    first = [(d.code, d.phase, d.path) for d in (compiled.value.diagnostics[0],
+                                                  lowered.value.diagnostics[0])]
+    assert first[0] == first[1], first
+    return first[0]
+
+
+def test_a_path_bound_endpoint_on_an_unregistered_pair_is_refused_for_its_pair():
+    """Endpoint admission precedes the dynamic-path passes: the pair is the
+    refusal, at `/operation_ref`, not DYNAMIC_PATH_UNSUPPORTED at the node."""
+    target = dict(_target(), path_binding={"property_name": "Path"})
+    symbols = _symbols(src_op=_DB_GET, tgt_op=("jms", "Send"))
+    assert _first_diagnostic_both_ways(_doc(_source(), target, _STOP), symbols) == (
+        _CODE, "reference_resolution", "/body/steps/1/operation_ref")
+
+
+def test_an_endpoint_whose_connection_does_not_resolve_is_left_to_reference_resolution():
+    """Admission needs both references resolved, as lowering resolves them:
+    an unregistered verb behind a missing connection is the missing reference."""
+    symbols = _symbols(src_op=_DB_GET, tgt_op=(REST_FAMILY, "OPTIONS"))
+    symbols = SymbolTableV1(symbols=tuple(
+        symbol for symbol in symbols.symbols if symbol.ref != "$ref:tgt_conn"))
+    code, _phase, path = _first_diagnostic_both_ways(_doc(_source(), _target(), _STOP), symbols)
+    assert code != _CODE and path == "/body/steps/1", (code, path)
 
 
 # ---------------------------------------------------------------------------
@@ -436,13 +494,22 @@ def _plan_and_compile(raw):
     return planned, compiled
 
 
-def _capability_items(result):
-    # A plan reports refusals in its result's `errors`; a compile rejection
-    # carries them in the envelope's `authoring_diagnostics`.
-    payload = result.get("authoring_result") or {}
-    items = list(payload.get("errors") or ()) + list(result.get("authoring_diagnostics") or ())
-    return [item for item in items
+def _capability_items(items):
+    return [item for item in items or ()
             if _CODE == item.get("code") or _CODE in (item.get("cause_codes") or ())]
+
+
+def _assert_refused_envelopes(planned, compiled):
+    """Each surface's OWN envelope, never a pool of buckets (ARC-189-9): a plan
+    refuses in ``authoring_result.errors`` with an invalid report; a compile
+    refuses with ``_success`` False, its causes in ``authoring_diagnostics``,
+    and no artifact fingerprints served."""
+    plan_result = planned["authoring_result"]
+    assert plan_result["validation_report"]["is_valid"] is False, plan_result
+    assert compiled["_success"] is False, compiled
+    assert "artifact_fingerprints" not in (compiled.get("authoring_result") or {}), compiled
+    return (_capability_items(plan_result.get("errors")),
+            _capability_items(compiled.get("authoring_diagnostics")))
 
 
 @pytest.mark.parametrize("source_method,target_method,pointer", [
@@ -453,16 +520,90 @@ def test_typed_plan_and_compile_refuse_with_the_same_cause_and_pointer(
         source_method, target_method, pointer):
     planned, compiled = _plan_and_compile(_typed_request(source_method, target_method))
     assert "PROCESS_COMPONENT_AUTHORING_UNIT_REQUIRED" not in _cause_codes(planned)
-    plan_items = _capability_items(planned)
-    compile_items = _capability_items(compiled)
+    plan_items, compile_items = _assert_refused_envelopes(planned, compiled)
     assert plan_items and compile_items, (_cause_codes(planned), _cause_codes(compiled))
     assert {item.get("path") for item in plan_items} == {pointer}, plan_items
     assert {item.get("path") for item in compile_items} == {pointer}, compile_items
     assert {item.get("code") for item in compile_items} == {"AUTHORING_COMPILE_BLOCKED"}
-    assert not (compiled.get("authoring_result") or {}).get("artifact_bundle")
+
+
+def test_typed_plan_and_compile_admit_routed_put_and_delete_targets():
+    """ARC-189-10: the public route admits PUT and DELETE as Branch-leg targets
+    behind a REST GET source, and compile serves the artifact fingerprints."""
+    components = (APPLIABLE_CONN, _rest_op("src", "GET"), _rest_op("put", "PUT"),
+                  _rest_op("delete", "DELETE"))
+    target = lambda key: {"kind": "target", "connection_ref": "$ref:conn",  # noqa: E731
+                          "operation_ref": "$ref:" + key}
+    doc = _doc(
+        {"kind": "source", "connection_ref": "$ref:conn", "operation_ref": "$ref:src"},
+        {"kind": "branch", "legs": [{"steps": [], "terminal": target("put")},
+                                    {"steps": [], "terminal": target("delete")}]},
+    )
+    unit = ProcessAuthoringUnitV1(
+        envelope=ProcessComponentEnvelopeV1(
+            component_key="root", name="I189 Root", action="create",
+            depends_on=("conn", "src", "put", "delete")),
+        process_ir=parse_process_ir_v1(doc),
+    )
+    raw = AuthoringRequestV1(intent=ProcessIRAuthoringIntentV1(
+        integration_name="I189 Integration", units=(unit,), components=components,
+    )).model_dump(mode="json")
+    planned, compiled = _plan_and_compile(raw)
+    assert planned["authoring_result"]["validation_report"]["is_valid"] is True, _cause_codes(planned)
+    assert compiled["_success"] is True, _cause_codes(compiled)
+    assert compiled["authoring_result"]["artifact_fingerprints"], compiled["authoring_result"]
 
 
 def test_typed_plan_admits_a_rest_put_target():
     planned, compiled = _plan_and_compile(_typed_request("GET", "PUT"))
+    assert planned["authoring_result"]["validation_report"]["is_valid"] is True, _cause_codes(planned)
+    assert compiled["_success"] is True, _cause_codes(compiled)
+
+
+# ---------------------------------------------------------------------------
+# ARC-189-1: the declared pair cannot stand over submitted bytes of another family
+# ---------------------------------------------------------------------------
+
+_SUBMITTED_GET = (
+    _HERE / "fixtures" / "boomi" / "replay_identity" / "cap159-s3-bound-profiles"
+    / "op-get-3cbe300a.xml"
+)
+_REST_SUBTYPE = 'subType="officialboomi-X3979C-rest-prod"'
+_OEM_SUBTYPE = 'subType="officialboomi-X3979C-openapi-prod"'
+
+
+def _submitted_source_request(subtype):
+    xml = _SUBMITTED_GET.read_text()
+    assert _REST_SUBTYPE in xml  # non-vacuity: the swap below changes the family
+    source = _rest_op("src", "GET")
+    # The capture's own route, so the truthful control declares nothing false.
+    source["config"]["path"] = "/admin/refdata/api/v1/rdcds/currency/QA_currency_E0D9B5299C"
+    source["config"]["xml"] = xml.replace(_REST_SUBTYPE, subtype)
+    components = (APPLIABLE_CONN, source, _rest_op("dst", "POST"))
+    doc = _doc(
+        {"kind": "source", "connection_ref": "$ref:conn", "operation_ref": "$ref:src"},
+        {"kind": "target", "connection_ref": "$ref:conn", "operation_ref": "$ref:dst"},
+        _STOP,
+    )
+    unit = ProcessAuthoringUnitV1(
+        envelope=ProcessComponentEnvelopeV1(
+            component_key="root", name="I189 Root", action="create",
+            depends_on=("conn", "src", "dst")),
+        process_ir=parse_process_ir_v1(doc),
+    )
+    return AuthoringRequestV1(intent=ProcessIRAuthoringIntentV1(
+        integration_name="I189 Integration", units=(unit,), components=components,
+    )).model_dump(mode="json")
+
+
+def test_submitted_xml_of_an_unrecognized_family_cannot_be_declared_rest():
+    planned, compiled = _plan_and_compile(_submitted_source_request(_OEM_SUBTYPE))
+    _assert_refused_envelopes(planned, compiled)
+    for result in (planned, compiled):
+        assert "CONNECTOR_REPLAY_IDENTITY_MISMATCH" in _cause_codes(result), _cause_codes(result)
+
+
+def test_submitted_rest_xml_declared_rest_still_compiles():
+    planned, compiled = _plan_and_compile(_submitted_source_request(_REST_SUBTYPE))
     assert planned["authoring_result"]["validation_report"]["is_valid"] is True, _cause_codes(planned)
     assert compiled["_success"] is True, _cause_codes(compiled)

@@ -999,20 +999,32 @@ def validate_endpoint_connector_actions(
     the refusal identical at every public entry point.
 
     Fail-fast, in CFG order: the first refused endpoint is the one reported.
-    An operation that does not resolve is left to reference resolution. One
+    Admission needs BOTH references resolved, exactly as lowering resolves the
+    connection and then the operation before it consults the table: an endpoint
+    whose connection or operation does not resolve is left to reference
+    resolution, so compile and direct lowering serve the same diagnostic for it
+    (ARC-189-2). An operation that resolves but carries no family/action — or
+    only blanks — is refused under the action code, exactly as the call path
+    refuses it. One
     that resolves but carries no family/action — or only blanks — is refused
     under the action code, exactly as the call path refuses it: the symbol
     table is caller-supplied context, so this is a defect in what was supplied,
     and leaving it to lowering served it as a compiler defect at compile while
     typed plan (which never lowers) admitted it.
+
+    It runs BEFORE the dynamic-path passes (the architect plan's placement): a
+    path-bound endpoint on a pair with no row is refused for the pair, at its
+    ``/operation_ref``, the code the action-admission contract promises and the
+    one direct lowering serves.
     """
     index = symbols.build_index()
     for node in cfg.nodes:
         semantic = node.semantic
         if semantic.semantic_kind != "connector":
             continue
+        connection = _symbol(index, getattr(semantic, "connection_ref", None))
         operation = _symbol(index, getattr(semantic, "operation_ref", None))
-        if operation is None:
+        if connection is None or operation is None:
             continue
         family, action = canonicalize_connector_metadata(
             operation.connector_type or "", operation.action_type or ""
@@ -1042,11 +1054,12 @@ def validate_connector_calls(cfg: SemanticCfgV1, symbols: SymbolTableV1) -> None
     # #158: the listener entry first — it is the flow's entry, so an unusable
     # listener is the root cause of anything downstream that would also fail.
     validate_listener_entry(cfg, symbols)
+    # #189: endpoint action admission precedes the dynamic-path passes, so an
+    # endpoint on a pair with no row is refused for its pair at every entry —
+    # the same answer direct lowering gives (ARC-189-2).
+    validate_endpoint_connector_actions(cfg, symbols)
     validate_dynamic_path_capability(cfg, symbols)
     validate_dynamic_path_required(cfg, symbols)
-    # #189: endpoint action admission sits beside call action admission, after
-    # the dynamic-path passes, so the two dialects keep one precedence order.
-    validate_endpoint_connector_actions(cfg, symbols)
     bindings = resolve_connector_call_bindings(cfg, symbols)
     validate_error_handling(cfg, bindings, symbols)
     validate_connector_call_semantics(cfg, bindings, symbols)

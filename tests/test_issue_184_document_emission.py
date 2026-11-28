@@ -2610,8 +2610,11 @@ def _profile_mismatch_request():
     return _typed_request(doc, components, [spec["key"] for spec in components])
 
 
-def _endpoint_request(source_key, target_key):
-    """#189: a typed source -> target -> stop root over created REST and WSS operations."""
+def _endpoint_request(source_key, target_key, routed_target_key=None):
+    """#189: a typed source -> target -> stop root over created REST and WSS operations.
+
+    With ``routed_target_key`` the target sits on the second leg of a Branch after
+    the source instead (ARC-189-10: a routed target, not only a linear source)."""
     def rest_op(key, method):
         return {"key": key, "type": "connector-action", "name": key, "action": "create",
                 "depends_on": ["conn"], "config": {
@@ -2624,10 +2627,20 @@ def _endpoint_request(source_key, target_key):
          "config": {"connector_type": "rest", "component_name": "conn",
                     "base_url": "https://orders.example.invalid", "auth": "NONE"}},
         _WSS_LISTEN, rest_op("post_op", "POST"), rest_op("put_op", "PUT"),
+        rest_op("get_op", "GET"), rest_op("options_op", "OPTIONS"),
     ]
-    doc = _doc({"kind": "source", "connection_ref": "$ref:conn", "operation_ref": "$ref:" + source_key},
-               {"kind": "target", "connection_ref": "$ref:conn", "operation_ref": "$ref:" + target_key},
-               _STOP)
+
+    def target(key):
+        return {"kind": "target", "connection_ref": "$ref:conn", "operation_ref": "$ref:" + key}
+
+    source = {"kind": "source", "connection_ref": "$ref:conn", "operation_ref": "$ref:" + source_key}
+    if routed_target_key is None:
+        doc = _doc(source, target(target_key), _STOP)
+    else:
+        doc = _doc(source, {"kind": "branch", "legs": [
+            {"steps": [], "terminal": target(target_key)},
+            {"steps": [], "terminal": target(routed_target_key)},
+        ]})
     return _typed_request(doc, components, [spec["key"] for spec in components])
 
 
@@ -2647,6 +2660,10 @@ def _check_semantic_witnesses():
          PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED, "/body/steps/0/operation_ref"),
         ("rest post source endpoint", _endpoint_request("post_op", "put_op"),
          PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED, "/body/steps/0/operation_ref"),
+        # ARC-189-10: a ROUTED target, refused at its leg behind an admitted source.
+        ("rest options branch-leg target", _endpoint_request("get_op", "put_op", "options_op"),
+         PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED,
+         "/body/steps/1/legs/1/terminal/operation_ref"),
     )
     for label, raw, code, pointer in cases:
         rows, _envelopes = _typed_rows(raw)

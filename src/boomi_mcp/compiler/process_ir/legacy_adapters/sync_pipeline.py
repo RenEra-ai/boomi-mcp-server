@@ -242,10 +242,12 @@ def _listener_disposition(binding: Dict[str, Any]) -> Optional[str]:
     (``connector_builder._resolve_wss_connector_type``, the resolver the legacy
     body also routed on), so the source becomes the ``listener`` node.
 
-    ``"refused"`` — a spelling in the compiler's broader refusal set
+    ``"refused"`` — a spelling in the broader listener-spelling set
     (``LISTENER_CONNECTOR_TYPES``: ``wssserver``, ``listener``) that the builder
-    does not accept. Neither a listener nor an ordinary source may carry it, so it
-    is refused here with a precise pointer rather than deep inside lowering.
+    does not accept. Neither a listener nor an ordinary source may carry it, so
+    this adapter refuses it here with a precise pointer. Lowering no longer reads
+    the set (#189): it would refuse such a source only by the capability table's
+    absence of a Listen row, at the endpoint's ``/operation_ref``.
 
     ``None`` — an ordinary source.
     """

@@ -71,16 +71,16 @@ CATCH_DRAGPOINT_Y = 464.0
 BRANCH_MIN_LEGS = 2
 BRANCH_MAX_LEGS = 25
 
-# Connector family spellings that may NEVER be the operation of a ``source``
-# endpoint or a ``connector_call`` — a REFUSAL set, not an admission set (#158).
-# A listener is authored as its own ``listener`` node, whose entry the compiler
-# fuses with the process start; a listener family arriving through an ordinary
-# connector position would be emitted as a start + connector pair, which is a
-# different process. Deliberately BROADER than the spellings a listener node
-# accepts (``connector_builder._resolve_wss_connector_type``): ``wssserver`` and
-# ``listener`` are refused here and accepted nowhere. Compared against the
-# CANONICAL, case-folded connector family, so every spelling that resolves to
-# the listener family is covered rather than just the exact lowercase token.
+# Listener family spellings (#158). Since #189 the COMPILER no longer refuses on
+# this set: lowering admits an endpoint only through the capability table, which
+# has no Listen row for any family, so a listener operation in a ``source`` or
+# ``target`` position is refused by absence (PROCESS_IR_CAPABILITY_CONNECTOR_ACTION
+# _UNSUPPORTED). The set remains for its two other readers: the legacy
+# sync-pipeline adapter's early source disposition (``_listener_disposition``),
+# and the served revision, whose corpus input and execution-profile oracle use
+# these spellings as decoy families. Deliberately BROADER than the spellings a
+# listener node accepts (``connector_builder._resolve_wss_connector_type``):
+# ``wssserver`` and ``listener`` are accepted nowhere. Compared case-folded.
 LISTENER_CONNECTOR_TYPES = frozenset(
     {"wss", "web_services", "web_services_server", "wssserver", "listener"}
 )

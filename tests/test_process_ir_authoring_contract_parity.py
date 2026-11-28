@@ -625,11 +625,12 @@ def test_drift_control_changing_a_replay_classification_changes_the_contract():
         e for e in drifted if e.contract_entry_id == "connector_action.database.send"
     )
     assert any("idempotent_write" in fact for fact in entry.ordering_facts)
-    assert any("May sit inside a retried region." == fact for fact in entry.ordering_facts)
+    assert any("As a connector_call: may sit inside a retried region." == fact
+               for fact in entry.ordering_facts)
     live = next(
         e for e in entries() if e.contract_entry_id == "connector_action.database.send"
     )
-    assert any("May NOT sit inside" in fact for fact in live.ordering_facts)
+    assert any("As a connector_call: may NOT sit inside" in fact for fact in live.ordering_facts)
 
 
 def test_drift_control_changing_a_validator_remediation_changes_the_contract():

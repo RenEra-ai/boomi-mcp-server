@@ -91,7 +91,7 @@ def _components():
         ),
         IntegrationComponentSpec(
             key="dst_conn", type="connector-settings", name="Dst",
-            config={"connector_type": "http"},
+            config={"connector_type": "rest"},
         ),
         IntegrationComponentSpec(
             key="dst_op", type="connector-action", name="DstOp",

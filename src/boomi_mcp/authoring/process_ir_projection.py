@@ -1732,18 +1732,27 @@ def _connector_entries(
                     "Side effect: {0}. Replay classification: {1}.".format(
                         row["side_effect"], classification
                     ),
+                    # ARC-189-6: the retry facts are a CONNECTOR_CALL's. This
+                    # entry also serves the endpoint kinds, and a source/target
+                    # is not a try-body step and carries no idempotency field,
+                    # so the sentences name the kind they hold for.
                     (
-                        "May sit inside a retried region."
+                        "As a connector_call: may sit inside a retried region."
                         if rule.get("retry_permitted")
-                        else "May NOT sit inside a retried region: no evidence a "
-                        "caller attaches can authorise a replay."
+                        else "As a connector_call: may NOT sit inside a retried "
+                        "region: no evidence a caller attaches can authorise a "
+                        "replay."
                     ),
                     (
-                        "Required idempotency evidence: {0}.".format(
-                            rule["required_evidence"]
-                        )
+                        "As a connector_call: required idempotency evidence: "
+                        "{0}.".format(rule["required_evidence"])
                         if rule.get("required_evidence")
-                        else "No idempotency evidence is required."
+                        else "As a connector_call: no idempotency evidence is "
+                        "required."
+                    ),
+                    (
+                        "As a source or target: an endpoint is never inside a "
+                        "retried region and carries no idempotency evidence."
                     ),
                     (
                         "Produces no documents, so nothing may consume its output."

@@ -475,8 +475,12 @@ surfaces.
 ### The capability matrix (`connector_capabilities.py`)
 
 A closed **allowlist**. Anything not a row — an OEM connector subtype, Database V2, WSS `LISTEN`, an
-unverified REST verb, a dynamic-path binding — is rejected by **absence**, so no gated-row table is
-load-bearing and a family nobody thought to list still fails closed.
+unverified REST verb — is rejected by **absence**, so no gated-row table is load-bearing and a family
+nobody thought to list still fails closed. A dynamic-path binding is a separate question asked of an
+admitted row: it is accepted only where the row's family publishes a per-document bindable request
+location (the REST `Path`, as `golden-000074`'s path-bound PATCH target renders), and refused with
+`PROCESS_IR_CAPABILITY_DYNAMIC_PATH_UNSUPPORTED` elsewhere. For a `source`/`target` endpoint the pair
+is admitted first (#189), so a path-bound endpoint on a pair with no row is refused for its pair.
 
 | family | action | accepts input | produces documents | side effect |
 |---|---|---|---|---|
@@ -518,8 +522,8 @@ per-call evidence.
 Before #189 a `source`/`target` endpoint was lowered from its operation symbol without consulting this
 table, so a pair the catalog published as unsupported compiled through the endpoint dialect. Now one
 table decides both dialects. `connector_resolution.validate_endpoint_connector_actions` runs inside
-`validate_connector_calls` — after the listener entry and the two dynamic-path passes, immediately
-before the per-call resolution — so the two compile entries (`parse_and_compile_process_ir_v1`,
+`validate_connector_calls` — after the listener entry and before the two dynamic-path passes and the
+per-call resolution — so the two compile entries (`parse_and_compile_process_ir_v1`,
 `compile_process_ir_v1`/`compile_process_ir_model_v1`) and typed plan (which reaches the same pass
 through the semantic report) agree on code and pointer. The role rule is derived from the row
 (`endpoint_roles_for`):
@@ -530,8 +534,10 @@ through the semantic report) agree on code and pointer. The role rule is derived
 | `target` | the row exists |
 
 A refusal is `PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED` in `reference_resolution` at the
-endpoint's `/operation_ref`; the pass is fail-fast in CFG order. An operation that does not resolve is
-left to the reference-resolution checks that own that failure. One that resolves with a missing or blank
+endpoint's `/operation_ref`; the pass is fail-fast in CFG order. Admission needs both references
+resolved, in the order lowering resolves them: an endpoint whose connection or operation does not
+resolve is left to the reference-resolution checks that own that failure, so compile and direct
+lowering serve the same diagnostic for it. One that resolves with a missing or blank
 family or action has no row, so it is refused under the same code, as a connector call is.
 Lowering's `connector` arm canonicalizes the metadata the same way and calls the same helper as a
 backstop for direct `lower_cfg_to_emission_plan` callers, serving the identical diagnostic for every one
@@ -934,9 +940,15 @@ so the two documents stated opposite things about one row. One authoritative tab
 ### 13.2 Normative order on the canonical path
 
 ```
-parse → body capabilities → lower to CFG → CFG invariants → connector calls
-      → [#143 semantic report] → lower to emission plan → plan invariants → emit → verify
+parse → body capabilities → lower to CFG → CFG invariants
+      → [#143 semantic report, which runs connector resolution inside it]
+      → lower to emission plan → plan invariants → emit → verify
 ```
+
+Connector resolution (`validate_connector_calls`: the listener entry, then endpoint action admission,
+then the dynamic-path passes, then call binding and call semantics) is **not** a separate stage: the
+report's flow collector delegates to it and keeps its codes verbatim, so its findings accumulate with
+the report's instead of failing fast ahead of them.
 
 The report validates the CFG that was **just lowered**, not a fresh one — the gate must judge exactly
 the graph about to be emitted. It sits BEFORE plan lowering: a payload with report errors never

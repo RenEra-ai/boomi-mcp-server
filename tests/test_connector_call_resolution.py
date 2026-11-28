@@ -432,6 +432,74 @@ def test_a_retried_rest_put_or_delete_needs_a_grant_the_package_does_not_carry(a
     compile_process_ir_v1(parse_process_ir_v1(doc(0)), table)
 
 
+def _placed_packaged_grant(action):
+    """ARC-189-5: the packaged PATCH record PLACED by a trusted snapshot — the
+    operation and connection carry the record's own ids, versions and digests,
+    reused in the capture's account — so grant projection reaches the record
+    and only the verb comparison decides. Returns (contracts, grants, codes)."""
+    from _m12_11_support import capture_account_id
+    from boomi_mcp.authoring.connector_resolution_snapshot import (
+        ResolvedConnectorComponentIdentityV1 as Identity,
+        TrustedConnectorResolutionSnapshotV1 as Snapshot,
+    )
+    from boomi_mcp.compiler.process_ir.connector_resolution import project_grants_for_root
+    from boomi_mcp.connector_replay.registry import load_registry
+
+    record = load_registry().operation_records[0]
+    assert record.contract_ref == _PACKAGED_PATCH_CONTRACT, record.contract_ref
+    op, conn = record.operation_identity, record.connection_identity
+    table = SymbolTableV1(symbols=(
+        ComponentSymbolV1(ref="$ref:CONNW", component_id=conn.component_id,
+                          component_type="connector-settings", connector_type="rest"),
+        ComponentSymbolV1(ref="$ref:P", component_id="id_prof", component_type="profile.json"),
+        ComponentSymbolV1(ref="$ref:SRC", component_id="id_src", component_type="connector-action",
+                          connector_type="rest", action_type="GET", connection_ref="$ref:CONNW",
+                          output_profile_ref="$ref:P"),
+        ComponentSymbolV1(ref="$ref:OPW", component_id=op.component_id,
+                          component_type="connector-action", connector_type="rest",
+                          action_type=action, connection_ref="$ref:CONNW"),
+    ))
+    snapshot = Snapshot(identities=(
+        Identity(component_key="OPW", component_id=op.component_id,
+                 component_version=str(op.version), family="rest", mode="reuse",
+                 config_digest=op.config_digest, live_read_failed=False),
+        Identity(component_key="CONNW", component_id=conn.component_id,
+                 component_version=str(conn.version), family="rest", mode="reuse",
+                 config_digest=conn.config_digest, live_read_failed=False),
+    ), account_scope=capture_account_id())
+    call = {"kind": "connector_call", "operation_ref": "$ref:OPW",
+            "idempotency": {"kind": "key_reference", "contract_ref": record.contract_ref}}
+    doc = {"version": "1", "body": {"kind": "sequence", "steps": [
+        {"kind": "connector_call", "operation_ref": "$ref:SRC"},
+        {"kind": "try_catch", "scope": "connector", "retry": {"count": 1},
+         "try_body": {"steps": [call], "terminal": {"kind": "stop"}},
+         "catch_body": {"steps": [{"kind": "message", "text": "failed"}],
+                        "terminal": {"kind": "exception", "message_template": "caught {1}"}}},
+    ]}}
+    granted = project_grants_for_root(
+        parse_process_ir_v1(doc), table, process_root_ref="$ref:R", snapshot=snapshot)
+    try:
+        compile_process_ir_v1(parse_process_ir_v1(doc), granted)
+    except ProcessIRCompileError:
+        codes = compile_codes(doc, granted)
+    else:
+        codes = []
+    return len(granted.idempotency_contracts), len(granted.idempotency_grants), codes
+
+
+def test_a_placed_packaged_patch_contract_grants_patch_only():
+    """Non-vacuous where the borrowed case above is not: the record IS placed
+    (one contract), so a grant for PUT or DELETE could only come from a
+    corroboration that ignores the verb."""
+    assert _placed_packaged_grant("PATCH") == (1, 1, [])
+    for action in ("PUT", "DELETE"):
+        contracts, grants, codes = _placed_packaged_grant(action)
+        assert (contracts, grants) == (1, 0), (action, contracts, grants)
+        assert codes and codes[0][:2] == (
+            PROCESS_IR_SEMANTIC_IDEMPOTENCY_EVIDENCE_MISSING,
+            "/body/steps/1/try_body/steps/0/idempotency"), (action, codes)
+
+
 # ---------------------------------------------------------------------------
 # Resolution — one negative per code
 # ---------------------------------------------------------------------------

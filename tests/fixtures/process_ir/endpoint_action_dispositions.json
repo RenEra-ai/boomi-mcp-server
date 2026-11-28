@@ -1,40 +1,214 @@
 {
   "version": 1,
-  "description": "#189 census of every retained source/target (family, action) pair. Discovered rows are checked two-way by tests/test_process_ir_endpoint_census.py; retired rows record formerly admitted bypasses the compiler now refuses.",
+  "description": "#189 census of every retained operation-bearing (family, action) pair. Discovered rows are checked two-way by tests/test_process_ir_endpoint_census.py; retired rows record formerly admitted bypasses the compiler now refuses, each tied to a compile of its exact pair.",
   "endpoint_free_producers": [
     "recipe:boomi.archetype.stub_minimal@1.0.0"
   ],
-  "constructor_modules": {
-    "src/boomi_mcp/categories/integration_import.py": {
+  "unregistered_executors": [
+    "boomi_mcp.recipes.builtins.fanout:emit_db_rest_fanout",
+    "boomi_mcp.recipes.builtins.sync:emit_api_to_api_sync",
+    "boomi_mcp.recipes.builtins.sync:emit_api_to_database_sync"
+  ],
+  "import_presets": {
+    "api_to_api_sync": {
+      "route": "direct_unit",
+      "draft": "served",
+      "rationale": "REST -> REST has no executable recipe; drafted as one direct ProcessIR unit (_api_to_api_unit_draft)."
+    },
+    "http_listener_to_rest": {
+      "route": "recipe",
+      "draft": "served",
+      "rationale": "A listener -> REST artifact drafts one pinned http_listener_to_rest invocation that normalizes clean."
+    },
+    "database_to_api_sync": {
+      "route": "recipe",
+      "draft": "blocked",
+      "rationale": "The import derives no database read material (integration_import._recipe_invocation_draft omits it), so the recipe refuses raw_input.source and no draft is served."
+    },
+    "api_to_database_sync": {
+      "route": "recipe",
+      "draft": "blocked",
+      "rationale": "DbTarget slots have no semantic derivation (integration_import._derive_preset_parameters sets target = {}), so the recipe refuses raw_input.target and no draft is served."
+    },
+    "http_listener_to_db": {
+      "route": "recipe",
+      "draft": "blocked",
+      "rationale": "DbTarget slots have no semantic derivation (integration_import._derive_preset_parameters sets target = {}), so the recipe refuses raw_input.target and no draft is served."
+    }
+  },
+  "compat_refusals": {
+    "wrapper_process_calls": {
+      "codes": [
+        "PROCESS_IR_SCHEMA_INVALID"
+      ],
+      "rationale": "A wrapper_subprocess config carries process_calls, which the database_to_api_sync flow_sequence adapter refuses at /process_calls; it emits no endpoint."
+    }
+  },
+  "unexercised_input_arms": {},
+  "arm_seeds": [
+    {
+      "producer": "recipe:boomi.compose.db_rest_fanout@2.0.0",
+      "seed": "example:fanout.v2.flagship",
+      "id": "fanout.v2.flagship.watermark",
+      "raw_input": {
+        "watermark": {
+          "field": "source_a",
+          "kind": "timestamp",
+          "query_parameter_refs": [
+            "since"
+          ]
+        }
+      },
+      "component_material_set": [
+        {
+          "path": [
+            "targets",
+            0,
+            "operation",
+            "query_parameters"
+          ],
+          "value": [
+            {
+              "name": "since",
+              "value_source": "watermark"
+            }
+          ]
+        }
+      ],
+      "provenance": "tests/test_recipe_fanout_v2.py::_watermarked(first=[_DEFERRED]): the first-target deferred watermark name"
+    }
+  ],
+  "constructor_sites": {
+    "src/boomi_mcp/authoring/contract.py::_cache_content_consumer_oracle.call": {
+      "route": "contract-oracle",
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+    },
+    "src/boomi_mcp/authoring/contract.py::_child_call_state_oracle": {
+      "route": "contract-oracle",
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+    },
+    "src/boomi_mcp/authoring/contract.py::_child_call_state_oracle.bound": {
+      "route": "contract-oracle",
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+    },
+    "src/boomi_mcp/authoring/contract.py::_child_forwarding_behaviour_oracle": {
+      "route": "contract-oracle",
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+    },
+    "src/boomi_mcp/authoring/contract.py::_child_forwarding_behaviour_oracle.bound": {
+      "route": "contract-oracle",
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+    },
+    "src/boomi_mcp/authoring/contract.py::_component_identity_behaviour_oracle": {
+      "route": "contract-oracle",
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+    },
+    "src/boomi_mcp/authoring/contract.py::_lineage_read_behaviour_oracle": {
+      "route": "contract-oracle",
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+    },
+    "src/boomi_mcp/authoring/contract.py::_property_x_steps": {
+      "route": "contract-oracle",
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+    },
+    "src/boomi_mcp/authoring/contract.py::_retrieve_overlay_behaviour_oracle.staged": {
+      "route": "contract-oracle",
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+    },
+    "src/boomi_mcp/authoring/contract.py::_retrieve_overlay_behaviour_oracle.staged_after": {
+      "route": "contract-oracle",
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+    },
+    "src/boomi_mcp/authoring/contract.py::_survival_cell_verdicts": {
+      "route": "contract-oracle",
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+    },
+    "src/boomi_mcp/categories/integration_import.py::_api_to_api_unit_draft": {
       "route": "import_draft",
       "rationale": "_api_to_api_unit_draft authors the direct api_to_api_sync unit; enumerated over the method vocabulary."
     },
-    "src/boomi_mcp/compiler/process_ir/legacy_adapters/sync_pipeline.py": {
+    "src/boomi_mcp/compiler/process_ir/legacy_adapters/sync_pipeline.py::_binding_slots": {
       "route": "compatibility-only",
       "rationale": "_binding_slots builds the legacy sync_pipeline adapter's source and target nodes from its kind parameter; the adapter lowers through lower_cfg_to_emission_plan, whose connector arm runs the same admission check, and #160 deletes the dialect."
     },
-    "src/boomi_mcp/models/_process_ir_compat.py": {
+    "src/boomi_mcp/compiler/process_ir/legacy_adapters/sync_pipeline.py::_listener_slot": {
+      "route": "compatibility-only",
+      "rationale": "_listener_slot builds the legacy sync_pipeline adapter's listener entry; the adapter lowers through lower_cfg_to_emission_plan, and #160 deletes the dialect."
+    },
+    "src/boomi_mcp/models/_process_ir_compat.py::_convert_target_binding": {
       "route": "compatibility-only",
       "rationale": "The legacy codec (legacy_flow_sequence_to_ir, _convert_target_binding) converts legacy configs for the compatibility adapters; every pair it produces now meets the same compile-time admission check, and #160 deletes the dialect."
     },
-    "src/boomi_mcp/recipes/builtins/database_to_api_sync.py": {
-      "route": "recipe_registry",
-      "rationale": "database_to_api_sync 1.0.0 _root, enumerated through the production registry."
+    "src/boomi_mcp/models/_process_ir_compat.py::legacy_flow_sequence_to_ir": {
+      "route": "compatibility-only",
+      "rationale": "The legacy codec behind adapt_flow_sequence; censused as compat:flow_sequence over the flow_sequence compat cases, and #160 deletes the dialect."
     },
-    "src/boomi_mcp/recipes/builtins/fanout.py": {
-      "route": "recipe_registry",
-      "rationale": "fan-out 2.0.0 _root_v2 enumerated through the production registry; the unregistered 1.0.0 _root is compatibility-only and asserted absent from production registration."
+    "src/boomi_mcp/patterns/archetypes/http_listener_to_db.py::_build_listener_pipeline_dict": {
+      "route": "compatibility-only",
+      "rationale": "A legacy sync_pipeline STAGE dict for the http_listener_to_db archetype (its 'listener' kind is a pipeline stage kind, not a ProcessIR node); it reaches ProcessIR only through the sync_pipeline adapter, recorded compatibility-only above."
     },
-    "src/boomi_mcp/recipes/builtins/http_listener_to_db.py": {
+    "src/boomi_mcp/recipes/builtins/database_to_api_sync.py::_root": {
+      "route": "recipe_registry",
+      "rationale": "database_to_api_sync 1.0.0 _root, enumerated through the production registry. Its dead-letter arm emits connector_call nodes, censused through the frozen #157 DLQ cases."
+    },
+    "src/boomi_mcp/recipes/builtins/fanout.py::_root": {
+      "route": "compatibility-only",
+      "rationale": "The fan-out 1.0.0 root, called by emit_db_rest_fanout, which no production registration names; pinned in unregistered_executors and asserted absent from the census registry."
+    },
+    "src/boomi_mcp/recipes/builtins/fanout.py::_root_v2": {
+      "route": "recipe_registry",
+      "rationale": "fan-out 2.0.0 _root_v2, enumerated through the production registry."
+    },
+    "src/boomi_mcp/recipes/builtins/http_listener_to_db.py::listener_root": {
       "route": "recipe_registry",
       "rationale": "listener_root serves http_listener_to_db and http_listener_to_rest 1.0.0, enumerated through the production registry."
     },
-    "src/boomi_mcp/recipes/builtins/sync.py": {
+    "src/boomi_mcp/recipes/builtins/sync.py::_api_db_root_v1": {
       "route": "recipe_registry",
-      "rationale": "api_to_database_sync 1.0.0 _api_db_root_v1 enumerated through the production registry; the unregistered 0.1.0 _root is compatibility-only and asserted absent from production registration."
+      "rationale": "api_to_database_sync 1.0.0 _api_db_root_v1, enumerated through the production registry."
+    },
+    "src/boomi_mcp/recipes/builtins/sync.py::_root": {
+      "route": "compatibility-only",
+      "rationale": "The 0.1.0 sync root, called through sync._contributions by emit_api_to_api_sync and emit_api_to_database_sync, which no production registration names; pinned in unregistered_executors and asserted absent from the census registry."
     }
   },
   "rows": [
+    {
+      "producer": "compat:flow_sequence",
+      "site": "branch_leg",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "put",
+      "disposition": "compatibility-only",
+      "rationale": "The legacy flow_sequence adapter (adapt_flow_sequence), driven over tests/fixtures/process_ir/flow_sequence_compat_cases.json with the refs resolved through that fixture's bindings; a legacy dialect outside the typed authoring surface, whose every pair meets the same compile-time admission check, and #160 deletes the dialect."
+    },
+    {
+      "producer": "compat:flow_sequence",
+      "site": "decision_true_arm",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "post",
+      "disposition": "compatibility-only",
+      "rationale": "The legacy flow_sequence adapter (adapt_flow_sequence), driven over tests/fixtures/process_ir/flow_sequence_compat_cases.json with the refs resolved through that fixture's bindings; a legacy dialect outside the typed authoring surface, whose every pair meets the same compile-time admission check, and #160 deletes the dialect."
+    },
+    {
+      "producer": "compat:flow_sequence",
+      "site": "root",
+      "role": "source",
+      "family": "database",
+      "action": "get",
+      "disposition": "compatibility-only",
+      "rationale": "The legacy flow_sequence adapter (adapt_flow_sequence), driven over tests/fixtures/process_ir/flow_sequence_compat_cases.json with the refs resolved through that fixture's bindings; a legacy dialect outside the typed authoring surface, whose every pair meets the same compile-time admission check, and #160 deletes the dialect."
+    },
+    {
+      "producer": "compat:flow_sequence",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "post",
+      "disposition": "compatibility-only",
+      "rationale": "The legacy flow_sequence adapter (adapt_flow_sequence), driven over tests/fixtures/process_ir/flow_sequence_compat_cases.json with the refs resolved through that fixture's bindings; a legacy dialect outside the typed authoring surface, whose every pair meets the same compile-time admission check, and #160 deletes the dialect."
+    },
     {
       "producer": "example:examples/authoring/database_to_api_sync_minimal_example.json",
       "site": "root",
@@ -270,6 +444,60 @@
       "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST PUT (#189): src/boomi_mcp/connector_replay/registry_v1.json PUT evidence record; provenance tests/fixtures/boomi/connector_replay/captures/cap155-e6-put-attested/PROVENANCE.md"
     },
     {
+      "producer": "import:http_listener_to_rest",
+      "site": "root",
+      "role": "listener",
+      "family": "wss",
+      "action": "listen",
+      "disposition": "listener-entry",
+      "rationale": "The canonical #158 listener ENTRY (kind listener, fused with the Start as start_listen), resolved by the native WSS listener resolver; never a source endpoint and never a capability-table row."
+    },
+    {
+      "producer": "import:http_listener_to_rest",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "delete",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST DELETE (#189): src/boomi_mcp/connector_replay/registry_v1.json DELETE evidence record (different account scope from PUT and POST); provenance tests/fixtures/boomi/connector_replay/captures/cap155-e5-delete-attested/PROVENANCE.md"
+    },
+    {
+      "producer": "import:http_listener_to_rest",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "get",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST GET: verified sync_pipeline rest_fetch source stage (live-QA'd, byte golden) and the official Get-versus-Send mid-process statement"
+    },
+    {
+      "producer": "import:http_listener_to_rest",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "patch",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST PATCH: rest_send-class verb consuming the outbound document and declaring a Response Profile; src/boomi_mcp/connector_replay/registry_v1.json PATCH operation record"
+    },
+    {
+      "producer": "import:http_listener_to_rest",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "post",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST POST: src/boomi_mcp/connector_replay/registry_v1.json POST evidence record (downstream write, documents consumed, response returned)"
+    },
+    {
+      "producer": "import:http_listener_to_rest",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "put",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST PUT (#189): src/boomi_mcp/connector_replay/registry_v1.json PUT evidence record; provenance tests/fixtures/boomi/connector_replay/captures/cap155-e6-put-attested/PROVENANCE.md"
+    },
+    {
       "producer": "recipe:boomi.archetype.api_to_database_sync@1.0.0",
       "site": "root",
       "role": "source",
@@ -342,6 +570,69 @@
       "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST PUT (#189): src/boomi_mcp/connector_replay/registry_v1.json PUT evidence record; provenance tests/fixtures/boomi/connector_replay/captures/cap155-e6-put-attested/PROVENANCE.md"
     },
     {
+      "producer": "recipe:boomi.archetype.database_to_api_sync@1.0.0",
+      "site": "try_body",
+      "role": "connector_call",
+      "family": "database",
+      "action": "get",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 database Get: verified sync_pipeline db_read source stage; live capture FINDING 5 (mid-flow Get)"
+    },
+    {
+      "producer": "recipe:boomi.archetype.database_to_api_sync@1.0.0",
+      "site": "try_body",
+      "role": "connector_call",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "delete",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST DELETE (#189): src/boomi_mcp/connector_replay/registry_v1.json DELETE evidence record (different account scope from PUT and POST); provenance tests/fixtures/boomi/connector_replay/captures/cap155-e5-delete-attested/PROVENANCE.md"
+    },
+    {
+      "producer": "recipe:boomi.archetype.database_to_api_sync@1.0.0",
+      "site": "try_body",
+      "role": "connector_call",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "get",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST GET: verified sync_pipeline rest_fetch source stage (live-QA'd, byte golden) and the official Get-versus-Send mid-process statement"
+    },
+    {
+      "producer": "recipe:boomi.archetype.database_to_api_sync@1.0.0",
+      "site": "try_body",
+      "role": "connector_call",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "patch",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST PATCH: rest_send-class verb consuming the outbound document and declaring a Response Profile; src/boomi_mcp/connector_replay/registry_v1.json PATCH operation record"
+    },
+    {
+      "producer": "recipe:boomi.archetype.database_to_api_sync@1.0.0",
+      "site": "try_body",
+      "role": "connector_call",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "post",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST POST: src/boomi_mcp/connector_replay/registry_v1.json POST evidence record (downstream write, documents consumed, response returned)"
+    },
+    {
+      "producer": "recipe:boomi.archetype.database_to_api_sync@1.0.0",
+      "site": "try_body",
+      "role": "connector_call",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "put",
+      "disposition": "registered-with-evidence",
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 REST PUT (#189): src/boomi_mcp/connector_replay/registry_v1.json PUT evidence record; provenance tests/fixtures/boomi/connector_replay/captures/cap155-e6-put-attested/PROVENANCE.md"
+    },
+    {
+      "producer": "recipe:boomi.archetype.http_listener_to_db@1.0.0",
+      "site": "root",
+      "role": "listener",
+      "family": "wss",
+      "action": "listen",
+      "disposition": "listener-entry",
+      "rationale": "The canonical #158 listener ENTRY (kind listener, fused with the Start as start_listen), resolved by the native WSS listener resolver; never a source endpoint and never a capability-table row."
+    },
+    {
       "producer": "recipe:boomi.archetype.http_listener_to_db@1.0.0",
       "site": "root",
       "role": "target",
@@ -349,6 +640,15 @@
       "action": "send",
       "disposition": "registered-with-evidence",
       "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 database Send: db_write target primitive, official Get-versus-Send rule (terminal, no response profile)"
+    },
+    {
+      "producer": "recipe:boomi.archetype.http_listener_to_rest@1.0.0",
+      "site": "root",
+      "role": "listener",
+      "family": "wss",
+      "action": "listen",
+      "disposition": "listener-entry",
+      "rationale": "The canonical #158 listener ENTRY (kind listener, fused with the Start as start_listen), resolved by the native WSS listener resolver; never a source endpoint and never a capability-table row."
     },
     {
       "producer": "recipe:boomi.archetype.http_listener_to_rest@1.0.0",

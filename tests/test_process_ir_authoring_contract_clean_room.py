@@ -385,7 +385,11 @@ def test_the_behavioural_facts_a_caller_needs_are_all_reachable():
     send = resolve_entry("connector_action.database.send")[0]
     send_facts = " ".join(send["ordering_facts"])
     assert "unverified" in send_facts
-    assert "May NOT sit inside a retried region" in send_facts
+    assert "As a connector_call: may NOT sit inside a retried region" in send_facts
+    # ARC-189-6: the entry also serves the endpoint kinds, and an endpoint is
+    # never in a retried region, so the retry facts must not read as its.
+    assert "target" in send["node_kinds"]
+    assert "As a source or target: an endpoint is never inside a retried region" in send_facts
 
     placement = resolve_entry("placement.branch_path.terminal")[0]
     assert "branch" not in placement["node_kinds"], (
@@ -677,7 +681,11 @@ def test_an_endpoint_the_capability_table_does_not_admit_is_refused_with_a_resol
     assert {e["path"] for e in matching} == {"/body/steps/0/operation_ref"}
     for diagnostic in matching:
         assert "source step" in diagnostic["remediation"]
-        for entry_id in diagnostic["authoring_contract_entry_ids"]:
+        # Non-vacuous (ARC-189-9): an empty citation list made the loop below
+        # pass on nothing. The refused pair's own action page must be cited.
+        cited = diagnostic["authoring_contract_entry_ids"]
+        assert "connector_action.database.send" in cited, cited
+        for entry_id in cited:
             assert resolve_entry(entry_id), entry_id
 
     compiled = build("compile", {"authoring_request": request})

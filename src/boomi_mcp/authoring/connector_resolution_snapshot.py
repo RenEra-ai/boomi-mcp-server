@@ -1414,8 +1414,14 @@ def assert_declared_matches_resolved(
         # family nobody can name cannot be it — so it refuses as a mismatch
         # rather than skipping the comparison, which let such a connection pass
         # as the declared REST (or database) one.
+        # #189 ARC-189-1: the caller's OWN submitted XML is judged the same way.
+        # It is what apply installs, so a REST GET declaration beside an OEM
+        # subtype's bytes compiled as a REST endpoint and wrote the OEM component:
+        # the family comparison below skips an unknown family, and only this
+        # guard knows the document named one.
+        _submitted = getattr(identity, "authority", None) == "submitted_xml"
         if (
-            identity.source == "live"
+            (identity.source == "live" or _submitted)
             and identity.family_unrecognized
             and declared_family is not None
             and str(declared_family).strip()
@@ -1423,11 +1429,16 @@ def assert_declared_matches_resolved(
             mismatches.append(ConnectorIdentityError(
                 CONNECTOR_REPLAY_IDENTITY_MISMATCH,
                 (
-                    "component {0!r} is declared with family {1!r}, but the "
-                    "component stored in the account is of a connector family "
-                    "that is not recognized. The declaration is an assertion, "
-                    "not an override."
-                ).format(key, declared_family),
+                    "component {0!r} is declared with family {1!r}, but {2} "
+                    "is of a connector family that is not recognized. The "
+                    "declaration is an assertion, not an override."
+                ).format(
+                    key,
+                    declared_family,
+                    "the XML this request submits"
+                    if _submitted
+                    else "the component stored in the account",
+                ),
                 component_key=key,
                 field="family",
             ))
