@@ -255,14 +255,29 @@ def _observe_recipes(registry=None):
                     # or leg identity: per staged scenario, what the generator
                     # asked for beside what the emitted body actually carries,
                     # leg by leg in order, and what the compiler makes of it.
-                    emitted = [
-                        (handoff, _canonical_pair(*metadata[ref[len("$ref:"):]])[1])
-                        for handoff, ref in _branch_leg_handoffs(body["body"])]
                     symbols = build_symbol_table(list(components), connector_metadata=metadata)
-                    staged.append((producer, scenario, _staged_assignment(raw), emitted,
+                    staged.append((producer, scenario, _staged_assignment(raw),
+                                   _emitted_legs(body, metadata),
                                    _compile_codes(contribution.unit.process_ir, symbols)))
-                    units[(producer, scenario)] = (contribution.unit.process_ir, symbols)
+                    units[(producer, scenario)] = (contribution.unit.process_ir, symbols, metadata)
     return observations, scenarios, staged, units
+
+
+def _emitted_legs(body, metadata):
+    """(handoff, method) per branch-leg target, in leg order, off an emitted body."""
+    return [(handoff, _canonical_pair(*metadata[ref[len("$ref:"):]])[1])
+            for handoff, ref in _branch_leg_handoffs(body["body"])]
+
+
+def _staged_disagreements(staged):
+    """Every staged row whose emitted legs or compile disagree with its assignment.
+
+    The ONE comparison the census applies, so a witness that feeds a mutation
+    through it exercises exactly the invariant the census enforces.
+    """
+    return [(producer, scenario, asked, emitted, codes)
+            for producer, scenario, asked, emitted, codes in staged
+            if emitted != asked or codes != ()]
 
 
 def _compile_codes(ir, symbols):
@@ -465,9 +480,7 @@ def test_every_cache_staged_scenario_emits_and_compiles_what_it_asked_for(observ
     targets is graded against itself.
     """
     assert observed.staged, "no cache-staged scenario was generated at all"
-    for producer, scenario, asked, emitted, codes in observed.staged:
-        assert emitted == asked, (producer, scenario, asked, emitted)
-        assert codes == (), (producer, scenario, codes)
+    assert _staged_disagreements(observed.staged) == []
 
 
 def test_every_staged_target_position_carries_every_method(observed):
@@ -509,7 +522,7 @@ def test_the_handoff_reader_sees_a_dropped_or_late_cache_write():
 def test_the_compiler_refuses_a_staged_unit_whose_write_follows_its_reader(observed):
     """Non-vacuity of the compile check, on a real emitted unit: move the cache
     write after its consumer and the compiler refuses the branch order."""
-    (ir, symbols) = next(iter(observed.staged_units.values()))
+    (ir, symbols, _metadata) = next(iter(observed.staged_units.values()))
     body = ir.model_dump(mode="json", exclude_none=True)
     branch = next(step for step in body["body"]["steps"] if step["kind"] == "branch")
     writer = next(i for i, leg in enumerate(branch["legs"])
@@ -520,10 +533,15 @@ def test_the_compiler_refuses_a_staged_unit_whose_write_follows_its_reader(obser
         parse_process_ir_v1(body), symbols)
 
 
-def test_the_staged_guards_fail_on_a_pinned_leg_and_on_a_transposed_target(observed):
-    """Non-vacuity of the comparison: pinning the stream position to one verb in
-    every rotation fails the per-position check, and swapping two positions'
-    emitted methods in one rotation fails the assignment equality."""
+def test_the_staged_guards_fail_on_a_pinned_leg_and_on_a_whole_leg_swap(observed):
+    """Non-vacuity of the comparison.
+
+    Pinning the stream position to one verb in every rotation fails the
+    per-position check. Swapping two complete target legs of a real emitted unit,
+    with the cache writer still first, compiles clean and keeps the same SORTED
+    (handoff, method) pairs, so only a positional comparison sees it, and the
+    census's own comparison must reject it.
+    """
     vocabulary = {method.casefold() for method in typing.get_args(_METHODS)}
     stream = next(position for position, (handoff, _method) in enumerate(observed.staged[0][3])
                   if handoff == "document_stream")
@@ -532,9 +550,21 @@ def test_the_staged_guards_fail_on_a_pinned_leg_and_on_a_transposed_target(obser
                 for index, (handoff, method) in enumerate(emitted)], codes)
               for producer, scenario, asked, emitted, codes in observed.staged]
     assert any(methods != vocabulary for _handoffs, methods in _position_methods(pinned).values())
-    producer, scenario, asked, emitted, codes = observed.staged[0]
-    transposed = [(emitted[0][0], emitted[1][1]), (emitted[1][0], emitted[0][1])] + emitted[2:]
-    assert emitted == asked and transposed != asked
+
+    producer, scenario, asked, _emitted, _codes = observed.staged[0]
+    ir, symbols, metadata = observed.staged_units[(producer, scenario)]
+    body = ir.model_dump(mode="json", exclude_none=True)
+    branch = next(step for step in body["body"]["steps"] if step["kind"] == "branch")
+    targets = [index for index, leg in enumerate(branch["legs"])
+               if (leg.get("terminal") or {}).get("kind") == "target"]
+    first, second = targets[0], targets[1]
+    branch["legs"][first], branch["legs"][second] = branch["legs"][second], branch["legs"][first]
+    swapped = parse_process_ir_v1(body)
+    codes = _compile_codes(swapped, symbols)
+    emitted = _emitted_legs(body, metadata)
+    assert codes == (), codes
+    assert sorted(emitted) == sorted(asked) and emitted != asked, (asked, emitted)
+    assert _staged_disagreements([(producer, scenario, asked, emitted, codes)]) != []
 
 
 def test_registered_rows_are_admitted_in_their_role_and_retired_rows_are_refused():
