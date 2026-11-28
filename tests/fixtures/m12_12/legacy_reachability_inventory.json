@@ -1693,7 +1693,7 @@
     {
       "census": "renderer_call",
       "count": 1,
-      "evidence_line": 540,
+      "evidence_line": 542,
       "form": "SyncPipelineBuilder.lower_config(...)",
       "path": "src/boomi_mcp/compiler/process_ir/legacy_adapters/sync_pipeline.py",
       "row_id": "LR-2be627e0",
@@ -1738,7 +1738,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 1644,
+      "evidence_line": 1669,
       "form": "'Component' (unclassified Component-endpoint literal)",
       "path": "src/boomi_mcp/authoring/connector_resolution_snapshot.py",
       "row_id": "UR-7c713fe5",
@@ -4533,7 +4533,7 @@
     {
       "census": "renderer_call",
       "disposition": "re-home onto the neutral extraction",
-      "evidence_line": 540,
+      "evidence_line": 542,
       "forms": [
         "SyncPipelineBuilder.lower_config(...)"
       ],
@@ -4598,7 +4598,7 @@
     {
       "census": "unclassified_reference",
       "disposition": "residue: a watched name mentioned in a shape the census does not classify",
-      "evidence_line": 1644,
+      "evidence_line": 1669,
       "forms": [
         "'Component' (unclassified Component-endpoint literal)"
       ],
@@ -6028,7 +6028,7 @@
       },
       "producer": "meta_tools.list_capabilities_action()",
       "selector": "authoring_contract",
-      "sha256": "761769417ad5074eb36a149fa5e0bd93dc970137f316169e9a61e3af6131191e",
+      "sha256": "b8c6898c180484ceab7f1e7b8dcd230b2dc5ddb87b3fc1adff8c8ea3bf2be9af",
       "surface_class": "SS-CAPABILITY-CATALOG",
       "value": {
         "actions": [
@@ -6133,11 +6133,11 @@
           }
         ],
         "capability_comparison": {
-          "actual_capability_revision": "sha256:28720861376535ad2b605e4f704b5c29c82d6662d8adffeb8c01195b2d30c762",
+          "actual_capability_revision": "sha256:12d7354cb2b356dac80bd6869b842c6e2ddee2ed5ef03e679beccd4061d434b3",
           "status": "not_requested"
         },
-        "capability_revision": "sha256:28720861376535ad2b605e4f704b5c29c82d6662d8adffeb8c01195b2d30c762",
-        "compiler_revision": "sha256:702001335374cd441703a96fe46e714fc2eb3b03b644cf6cc93d612b8ce397ed",
+        "capability_revision": "sha256:12d7354cb2b356dac80bd6869b842c6e2ddee2ed5ef03e679beccd4061d434b3",
+        "compiler_revision": "sha256:408a39cc3df4dceeb9b24e8c2bd144bfb917533c93461e1c1d845179c4fb8132",
         "contract_version": "2",
         "intent_kinds": [
           "integration_spec",
@@ -11867,7 +11867,7 @@
       },
       "producer": "meta_tools.get_schema_template_action(...)",
       "selector": "schema_name=AuthoringCompileResultV1",
-      "sha256": "7cb32d882b242b67618c8a1505dc00d0a429eacfdb287d8e2032357bd4ec6fb1",
+      "sha256": "c152f81fe2105c72f252f2a7eb899b5bee1bd9a1041100d030298d6354baa322",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "_success": true,
@@ -17361,8 +17361,8 @@
         "raw_xml_exposed": false,
         "read_only": true,
         "revision_binding": {
-          "capability_revision": "sha256:28720861376535ad2b605e4f704b5c29c82d6662d8adffeb8c01195b2d30c762",
-          "compiler_revision": "sha256:702001335374cd441703a96fe46e714fc2eb3b03b644cf6cc93d612b8ce397ed",
+          "capability_revision": "sha256:12d7354cb2b356dac80bd6869b842c6e2ddee2ed5ef03e679beccd4061d434b3",
+          "compiler_revision": "sha256:408a39cc3df4dceeb9b24e8c2bd144bfb917533c93461e1c1d845179c4fb8132",
           "contract_version": "2",
           "schema_revision": "sha256:fccc6886dfef093ef801d318ff269144da563526a91cc1cf9a9fddac5e4fb3b7"
         },
@@ -17383,7 +17383,7 @@
       },
       "producer": "meta_tools.get_schema_template_action(...)",
       "selector": "schema_name=AuthoringPlanResultV1",
-      "sha256": "d072f08b33e1bb9e5be5fa7ed0d3c4824f10fea6acdcaac525c6630ee725524a",
+      "sha256": "dbfac2c288c1c03ddf4403b2f9b5b8c4707beaeb86a450338a06e24da6b905f0",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "_success": true,
@@ -22807,8 +22807,8 @@
         "raw_xml_exposed": false,
         "read_only": true,
         "revision_binding": {
-          "capability_revision": "sha256:28720861376535ad2b605e4f704b5c29c82d6662d8adffeb8c01195b2d30c762",
-          "compiler_revision": "sha256:702001335374cd441703a96fe46e714fc2eb3b03b644cf6cc93d612b8ce397ed",
+          "capability_revision": "sha256:12d7354cb2b356dac80bd6869b842c6e2ddee2ed5ef03e679beccd4061d434b3",
+          "compiler_revision": "sha256:408a39cc3df4dceeb9b24e8c2bd144bfb917533c93461e1c1d845179c4fb8132",
           "contract_version": "2",
           "schema_revision": "sha256:fccc6886dfef093ef801d318ff269144da563526a91cc1cf9a9fddac5e4fb3b7"
         },
@@ -22829,7 +22829,7 @@
       },
       "producer": "meta_tools.get_schema_template_action(...)",
       "selector": "schema_name=AuthoringRequestV1",
-      "sha256": "71431b9fa79f05e52586c16dba72ff72b8ecb1cb88511a00622ffc6c049e3ead",
+      "sha256": "4983a545d5198a6747820e49d6ae7ba93f908d101f9d50716e627e4d8c159273",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "_success": true,
@@ -27007,8 +27007,8 @@
         "raw_xml_exposed": false,
         "read_only": true,
         "revision_binding": {
-          "capability_revision": "sha256:28720861376535ad2b605e4f704b5c29c82d6662d8adffeb8c01195b2d30c762",
-          "compiler_revision": "sha256:702001335374cd441703a96fe46e714fc2eb3b03b644cf6cc93d612b8ce397ed",
+          "capability_revision": "sha256:12d7354cb2b356dac80bd6869b842c6e2ddee2ed5ef03e679beccd4061d434b3",
+          "compiler_revision": "sha256:408a39cc3df4dceeb9b24e8c2bd144bfb917533c93461e1c1d845179c4fb8132",
           "contract_version": "2",
           "schema_revision": "sha256:fccc6886dfef093ef801d318ff269144da563526a91cc1cf9a9fddac5e4fb3b7"
         },
@@ -29832,7 +29832,7 @@
       },
       "producer": "meta_tools.get_schema_template_action(...)",
       "selector": "schema_name=authoring_workflow",
-      "sha256": "e6d6569f493d45e982bc386272f91e189dd3cc11a502c1fd6ff5c881d9c31522",
+      "sha256": "27923a528dc28846877b69863afa7b02caad51d4d4a15f1ac865d9ce7a0b2c60",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "_success": true,
@@ -29902,8 +29902,8 @@
         "raw_xml_exposed": false,
         "read_only": true,
         "revision_binding": {
-          "capability_revision": "sha256:28720861376535ad2b605e4f704b5c29c82d6662d8adffeb8c01195b2d30c762",
-          "compiler_revision": "sha256:702001335374cd441703a96fe46e714fc2eb3b03b644cf6cc93d612b8ce397ed",
+          "capability_revision": "sha256:12d7354cb2b356dac80bd6869b842c6e2ddee2ed5ef03e679beccd4061d434b3",
+          "compiler_revision": "sha256:408a39cc3df4dceeb9b24e8c2bd144bfb917533c93461e1c1d845179c4fb8132",
           "contract_version": "2",
           "schema_revision": "sha256:fccc6886dfef093ef801d318ff269144da563526a91cc1cf9a9fddac5e4fb3b7"
         },
@@ -37681,7 +37681,7 @@
       "legacy_excerpt": {},
       "producer": "meta_tools.get_schema_template_action(...) [all axes]",
       "selector": "walked_surface_digest",
-      "sha256": "fe6b3d5e4bed27363594901a546d2954a884e069f89cda01d6bc38245254448d",
+      "sha256": "3dbd6700f2f088e0804822c5e56696590a009c5bd51309a6b4520b3562aac268",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "resource_type=component": "55ba0a46f10742a5bfa269767c7ba040532f5d7900c7e56953f8e57469ceecf3",
@@ -37960,20 +37960,20 @@
         "resource_type=trading_partner|operation=update|standard=rosettanet": "83537ac74be6088a4607997d0e200d76ec7c6367c900aa9923e823d610dd27e1",
         "resource_type=trading_partner|operation=update|standard=tradacoms": "83537ac74be6088a4607997d0e200d76ec7c6367c900aa9923e823d610dd27e1",
         "resource_type=trading_partner|operation=update|standard=x12": "83537ac74be6088a4607997d0e200d76ec7c6367c900aa9923e823d610dd27e1",
-        "schema_name=AuthoringBuildProvenanceV1": "88180076f772975cd251f73c9c8d1846a5b7988bf6787fd697fa060d3fa75359",
-        "schema_name=AuthoringCompileResultV1": "7cb32d882b242b67618c8a1505dc00d0a429eacfdb287d8e2032357bd4ec6fb1",
-        "schema_name=AuthoringPlanResultV1": "d072f08b33e1bb9e5be5fa7ed0d3c4824f10fea6acdcaac525c6630ee725524a",
-        "schema_name=AuthoringRequestV1": "71431b9fa79f05e52586c16dba72ff72b8ecb1cb88511a00622ffc6c049e3ead",
-        "schema_name=AuthoringRevisionBindingV1": "3f3104f41cef2e1aaf9c6f33488aecb31b6f1c2024f856b6d5fcc41134cb5323",
-        "schema_name=DerivedFlowRowV1": "cdd45d9f6bcd69cccca417ab67e30bcd3002884b7009d70faa862658c0226219",
+        "schema_name=AuthoringBuildProvenanceV1": "c55abdad559be9ea18400d2fcb13f0e7a0f77a04e2decc237f1f14943017c467",
+        "schema_name=AuthoringCompileResultV1": "c152f81fe2105c72f252f2a7eb899b5bee1bd9a1041100d030298d6354baa322",
+        "schema_name=AuthoringPlanResultV1": "dbfac2c288c1c03ddf4403b2f9b5b8c4707beaeb86a450338a06e24da6b905f0",
+        "schema_name=AuthoringRequestV1": "4983a545d5198a6747820e49d6ae7ba93f908d101f9d50716e627e4d8c159273",
+        "schema_name=AuthoringRevisionBindingV1": "fa0251d4cc782995454f67d768a96c411d1c8461eb6d0c75e5bc7c224d72dce7",
+        "schema_name=DerivedFlowRowV1": "c260785136893da694d1cb75f3945d4614c171e3d45242948ecd3a766b772e88",
         "schema_name=IntegrationSpecV1": "43a6423a70b847b3c86d498927fb74e661ec3e20b5a89355aa5ada7af4e1e8f8",
-        "schema_name=ProcessIRV1": "302bcbb58dc8c108ca79a1e1348fb00289ea3baf3d7ab5bde74a91aea01c4683",
-        "schema_name=RecordedIntentV1": "f0e8e566ef4d513fd4279c1fd14882ca01a0ebe217d8becad0697c3c44ef26c9",
-        "schema_name=SystemTopologySpecV1": "274813729224e873b29f46c3858757abad476b175df3aaf7d2d0fa458574471d",
-        "schema_name=WatermarkDeclarationV1": "7acd66e1c7badc3f682b830da1ea6d030a3796f205928ed098f0df43670c266a",
+        "schema_name=ProcessIRV1": "7537abd9bba34e895b6b5d8bb1ea4411d84a401a28ae9c7ed540cf82370840bd",
+        "schema_name=RecordedIntentV1": "7f0e8062c55c6e9075f9813822d598fc0e940162a416351963f73979b1b030a4",
+        "schema_name=SystemTopologySpecV1": "73f7f97505267b10226efde6a01b4500c3e25f4c7b7162edb6cf1309a5276621",
+        "schema_name=WatermarkDeclarationV1": "d7c8309f8e9a7c694053d19f2d5f0cf22dccaae7e11b6e96bf95bfe081fa5dce",
         "schema_name=account_governance": "d0773b315a5b59bad4bbb0021a2468e5cb4d3a85c4dbac216a887f0194a2ecdc",
         "schema_name=api_service": "c7be12ec5b2c503bd54088bd2c7b00adfa435e3f3fc9610bae0b91117657911b",
-        "schema_name=authoring_workflow": "e6d6569f493d45e982bc386272f91e189dd3cc11a502c1fd6ff5c881d9c31522",
+        "schema_name=authoring_workflow": "27923a528dc28846877b69863afa7b02caad51d4d4a15f1ac865d9ce7a0b2c60",
         "schema_name=cache_property_authoring": "484017df545d247be99c71ef4be4edf8d47013e565a6e05119c357699229ed6f",
         "schema_name=design_doctrine": "458e7385ec9ad21c5d8f1d319a1db3252c9c1e017640967bfdc9714c38bb38b5",
         "schema_name=design_pattern:api_pagination_contract": "77ea438ede0b16d9e37650f116d9f9e57ad753929ec52c475cd7e9d6b6818806",
@@ -38035,7 +38035,7 @@
         "schema_name=governance_pattern:support_folder_isolation_and_privacy": "4f0b206e14ad2f2272b03dfc8c9575dbcc3d454d28894a42602a9cca546de2ed",
         "schema_name=governance_pattern:tools_utilities_folder_non_integration": "50ddcf761e63e68f305271b4f079d8a7effd9b750726a8be784c2c52993c2cbc",
         "schema_name=governance_pattern:tracked_field_naming_generic_and_unique": "42ae3917d1ddb0f23a9dd0e9083a9106a3ed6c18bc06e740a1c07014830204d1",
-        "schema_name=process_ir_authoring": "130f0cf258562235bd8ed21c2fea58840fd154ce9dbc2f8988c20d1c07504b5c",
+        "schema_name=process_ir_authoring": "ce4587e6f5cebcb16ef9778db55ce787dbad2d8f494021748df450134fc02d8c",
         "schema_name=process_property": "43c9cf66e73fb39b6f1625d00a9a01f876005bfa94b34fb99cb14e0deebe699b",
         "schema_name=recipe:boomi.advisory.integration_design@1.0.0": "7c978ca705e7713418ba3c45a98384fac66b3b6e98c920089075d8edf973df19",
         "schema_name=recipe:boomi.archetype.api_to_database_sync@1.0.0": "29c778fac22e2e74aba38f0b883673cb8edba808882317356619f49c3292a381",
@@ -38049,7 +38049,7 @@
         "schema_name=recipe_registry": "7684667c1add685b9a94c065ec1ef197b19448867e6be2775e8dd975ed9fc274",
         "schema_name=script_dataprocess": "7726b3de17162d10d9b51aa5f05f26a168f12c562221121f6459ea70917c97cb",
         "schema_name=script_mapping": "165e78ea08d24f54221f6da5973cbe20c7747d1a37f9fde496a42876b594e029",
-        "schema_name=validation_report": "81e89c207e43691508ac038b461c6c4b4d180ddc8c97e0bd63893b6a542aa8be",
+        "schema_name=validation_report": "5fc3012966b00256ca5956e787b92231cd5fa431e6e92badf1fd256fcf4337f0",
         "schema_name=workflow:build_and_verify_http_listener": "ce9863e578d60efcfafa3e8f79bd2dc6a8e20e4f3e967016d44812711b574365",
         "schema_name=workflow:build_integration_from_description": "7cf51a3a226e6c3b7dabe58e14fbbcb95bb271e080138fbc2b2ea091bbe20584",
         "schema_name=workflow:compose_multi_target_integration": "5a8ba8f11cf7943ee16674b87afe4171ffb8ab9bddb5e8e423352ba84f8b3d15",

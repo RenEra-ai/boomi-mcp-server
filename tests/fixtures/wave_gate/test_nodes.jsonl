@@ -1,4 +1,4 @@
-{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15294, "minimum_collected": 15294, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
+{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15331, "minimum_collected": 15331, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
 {"kind": "test", "id": "pytest-000001", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_get_returns_strict_schema_without_xml", "state": "active"}
 {"kind": "test", "id": "pytest-000002", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_list_includes_api_to_api_sync", "state": "active"}
 {"kind": "test", "id": "pytest-000003", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_schema_template_resolves", "state": "active"}
@@ -16280,3 +16280,40 @@
 {"kind": "test", "id": "pytest-016279", "node_id": "tests/test_process_ir_endpoint_census.py::test_the_handoff_reader_sees_a_dropped_or_late_cache_write", "state": "active"}
 {"kind": "test", "id": "pytest-016280", "node_id": "tests/test_process_ir_endpoint_census.py::test_the_compiler_refuses_a_staged_unit_whose_write_follows_its_reader", "state": "active"}
 {"kind": "test", "id": "pytest-016281", "node_id": "tests/test_process_ir_endpoint_census.py::test_the_staged_guards_fail_on_a_pinned_leg_and_on_a_whole_leg_swap", "state": "active"}
+{"kind": "test", "id": "pytest-016282", "node_id": "tests/test_connector_call_resolution.py::test_a_placed_packaged_patch_contract_grants_patch_only", "state": "active"}
+{"kind": "test", "id": "pytest-016283", "node_id": "tests/test_process_ir_endpoint_admission.py::test_a_path_bound_endpoint_on_an_unregistered_pair_is_refused_for_its_pair", "state": "active"}
+{"kind": "test", "id": "pytest-016284", "node_id": "tests/test_process_ir_endpoint_admission.py::test_an_unresolved_endpoint_reference_is_refused_as_that_reference[connection-unregistered_verb]", "state": "active"}
+{"kind": "test", "id": "pytest-016285", "node_id": "tests/test_process_ir_endpoint_admission.py::test_an_unresolved_endpoint_reference_is_refused_as_that_reference[connection-registered_verb]", "state": "active"}
+{"kind": "test", "id": "pytest-016286", "node_id": "tests/test_process_ir_endpoint_admission.py::test_an_unresolved_endpoint_reference_is_refused_as_that_reference[operation-unregistered_verb]", "state": "active"}
+{"kind": "test", "id": "pytest-016287", "node_id": "tests/test_process_ir_endpoint_admission.py::test_an_unresolved_endpoint_reference_is_refused_as_that_reference[operation-registered_verb]", "state": "active"}
+{"kind": "test", "id": "pytest-016288", "node_id": "tests/test_process_ir_endpoint_admission.py::test_a_sentinel_typed_connection_is_exempt_only_inside_the_legacy_adapter", "state": "active"}
+{"kind": "test", "id": "pytest-016289", "node_id": "tests/test_process_ir_endpoint_admission.py::test_every_admission_refusal_serves_text_for_an_endpoint", "state": "active"}
+{"kind": "test", "id": "pytest-016290", "node_id": "tests/test_process_ir_endpoint_admission.py::test_a_refusal_outside_the_admission_contract_is_a_compiler_defect", "state": "active"}
+{"kind": "test", "id": "pytest-016291", "node_id": "tests/test_process_ir_endpoint_admission.py::test_typed_plan_and_compile_admit_routed_put_and_delete_targets", "state": "active"}
+{"kind": "test", "id": "pytest-016292", "node_id": "tests/test_process_ir_endpoint_admission.py::test_submitted_xml_of_an_unrecognized_family_cannot_be_declared_rest[unrecognized_family]", "state": "active"}
+{"kind": "test", "id": "pytest-016293", "node_id": "tests/test_process_ir_endpoint_admission.py::test_submitted_xml_of_an_unrecognized_family_cannot_be_declared_rest[blank_subtype]", "state": "active"}
+{"kind": "test", "id": "pytest-016294", "node_id": "tests/test_process_ir_endpoint_admission.py::test_submitted_xml_of_an_unrecognized_family_cannot_be_declared_rest[no_subtype]", "state": "active"}
+{"kind": "test", "id": "pytest-016295", "node_id": "tests/test_process_ir_endpoint_admission.py::test_submitted_xml_of_an_unrecognized_family_cannot_be_declared_rest[no_root_type_or_subtype]", "state": "active"}
+{"kind": "test", "id": "pytest-016296", "node_id": "tests/test_process_ir_endpoint_admission.py::test_submitted_rest_xml_declared_rest_still_compiles", "state": "active"}
+{"kind": "test", "id": "pytest-016297", "node_id": "tests/test_process_ir_endpoint_census.py::test_the_walked_node_kinds_are_every_operation_bearing_node_of_the_model", "state": "active"}
+{"kind": "test", "id": "pytest-016298", "node_id": "tests/test_process_ir_endpoint_census.py::test_every_optional_input_arm_is_exercised_or_dispositioned", "state": "active"}
+{"kind": "test", "id": "pytest-016299", "node_id": "tests/test_process_ir_endpoint_census.py::test_every_scenario_emits_its_positions_and_compiles_clean", "state": "active"}
+{"kind": "test", "id": "pytest-016300", "node_id": "tests/test_process_ir_endpoint_census.py::test_every_import_preset_is_driven_and_matches_its_recorded_route", "state": "active"}
+{"kind": "test", "id": "pytest-016301", "node_id": "tests/test_process_ir_endpoint_census.py::test_the_compat_adapter_refuses_only_its_pinned_cases", "state": "active"}
+{"kind": "test", "id": "pytest-016302", "node_id": "tests/test_process_ir_endpoint_census.py::test_a_new_constructor_in_a_listed_module_is_a_new_site", "state": "active"}
+{"kind": "test", "id": "pytest-016303", "node_id": "tests/test_process_ir_endpoint_census.py::test_every_unit_is_compiled_so_a_dangling_connection_fails", "state": "active"}
+{"kind": "test", "id": "pytest-016304", "node_id": "tests/test_process_ir_endpoint_census.py::test_a_dropped_fanout_leg_fails_the_position_grading", "state": "active"}
+{"kind": "test", "id": "pytest-016305", "node_id": "tests/test_process_ir_endpoint_census.py::test_an_executor_that_emits_no_unit_fails_the_position_grading", "state": "active"}
+{"kind": "test", "id": "pytest-016306", "node_id": "tests/test_process_ir_endpoint_census.py::test_a_recipe_backed_import_is_graded_against_the_requested_method", "state": "active"}
+{"kind": "test", "id": "pytest-016307", "node_id": "tests/test_process_ir_endpoint_census.py::test_a_malformed_contribution_is_refused_as_the_engine_refuses_it", "state": "active"}
+{"kind": "test", "id": "pytest-016308", "node_id": "tests/test_process_ir_endpoint_census.py::test_a_cache_staged_leg_at_a_later_position_is_graded", "state": "active"}
+{"kind": "test", "id": "pytest-016309", "node_id": "tests/test_process_ir_endpoint_census.py::test_the_import_census_fails_when_a_preset_table_changes[add_recipe_preset]", "state": "active"}
+{"kind": "test", "id": "pytest-016310", "node_id": "tests/test_process_ir_endpoint_census.py::test_the_import_census_fails_when_a_preset_table_changes[direct_add]", "state": "active"}
+{"kind": "test", "id": "pytest-016311", "node_id": "tests/test_process_ir_endpoint_census.py::test_the_import_census_fails_when_a_preset_table_changes[repoint]", "state": "active"}
+{"kind": "test", "id": "pytest-016312", "node_id": "tests/test_process_ir_endpoint_census.py::test_an_operation_node_outside_the_endpoint_roles_is_censused", "state": "active"}
+{"kind": "test", "id": "pytest-016313", "node_id": "tests/test_process_ir_endpoint_census.py::test_an_unexercised_optional_arm_fails", "state": "active"}
+{"kind": "test", "id": "pytest-016314", "node_id": "tests/test_process_ir_endpoint_census.py::test_the_compat_census_fails_on_a_new_adapter_pair", "state": "active"}
+{"kind": "test", "id": "pytest-016315", "node_id": "tests/test_process_ir_endpoint_census.py::test_an_old_executor_registered_at_a_production_version_fails[emit_api_to_api_sync]", "state": "active"}
+{"kind": "test", "id": "pytest-016316", "node_id": "tests/test_process_ir_endpoint_census.py::test_an_old_executor_registered_at_a_production_version_fails[emit_api_to_database_sync]", "state": "active"}
+{"kind": "test", "id": "pytest-016317", "node_id": "tests/test_process_ir_endpoint_census.py::test_an_old_executor_registered_at_a_production_version_fails[emit_db_rest_fanout]", "state": "active"}
+{"kind": "test", "id": "pytest-016318", "node_id": "tests/test_process_ir_endpoint_census.py::test_a_duplicate_or_admitted_retired_row_fails", "state": "active"}
