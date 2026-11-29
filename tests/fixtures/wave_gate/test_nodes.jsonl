@@ -1,4 +1,4 @@
-{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15330, "minimum_collected": 15330, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
+{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15332, "minimum_collected": 15332, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
 {"kind": "test", "id": "pytest-000001", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_get_returns_strict_schema_without_xml", "state": "active"}
 {"kind": "test", "id": "pytest-000002", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_list_includes_api_to_api_sync", "state": "active"}
 {"kind": "test", "id": "pytest-000003", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_schema_template_resolves", "state": "active"}
@@ -16317,3 +16317,5 @@
 {"kind": "test", "id": "pytest-016316", "node_id": "tests/test_process_ir_endpoint_census.py::test_an_old_executor_registered_at_a_production_version_fails[emit_api_to_database_sync]", "state": "active"}
 {"kind": "test", "id": "pytest-016317", "node_id": "tests/test_process_ir_endpoint_census.py::test_an_old_executor_registered_at_a_production_version_fails[emit_db_rest_fanout]", "state": "active"}
 {"kind": "test", "id": "pytest-016318", "node_id": "tests/test_process_ir_endpoint_census.py::test_a_duplicate_or_admitted_retired_row_fails", "state": "active"}
+{"kind": "test", "id": "pytest-016319", "node_id": "tests/test_m12_11_authoring_plan.py::test_an_unresolvable_endpoint_reference_is_refused_at_PLAN_and_at_COMPILE", "state": "active"}
+{"kind": "test", "id": "pytest-016320", "node_id": "tests/test_process_ir_semantic_flow.py::test_an_unresolved_endpoint_is_refused_by_the_delegated_connector_pass", "state": "active"}
