@@ -714,8 +714,13 @@ def _observe_invocation(result, registry, descriptor, producer, scenario, raw, m
                  for handoff, method, destination in asked]
     units = [contribution for contribution in contributions
              if contribution.contribution_kind == "process_unit"]
+    normalized = _normalization_codes(registry, descriptor, raw, material, base)
     rows = []
-    if not units and asked:
+    # A return with no process unit is a graded row when the input asked for
+    # positions OR normal authoring refuses the case: the refusal codes need a
+    # row to ride on, or a dropped unit with a kept constraint grades clean
+    # (ARC-189-r3-4).
+    if not units and (asked or normalized):
         rows.append((producer, scenario, asked, [], ()))
     for contribution in units:
         observations, row, unit = _observe_unit(
@@ -723,7 +728,6 @@ def _observe_invocation(result, registry, descriptor, producer, scenario, raw, m
         result.observations.extend(observations)
         rows.append(row)
         result.units[(producer, scenario)] = unit
-    normalized = _normalization_codes(registry, descriptor, raw, material, base)
     result.graded.extend(row[:4] + (row[4] + normalized,) for row in rows)
     return dumped
 
@@ -999,6 +1003,31 @@ def _stage_pair(stage):
     return (_UNRESOLVED, None)
 
 
+def _stage_selectors(stage):
+    """(connection id, operation id) an input stage names; ``None`` where it names none
+    (a listener stage has only an operation). Coerced as the adapter's ``_coerce_id``."""
+    def coerced(value):
+        text = str(value or "").strip()
+        return text or None
+    return (coerced(stage.get("connection_id")), coerced(stage.get("operation_id")))
+
+
+def _linear_endpoint_nodes(body):
+    """The source/listener/target nodes of a sync_pipeline body, in order."""
+    return [step for step in body.get("steps", ())
+            if isinstance(step, dict) and step.get("kind") in _OPERATION_KINDS
+            and "operation_ref" in step]
+
+
+def _node_selectors(node, requirements):
+    """(connection, operation) legacy selectors the adapter's requirements give the
+    node's refs — what the emitter resolves the node's destination to."""
+    def selector(ref):
+        requirement = requirements.get(ref) if ref is not None else None
+        return requirement.legacy_selector if requirement is not None else None
+    return (selector(node.get("connection_ref")), selector(node.get("operation_ref")))
+
+
 def _observe_sync_pipeline(cases=None):
     """The legacy sync_pipeline adapter over the emitter parity cases.
 
@@ -1029,6 +1058,7 @@ def _observe_sync_pipeline(cases=None):
             continue
         requirements = {r.ir_ref: r for r in adapted.symbol_requirements}
         body = adapted.process_ir.model_dump(mode="json", exclude_none=True)["body"]
+        emitted_selectors = [_node_selectors(node, requirements) for node in _linear_endpoint_nodes(body)]
         for site, role, ref in _endpoints(body):
             requirement = requirements.get(ref)
             emitted = (_canonical_pair(requirement.connector_type, requirement.action_type)
@@ -1042,12 +1072,20 @@ def _observe_sync_pipeline(cases=None):
         # (L3C-189-r12-2).
         emitted_pairs = [observation[3:] for observation in observations[first:]]
         asked_pairs = [_stage_pair(expected[stage]) for stage in ("source", "target")]
-        if len(emitted_pairs) != len(asked_pairs):
+        if len(emitted_pairs) != len(asked_pairs) or len(emitted_selectors) != len(asked_pairs):
             disagreements.append((name, "root", "endpoint count", asked_pairs, emitted_pairs))
         else:
-            for stage, asked, emitted in zip(("source", "target"), asked_pairs, emitted_pairs):
+            for stage, asked, emitted, emitted_selector in zip(
+                    ("source", "target"), asked_pairs, emitted_pairs, emitted_selectors):
+                asked_selector = _stage_selectors(expected[stage])
                 if asked != emitted:
                     disagreements.append((name, "root", stage, asked, emitted))
+                elif asked_selector != emitted_selector:
+                    # Same pair, different destination: a target rewired to the
+                    # source's refs (ARC-189-r3-5). A pair change is already a
+                    # disagreement above, so one row per stage.
+                    disagreements.append((name, "root", stage + " destination",
+                                          asked_selector, emitted_selector))
     return SimpleNamespace(observations=observations, refused=refused, disagreements=disagreements)
 
 
@@ -1209,7 +1247,51 @@ def _reference_problems(table, root=None):
                 "/" in match.group("path") and (root / match.group("path")).is_file()
                 for match in _FILE_REFERENCE.finditer(row.get("evidence") or "")):
             problems.append(("registered row cites no repo path", _key(row)))
+    problems.extend(_evidence_ownership_problems(table, root))
     return sorted(set(problems), key=str)
+
+
+_REGISTRY_CITATION = re.compile(r"registry_v1\.json\s+(?P<verb>[A-Z]+)\s+evidence record")
+
+
+def _evidence_ownership_problems(table, root):
+    """A registered row's cited evidence must belong to the row's own pair.
+
+    Every cited ``.../PROVENANCE.md`` must name the row's action as a whole word,
+    and a ``registry_v1.json <VERB> evidence record`` citation must name the row's
+    action and resolve to an ``evidence_records`` entry of that action in the
+    row's family (ARC-189-r3-6): swapping the DELETE row's provenance for the PUT
+    one, or its registry verb, must not pass on file existence alone.
+    """
+    from boomi_mcp.categories.components.builders.connector_builder import connector_family_of
+
+    problems = []
+    records = None
+    for row in table["rows"]:
+        if row["disposition"] != "registered-with-evidence":
+            continue
+        action = row["action"]
+        evidence = row.get("evidence") or ""
+        for match in _FILE_REFERENCE.finditer(evidence):
+            path = match.group("path")
+            if path.endswith("PROVENANCE.md") and (root / path).is_file():
+                text = (root / path).read_text(encoding="utf-8")
+                # Whole word: a hyphenated capture name (``cap155-e5-delete-attested``)
+                # that merely mentions another action's capture does not count.
+                if not re.search(r"(?<![\w-]){0}(?![\w-])".format(re.escape(action)), text, re.I):
+                    problems.append(("provenance does not name the row's action", _key(row), path))
+        for match in _REGISTRY_CITATION.finditer(evidence):
+            if records is None:
+                records = json.loads((root / "src/boomi_mcp/connector_replay/registry_v1.json")
+                                     .read_text(encoding="utf-8"))["evidence_records"]
+            verb = match.group("verb")
+            family = connector_family_of(row["family"])
+            if verb.casefold() != action.casefold():
+                problems.append(("registry citation names another action", _key(row), verb))
+            elif not any(record["action"].casefold() == verb.casefold()
+                         and record["family"] == family for record in records):
+                problems.append(("registry has no such evidence record", _key(row), verb))
+    return problems
 
 
 def test_every_cited_repo_path_and_symbol_resolves():
@@ -2416,3 +2498,111 @@ def test_a_recipe_run_that_rewrites_its_input_in_place_fails_the_grading(monkeyp
     assert swaps
     bad = [row for row in _disagreements(swapped.graded) if row[0].startswith("recipe:")]
     assert bad and {row[0].split(":")[1].split("@")[0] for row in bad} <= set(swaps), bad
+
+
+# ---------------------------------------------------------------------------
+# ARC-189-r3-4/5/6: a refusal needs a row to ride on, a destination is graded
+# beside its pair, and cited evidence must belong to the row's own pair
+# ---------------------------------------------------------------------------
+
+
+def test_a_dropped_process_unit_with_a_kept_constraint_is_a_graded_refusal():
+    """ARC-189-r3-4: stub_minimal asks for no positions, so an executor that drops
+    its process unit but keeps its RequireProcessV1 contribution left no row for
+    normal authoring's refusal codes to ride on and graded clean. The executor is
+    swapped at the registry, so the census run and the engine's normal path both
+    see the dropped unit."""
+    real = production_registry()
+    stub = "boomi.archetype.stub_minimal"
+
+    class Dropping:
+        def __getattr__(self, name):
+            return getattr(real, name)
+
+        def executor_for(self, descriptor):
+            executor = real.executor_for(descriptor)
+            if descriptor.recipe_id != stub:
+                return executor
+            return lambda inp: tuple(c for c in executor(inp) if c.contribution_kind != "process_unit")
+
+    assert _disagreements(_observe_recipes().graded) == []
+    bad = _disagreements(_observe_recipes(Dropping()).graded)
+    assert bad and all(row[0].startswith("recipe:" + stub + "@") for row in bad), bad
+    assert all(asked == [] and emitted == [] and codes and all(c.startswith(_NORMALIZATION) for c in codes)
+               for _p, _s, asked, emitted, codes in bad), bad
+
+
+def _rewired_refs(fields):
+    """An adapter wrapper whose TARGET node calls the SOURCE's refs named in ``fields``."""
+    from boomi_mcp.compiler.process_ir.legacy_adapters import sync_pipeline as _sync
+
+    original = _sync.adapt_sync_pipeline
+
+    def rewired(core):
+        adapted = original(core)
+        dumped = adapted.process_ir.model_dump(mode="json", exclude_none=True)
+        source, target = dumped["body"]["steps"][0], dumped["body"]["steps"][-2]
+        assert source["kind"] == "source" and target["kind"] == "target"
+        for field in fields:
+            target[field] = source[field]
+        return adapted.model_copy(update={"process_ir": parse_process_ir_v1(dumped)})
+
+    return rewired
+
+
+@pytest.mark.parametrize("fields", [("connection_ref", "operation_ref"), ("connection_ref",), ("operation_ref",)],
+                         ids=["both", "connection", "operation"])
+def test_a_target_wired_to_the_source_destination_is_a_disagreement_beside_an_equal_pair(monkeypatch, fields):
+    """ARC-189-r3-5: soap_fetch_soap_send has SOAP EXECUTE at both positions, so
+    rewiring the target to the source's refs changes the emitted destination
+    while every (family, action) pair stays put; only the selector grade sees it."""
+    from boomi_mcp.compiler.process_ir.legacy_adapters import sync_pipeline as _sync
+
+    name = "soap_fetch_soap_send"
+    cases = {name: _sync_pipeline_cases()[name]}
+    baseline = _observe_sync_pipeline(cases)
+    assert baseline.disagreements == []
+    assert _observe_sync_pipeline().disagreements == []
+    monkeypatch.setattr(_sync, "adapt_sync_pipeline", _rewired_refs(fields))
+    rewired = _observe_sync_pipeline(cases)
+    assert rewired.observations == baseline.observations
+    assert [d[:3] for d in rewired.disagreements] == [(name, "root", "target destination")], rewired.disagreements
+
+
+def test_a_listener_source_is_graded_by_its_operation_alone():
+    """ARC-189-r3-5: a listener stage names no connection, and the emitted listener
+    node none either, so the destination grade is clean across the WSS cases."""
+    cases = {name: case for name, case in _sync_pipeline_cases().items() if name.startswith("wss_listen")}
+    assert cases
+    observed = _observe_sync_pipeline(cases)
+    assert observed.disagreements == [] and observed.refused == {}, observed
+
+
+def test_cited_evidence_must_belong_to_the_rows_own_pair():
+    """ARC-189-r3-6: the REST DELETE row's provenance swapped for the PUT capture's,
+    or its registry citation for another verb or a verb with no record, is a problem."""
+    table = _table()
+    assert _reference_problems(table) == []
+    delete_row = next(r for r in table["rows"] if r["disposition"] == "registered-with-evidence"
+                      and r["action"] == "delete")
+    put_provenance = "tests/fixtures/boomi/connector_replay/captures/cap155-e6-put-attested/PROVENANCE.md"
+    delete_provenance = "tests/fixtures/boomi/connector_replay/captures/cap155-e5-delete-attested/PROVENANCE.md"
+    assert delete_provenance in delete_row["evidence"]
+    for old, new, why in (
+            (delete_provenance, put_provenance, "provenance does not name the row's action"),
+            ("registry_v1.json DELETE evidence record", "registry_v1.json PUT evidence record",
+             "registry citation names another action"),
+            ("registry_v1.json DELETE evidence record", "registry_v1.json GET evidence record",
+             "registry citation names another action")):
+        mutated = copy.deepcopy(table)
+        target = next(r for r in mutated["rows"] if _key(r) == _key(delete_row))
+        target["evidence"] = target["evidence"].replace(old, new)
+        assert target["evidence"] != delete_row["evidence"]
+        assert any(problem[0] == why for problem in _reference_problems(mutated)), (old, new, why)
+    # a citation that matches its row but names a verb the registry holds no record for
+    mutated = copy.deepcopy(table)
+    target = next(r for r in mutated["rows"] if _key(r) == _key(delete_row))
+    target["action"] = "get"
+    target["evidence"] = target["evidence"].replace("DELETE evidence record", "GET evidence record")
+    assert any(problem[0] == "registry has no such evidence record"
+               for problem in _reference_problems(mutated))

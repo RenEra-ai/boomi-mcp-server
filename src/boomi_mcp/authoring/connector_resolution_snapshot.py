@@ -43,6 +43,9 @@ from ..errors import (
     submitted_xml_unsettled_summary,
 )
 
+#: The namespace the platform stores a component document in (every live capture).
+_BOOMI_COMPONENT_NAMESPACE = "http://api.platform.boomi.com/"
+
 
 def identity_reads_component(component) -> bool:
     """Whether the connector resolution snapshot CONSUMES this component's
@@ -560,16 +563,59 @@ def live_identity_from_component_xml(
     # is not a contradiction at all — it simply is not the operation's verb.
     stack = []
     config_depth = None
+    # THE STORAGE PATH, anchored from the root (ARC-189-r3-1). The platform stores
+    # a component as ``bns:Component`` (namespace ``http://api.platform.boomi.com/``)
+    # whose ``bns:object/Operation/Configuration/<FamilyOperationConfig>`` is the
+    # operation — measured from every live capture. An element is on that path
+    # only at its exact depth and only in that namespace or none: a root of
+    # another name or a declared foreign namespace is not a component, and an
+    # ``object/Operation/Configuration`` trio nested anywhere deeper is a
+    # look-alike, not the operation. Prefixes are resolved from the document's
+    # own ``xmlns`` declarations (the parser is not namespace-aware, so an
+    # undeclared ``bns:`` prefix keeps the reading it always had).
+    namespaces = [{}]
+    _ANCHOR = ("Component", "object", "Operation", "Configuration")
+    # anchored[d] — is the element CURRENTLY open at depth d+1 on the anchor path?
+    # The most recent element started at a depth is the open ancestor at that
+    # depth for everything beneath it, so assignment (never a stack) is exact.
+    anchored = [False] * len(_ANCHOR)
 
     def _in_operation_config():
         return config_depth is not None and len(stack) >= config_depth
 
+    def _namespace_ok(name, scope):
+        prefix = name.rsplit(":", 1)[0] if ":" in name else ""
+        uri = scope.get(prefix)
+        return uri in (None, "", _BOOMI_COMPONENT_NAMESPACE)
+
     def _start(name, attributes):
         nonlocal subtype, component_type, config_depth
+        scope = dict(namespaces[-1])
+        for attribute, value in attributes.items():
+            if attribute == "xmlns":
+                scope[""] = value
+            elif attribute.startswith("xmlns:"):
+                scope[attribute[len("xmlns:"):]] = value
+        namespaces.append(scope)
         local = name.rsplit("}", 1)[-1].rsplit(":", 1)[-1]
         parent = stack[-1] if stack else None
         stack.append(local)
-        if config_depth is None and parent == "Configuration" and len(stack) >= 2:
+        depth = len(stack)
+        if depth <= len(_ANCHOR):
+            anchored[depth - 1] = (
+                local == _ANCHOR[depth - 1]
+                and _namespace_ok(name, scope)
+                and (depth == 1 or anchored[depth - 2])
+            )
+        if not anchored[0]:
+            # Not a component at all: nothing it holds speaks for one.
+            return
+        if (
+            config_depth is None
+            and parent == "Configuration"
+            and depth == len(_ANCHOR) + 1
+            and anchored[-1]
+        ):
             grandparent = stack[-3] if len(stack) >= 3 else None
             # THE FAMILY'S OWN ELEMENT, by name. Accepting any direct child of
             # `Configuration` left an arbitrary `<Other customOperationType=...>`
@@ -646,6 +692,8 @@ def live_identity_from_component_xml(
             config_depth = None
         if stack:
             stack.pop()
+        if len(namespaces) > 1:
+            namespaces.pop()
 
     def _entity_declared(*_args, **_kwargs):
         raise _EntityDeclared

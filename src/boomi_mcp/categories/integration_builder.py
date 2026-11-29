@@ -2783,7 +2783,14 @@ def _execute_component(
         "documentcache",
         "webservice",
     ):
-        payload.setdefault("component_type", comp.type)
+        # THE OUTER TYPE, always (ARC-189-r3-2). Plan validates, and the compiler
+        # admits, the component as ``comp.type``; a duplicate
+        # ``config.component_type`` naming another kind was kept by ``setdefault``,
+        # so apply dispatched to that kind's builder — a declared operation
+        # installed as a connection, its symbol then rebound to the connection's
+        # id. The dispatcher's key is the authority's value, never the caller's
+        # second copy of it.
+        payload["component_type"] = comp.type
     if comp.name:
         if comp.type == "process":
             payload.setdefault("name", comp.name)

@@ -251,7 +251,14 @@ def validate_listener_entry(cfg: SemanticCfgV1, symbols: SymbolTableV1) -> None:
 
 
 def _canonical_type(symbol: ComponentSymbolV1) -> str:
-    return str(symbol.component_type or "").strip().casefold()
+    """The symbol's kind under the EMITTER's rule: exact (ARC-189-r3-3).
+
+    The emitter resolves a requirement by ``component_type in req.component_types``
+    — an exact match — so a case-folded comparison here admitted
+    ``Connector-Action`` and the refusal moved to emission as SYMBOL_UNRESOLVED.
+    Surrounding whitespace is already refused by ``ComponentSymbolV1``.
+    """
+    return str(symbol.component_type or "")
 
 
 def resolve_connector_call_bindings(

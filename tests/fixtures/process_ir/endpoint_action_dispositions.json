@@ -225,7 +225,7 @@
       "family": "database",
       "action": "get",
       "disposition": "compatibility-only",
-      "rationale": "The legacy sync_pipeline adapter (adapt_sync_pipeline), driven over tests/fixtures/process_ir/sync_pipeline_emitter_parity_cases.json, each config lowered by SyncPipelineBuilder.lower_config, with every ref resolved through its symbol requirement's source_pointer to the lowered core stage's connector_type and action_type; a legacy dialect outside the typed authoring surface whose canonical arm lowers through lower_cfg_to_emission_plan, where the same admission check runs, and #160 deletes the dialect."
+      "rationale": "The legacy sync_pipeline adapter (adapt_sync_pipeline), driven over tests/fixtures/process_ir/sync_pipeline_emitter_parity_cases.json, each config lowered by SyncPipelineBuilder.lower_config, with each endpoint's (family, action) pair read from the adapter's operation symbol requirement for the node's operation_ref and its destination from the connection and operation requirements' legacy_selector, graded against the lowered input stage at the same position (source opens the pipeline, target closes it; expectations frozen before the adapter runs, never selected through source_pointer); a legacy dialect outside the typed authoring surface whose canonical arm lowers through lower_cfg_to_emission_plan, where the same admission check runs, and #160 deletes the dialect."
     },
     {
       "producer": "compat:sync_pipeline",
@@ -234,7 +234,7 @@
       "family": "officialboomi-X3979C-rest-prod",
       "action": "get",
       "disposition": "compatibility-only",
-      "rationale": "The legacy sync_pipeline adapter (adapt_sync_pipeline), driven over tests/fixtures/process_ir/sync_pipeline_emitter_parity_cases.json, each config lowered by SyncPipelineBuilder.lower_config, with every ref resolved through its symbol requirement's source_pointer to the lowered core stage's connector_type and action_type; a legacy dialect outside the typed authoring surface whose canonical arm lowers through lower_cfg_to_emission_plan, where the same admission check runs, and #160 deletes the dialect."
+      "rationale": "The legacy sync_pipeline adapter (adapt_sync_pipeline), driven over tests/fixtures/process_ir/sync_pipeline_emitter_parity_cases.json, each config lowered by SyncPipelineBuilder.lower_config, with each endpoint's (family, action) pair read from the adapter's operation symbol requirement for the node's operation_ref and its destination from the connection and operation requirements' legacy_selector, graded against the lowered input stage at the same position (source opens the pipeline, target closes it; expectations frozen before the adapter runs, never selected through source_pointer); a legacy dialect outside the typed authoring surface whose canonical arm lowers through lower_cfg_to_emission_plan, where the same admission check runs, and #160 deletes the dialect."
     },
     {
       "producer": "compat:sync_pipeline",
@@ -243,7 +243,7 @@
       "family": "wssoapclientsdk",
       "action": "execute",
       "disposition": "compatibility-only",
-      "rationale": "The legacy sync_pipeline adapter (adapt_sync_pipeline), driven over tests/fixtures/process_ir/sync_pipeline_emitter_parity_cases.json, each config lowered by SyncPipelineBuilder.lower_config, with every ref resolved through its symbol requirement's source_pointer to the lowered core stage's connector_type and action_type; a legacy dialect outside the typed authoring surface whose canonical arm lowers through lower_cfg_to_emission_plan, where the same admission check runs, and #160 deletes the dialect."
+      "rationale": "The legacy sync_pipeline adapter (adapt_sync_pipeline), driven over tests/fixtures/process_ir/sync_pipeline_emitter_parity_cases.json, each config lowered by SyncPipelineBuilder.lower_config, with each endpoint's (family, action) pair read from the adapter's operation symbol requirement for the node's operation_ref and its destination from the connection and operation requirements' legacy_selector, graded against the lowered input stage at the same position (source opens the pipeline, target closes it; expectations frozen before the adapter runs, never selected through source_pointer); a legacy dialect outside the typed authoring surface whose canonical arm lowers through lower_cfg_to_emission_plan, where the same admission check runs, and #160 deletes the dialect."
     },
     {
       "producer": "compat:sync_pipeline",
@@ -252,7 +252,7 @@
       "family": "database",
       "action": "send",
       "disposition": "compatibility-only",
-      "rationale": "The legacy sync_pipeline adapter (adapt_sync_pipeline), driven over tests/fixtures/process_ir/sync_pipeline_emitter_parity_cases.json, each config lowered by SyncPipelineBuilder.lower_config, with every ref resolved through its symbol requirement's source_pointer to the lowered core stage's connector_type and action_type; a legacy dialect outside the typed authoring surface whose canonical arm lowers through lower_cfg_to_emission_plan, where the same admission check runs, and #160 deletes the dialect."
+      "rationale": "The legacy sync_pipeline adapter (adapt_sync_pipeline), driven over tests/fixtures/process_ir/sync_pipeline_emitter_parity_cases.json, each config lowered by SyncPipelineBuilder.lower_config, with each endpoint's (family, action) pair read from the adapter's operation symbol requirement for the node's operation_ref and its destination from the connection and operation requirements' legacy_selector, graded against the lowered input stage at the same position (source opens the pipeline, target closes it; expectations frozen before the adapter runs, never selected through source_pointer); a legacy dialect outside the typed authoring surface whose canonical arm lowers through lower_cfg_to_emission_plan, where the same admission check runs, and #160 deletes the dialect."
     },
     {
       "producer": "compat:sync_pipeline",
@@ -261,7 +261,7 @@
       "family": "officialboomi-X3979C-rest-prod",
       "action": "post",
       "disposition": "compatibility-only",
-      "rationale": "The legacy sync_pipeline adapter (adapt_sync_pipeline), driven over tests/fixtures/process_ir/sync_pipeline_emitter_parity_cases.json, each config lowered by SyncPipelineBuilder.lower_config, with every ref resolved through its symbol requirement's source_pointer to the lowered core stage's connector_type and action_type; a legacy dialect outside the typed authoring surface whose canonical arm lowers through lower_cfg_to_emission_plan, where the same admission check runs, and #160 deletes the dialect."
+      "rationale": "The legacy sync_pipeline adapter (adapt_sync_pipeline), driven over tests/fixtures/process_ir/sync_pipeline_emitter_parity_cases.json, each config lowered by SyncPipelineBuilder.lower_config, with each endpoint's (family, action) pair read from the adapter's operation symbol requirement for the node's operation_ref and its destination from the connection and operation requirements' legacy_selector, graded against the lowered input stage at the same position (source opens the pipeline, target closes it; expectations frozen before the adapter runs, never selected through source_pointer); a legacy dialect outside the typed authoring surface whose canonical arm lowers through lower_cfg_to_emission_plan, where the same admission check runs, and #160 deletes the dialect."
     },
     {
       "producer": "compat:sync_pipeline",
@@ -270,7 +270,7 @@
       "family": "wssoapclientsdk",
       "action": "execute",
       "disposition": "compatibility-only",
-      "rationale": "The legacy sync_pipeline adapter (adapt_sync_pipeline), driven over tests/fixtures/process_ir/sync_pipeline_emitter_parity_cases.json, each config lowered by SyncPipelineBuilder.lower_config, with every ref resolved through its symbol requirement's source_pointer to the lowered core stage's connector_type and action_type; a legacy dialect outside the typed authoring surface whose canonical arm lowers through lower_cfg_to_emission_plan, where the same admission check runs, and #160 deletes the dialect."
+      "rationale": "The legacy sync_pipeline adapter (adapt_sync_pipeline), driven over tests/fixtures/process_ir/sync_pipeline_emitter_parity_cases.json, each config lowered by SyncPipelineBuilder.lower_config, with each endpoint's (family, action) pair read from the adapter's operation symbol requirement for the node's operation_ref and its destination from the connection and operation requirements' legacy_selector, graded against the lowered input stage at the same position (source opens the pipeline, target closes it; expectations frozen before the adapter runs, never selected through source_pointer); a legacy dialect outside the typed authoring surface whose canonical arm lowers through lower_cfg_to_emission_plan, where the same admission check runs, and #160 deletes the dialect."
     },
     {
       "producer": "example:examples/authoring/database_to_api_sync_minimal_example.json",

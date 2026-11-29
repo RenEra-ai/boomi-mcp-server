@@ -778,6 +778,7 @@ _SUBMITTED_CONN = _SUBMITTED_GET.parent / "rest-conn-b0d70f36.xml"
 _GET_VERB = 'customOperationType="GET"'
 _ROOT_ACTION_TYPE = ' type="connector-action"'
 _SUBMITTED_ROUTE = "/admin/refdata/api/v1/rdcds/currency/QA_currency_E0D9B5299C"
+_BOOMI_NS_DECL = 'xmlns:bns="http://api.platform.boomi.com/"'
 _UNSETTLED = {"CONNECTOR_REPLAY_IDENTITY_MISMATCH", "CONNECTOR_REPLAY_SUBMITTED_XML_UNREADABLE"}
 
 
@@ -798,6 +799,19 @@ def _unsettled_variant(variant):
         return moved.replace("<Operation ", "<Operation " + _REST_SUBTYPE + " ", 1)
     if variant == "connection_root_type":
         return xml.replace(_ROOT_ACTION_TYPE, ' type="connector-settings"', 1)
+    # ARC-189-r3-1: the operation's facts exist only off the storage path the
+    # platform reads — a root in a foreign namespace, a root of another name, or
+    # the real object/Operation/Configuration nested one level too deep beside
+    # an empty operation at the true location.
+    if variant == "foreign_namespace_root":
+        assert _BOOMI_NS_DECL in xml
+        return xml.replace(_BOOMI_NS_DECL, 'xmlns:bns="urn:not-boomi"', 1)
+    if variant == "root_of_another_name":
+        return xml.replace("<bns:Component ", "<bns:Thing ", 1).replace("</bns:Component>", "</bns:Thing>")
+    if variant == "operation_nested_below_its_location":
+        start, end = xml.index("<bns:object>"), xml.index("</bns:object>") + len("</bns:object>")
+        return (xml[:start] + '<bns:object><Operation xmlns=""><Configuration/></Operation><wrap>'
+                + xml[start:end] + "</wrap></bns:object>" + xml[end:])
     path_field = '<field id="path" type="string" value="{0}"/>'.format(_SUBMITTED_ROUTE)
     assert path_field in xml
     if variant == "no_path":
@@ -818,6 +832,7 @@ def _request_with_source_xml(xml):
 @pytest.mark.parametrize("variant", [
     "connection_capture", "no_verb", "no_root_type_no_verb", "subtype_only_on_a_child",
     "connection_root_type", "no_path", "path_composed_per_document",
+    "foreign_namespace_root", "root_of_another_name", "operation_nested_below_its_location",
 ])
 def test_submitted_bytes_that_do_not_settle_the_declared_operation_are_refused(variant):
     """ARC-189-r2-1: the caller's OWN bytes are what apply installs, so a declared
@@ -852,8 +867,12 @@ def test_a_submitted_connection_capture_still_compiles_as_the_connection():
     ("tgt_op", "connector-settings", PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND),
     ("tgt_op", "sentinel", PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND),
     ("tgt_op", "transform.map", PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND),
+    # ARC-189-r3-3: the emitter matches a kind exactly, so admission does too.
+    ("tgt_op", "Connector-Action", PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND),
+    ("tgt_conn", "Connector-Settings", PROCESS_IR_REFERENCE_CONNECTION_MISMATCH),
 ], ids=["connection_naming_an_operation", "operation_naming_a_connection",
-        "operation_typed_sentinel_outside_the_adapter", "operation_naming_a_map"])
+        "operation_typed_sentinel_outside_the_adapter", "operation_naming_a_map",
+        "operation_kind_in_another_case", "connection_kind_in_another_case"])
 def test_an_endpoint_reference_of_another_kind_is_refused_at_its_field(field, kind, code):
     """A reference resolving to a component of another kind is refused at its own
     field — an operation_ref naming a connection that carries a pair, too, which
@@ -899,3 +918,40 @@ def test_typed_plan_and_compile_refuse_an_operation_ref_naming_a_connection():
     assert compiled["_success"] is False, compiled
     for result in (planned, compiled):
         assert PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND in _cause_codes(result), _cause_codes(result)
+
+
+# ---------------------------------------------------------------------------
+# ARC-189-r3-2: apply dispatches on the component's own type, never a duplicate
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("outer,inner", [
+    ("connector-action", "connector-settings"),
+    ("connector-settings", "connector-action"),
+])
+def test_a_duplicate_component_type_cannot_redirect_the_create(monkeypatch, outer, inner):
+    """Plan validates, and the compiler admits, a component by its own ``type``. A
+    ``config.component_type`` naming another kind used to survive into the
+    payload, so a declared operation was created by the connection builder and
+    its symbol rebound to that connection. Apply now hands the builder the
+    declared kind."""
+    from unittest import mock
+
+    from boomi_mcp.categories import integration_builder
+    from boomi_mcp.models.integration_models import IntegrationComponentSpec
+
+    seen = []
+
+    def recording_create(_client, _profile, payload, **_kwargs):
+        seen.append(payload.get("component_type"))
+        return {"_success": True, "component_id": "id-new", "name": "n", "type": outer}
+
+    monkeypatch.setattr(integration_builder, "create_connector", recording_create)
+    comp = IntegrationComponentSpec(
+        key="op", type=outer, action="create", name="I189 Op",
+        config={"connector_type": "rest_client", "component_type": inner, "method": "GET",
+                "path": "/v1/items"},
+    )
+    client = mock.MagicMock()
+    integration_builder._execute_component(client, "dev", comp, comp.config)
+    assert seen == [outer], seen

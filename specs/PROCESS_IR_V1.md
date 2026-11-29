@@ -148,7 +148,9 @@ Sequence rules (local/structural — the CFG-aware checks are #137/#143):
   for a Branch-leg target and `/body/steps/{i}/true_arm/terminal/operation_ref` for a Decision
   true-arm target — identically from every compile entry and from typed plan. At the public typed
   boundary dependency lint runs first, so the parity holds for references that pass it: a `$ref` to a
-  component key the request neither supplies nor reuses is `INTEGRATION_DEPENDENCY_REQUIRED` there.
+  component key the request neither supplies nor reuses is `INTEGRATION_DEPENDENCY_REQUIRED` there;
+  when that key is also listed in the envelope's `depends_on`, dependency ordering refuses it first as
+  `INTEGRATION_DEPENDENCY_NOT_FOUND`.
 
 ### 3a. `connector_call` — the #140 node
 
