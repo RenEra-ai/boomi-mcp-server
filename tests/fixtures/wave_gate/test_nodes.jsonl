@@ -1,4 +1,4 @@
-{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15362, "minimum_collected": 15362, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
+{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15368, "minimum_collected": 15368, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
 {"kind": "test", "id": "pytest-000001", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_get_returns_strict_schema_without_xml", "state": "active"}
 {"kind": "test", "id": "pytest-000002", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_list_includes_api_to_api_sync", "state": "active"}
 {"kind": "test", "id": "pytest-000003", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_schema_template_resolves", "state": "active"}
@@ -16349,3 +16349,9 @@
 {"kind": "test", "id": "pytest-016348", "node_id": "tests/test_process_ir_endpoint_census.py::test_an_import_that_moves_the_requested_destination_fails_the_grading[recipe_backed-base_url]", "state": "active"}
 {"kind": "test", "id": "pytest-016349", "node_id": "tests/test_process_ir_endpoint_census.py::test_the_artifact_destination_reads_the_artifact_not_the_draft", "state": "active"}
 {"kind": "test", "id": "pytest-016350", "node_id": "tests/test_process_ir_endpoint_census.py::test_the_sync_pipeline_census_reads_the_pair_the_adapter_hands_the_emitter", "state": "active"}
+{"kind": "test", "id": "pytest-016351", "node_id": "tests/test_process_ir_endpoint_census.py::test_an_importer_that_rewrites_its_artifact_in_place_fails_the_grading[direct_unit-path]", "state": "active"}
+{"kind": "test", "id": "pytest-016352", "node_id": "tests/test_process_ir_endpoint_census.py::test_an_importer_that_rewrites_its_artifact_in_place_fails_the_grading[direct_unit-base_url]", "state": "active"}
+{"kind": "test", "id": "pytest-016353", "node_id": "tests/test_process_ir_endpoint_census.py::test_an_importer_that_rewrites_its_artifact_in_place_fails_the_grading[recipe_backed-path]", "state": "active"}
+{"kind": "test", "id": "pytest-016354", "node_id": "tests/test_process_ir_endpoint_census.py::test_an_importer_that_rewrites_its_artifact_in_place_fails_the_grading[recipe_backed-base_url]", "state": "active"}
+{"kind": "test", "id": "pytest-016355", "node_id": "tests/test_process_ir_endpoint_census.py::test_a_target_wired_to_the_source_requirement_is_a_disagreement", "state": "active"}
+{"kind": "test", "id": "pytest-016356", "node_id": "tests/test_process_ir_endpoint_census.py::test_a_recipe_run_that_rewrites_its_input_in_place_fails_the_grading", "state": "active"}
