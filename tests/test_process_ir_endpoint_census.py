@@ -692,14 +692,20 @@ def _observe_invocation(result, registry, descriptor, producer, scenario, raw, m
     authoring surface (:func:`_normalization_codes`) and its refusal codes join
     every row the case produced.
     """
+    # The expectation is frozen from the validated INPUT before the preparer or
+    # the executor runs, and both run on copies: a producer that rewrote its
+    # input in place would otherwise drag the expectation along (L3C-189-r12-1
+    # sibling sweep).
     try:
-        validated, components, contributions = _run_recipe(registry, descriptor, raw, material, base)
+        dumped = _validate_input(descriptor, registry, copy.deepcopy(raw)).model_dump(
+            mode="json", exclude_none=True)
+        method_typed = model is None or bool(_method_paths(model))
+        asked = _asked_positions(dumped, method_typed, copy.deepcopy(material))
+        _validated, components, contributions = _run_recipe(
+            registry, descriptor, copy.deepcopy(raw), copy.deepcopy(material), base)
     except (RecipeError, pydantic.ValidationError) as exc:
         result.graded.append((producer, scenario, [], [], _refusal_codes(exc)))
         return None
-    dumped = validated.model_dump(mode="json", exclude_none=True)
-    method_typed = model is None or bool(_method_paths(model))
-    asked = _asked_positions(dumped, method_typed, material)
     if requested_method is not None:
         asked = [(handoff, requested_method.casefold() if method is not None else None, destination)
                  for handoff, method, destination in asked]
@@ -815,7 +821,12 @@ def _observe_import_drafts(registry=None):
             artifact = factory()
             if method is not None:
                 artifact["target"]["method"] = method
-            response = act("generic_integration_description", artifact)
+            # The expectation is FROZEN from the artifact before the importer
+            # sees it, and the importer gets a copy: an importer that rewrote its
+            # argument in place would otherwise move the expectation with the
+            # draft (L3C-189-r12-1).
+            requested = _artifact_destination(artifact)
+            response = act("generic_integration_description", copy.deepcopy(artifact))
             draft = response.get("authoring_request_draft")
             route = _import_route(preset)
             result.states.setdefault(preset, set()).add(
@@ -824,7 +835,7 @@ def _observe_import_drafts(registry=None):
             if draft and draft["intent"]["intent_kind"] == "process_ir":
                 components = _draft_components(draft["intent"])
                 asked = [(_STREAM, None, None),
-                         (_STREAM, method.casefold() if method else None, _artifact_destination(artifact))]
+                         (_STREAM, method.casefold() if method else None, requested)]
                 for index, unit in enumerate(draft["intent"]["units"]):
                     observations, row, compiled = _observe_unit(
                         producer, "{0}:unit:{1}".format(scenario, index),
@@ -855,7 +866,7 @@ def _observe_import_drafts(registry=None):
                     "{0}:{1}".format(scenario, invocation["invocation_id"]),
                     invocation["raw_input"], invocation.get("component_material"),
                     base, registry.input_model_for(descriptor), requested_method=method,
-                    requested_destination=_artifact_destination(artifact))
+                    requested_destination=requested)
                 if not draft:
                     result.blocked.setdefault(preset, []).append(
                         into.graded[-1][4] if dumped is None else ())
@@ -981,6 +992,13 @@ def _sync_pipeline_cases():
     return json.loads(_SYNC_PIPELINE_CASES.read_text(encoding="utf-8"))["cases"]
 
 
+def _stage_pair(stage):
+    """The (family, action) an input stage asks for, or unresolved."""
+    if isinstance(stage, dict) and stage.get("connector_type") and stage.get("action_type"):
+        return _canonical_pair(stage.get("connector_type"), stage.get("action_type"))
+    return (_UNRESOLVED, None)
+
+
 def _observe_sync_pipeline(cases=None):
     """The legacy sync_pipeline adapter over the emitter parity cases.
 
@@ -989,9 +1007,11 @@ def _observe_sync_pipeline(cases=None):
     the adapter's operation symbol requirement for the node's ``operation_ref``
     (its ``connector_type`` / ``action_type``), never from the lowered input
     stage (L3C-189-r11-3: an adapter that changed a target's verb changed the
-    emitted XML while every observation stayed put). The input stage the
-    requirement points at (``source_pointer``) is the EXPECTATION: a requirement
-    whose pair differs from it is an adapter disagreement, recorded apart.
+    emitted XML while every observation stayed put). The EXPECTATION is the
+    lowered input's own stages by position — ``source`` opens the pipeline,
+    ``target`` closes it — frozen before the adapter runs and never selected
+    through the adapter's ``source_pointer`` (L3C-189-r12-2). An endpoint whose
+    pair differs from its position's stage is a disagreement, recorded apart.
     """
     from boomi_mcp.categories.components.builders.process_flow_builder import SyncPipelineBuilder
     from boomi_mcp.compiler.process_ir.legacy_adapters import sync_pipeline as _sync
@@ -1000,6 +1020,8 @@ def _observe_sync_pipeline(cases=None):
     observations, refused, disagreements = [], {}, []
     for name, case in sorted((cases if cases is not None else _sync_pipeline_cases()).items()):
         core = SyncPipelineBuilder.lower_config(copy.deepcopy(case["config"]))
+        expected = copy.deepcopy(core)
+        first = len(observations)
         try:
             adapted = _sync.adapt_sync_pipeline(copy.deepcopy(core))
         except (LegacyAdapterError, ProcessIRValidationError) as exc:
@@ -1013,13 +1035,19 @@ def _observe_sync_pipeline(cases=None):
                        if requirement is not None and requirement.connector_type
                        and requirement.action_type else (_UNRESOLVED, ref))
             observations.append((_SYNC_PIPELINE_PRODUCER, site, role) + emitted)
-            stage_name = ((requirement.source_pointer if requirement else "") or "").strip("/").split("/")[0]
-            stage = core.get(stage_name) if stage_name else None
-            asked = (_canonical_pair(stage.get("connector_type"), stage.get("action_type"))
-                     if isinstance(stage, dict) and stage.get("connector_type") and stage.get("action_type")
-                     else (_UNRESOLVED, ref))
-            if asked != emitted:
-                disagreements.append((name, site, role, asked, emitted))
+        # The expectation is keyed by INPUT POSITION — the input's source stage
+        # opens the pipeline, its target stage closes it — never by the
+        # adapter's own ``source_pointer``: a target wired to the source's
+        # requirement would otherwise be graded against that same wrong stage
+        # (L3C-189-r12-2).
+        emitted_pairs = [observation[3:] for observation in observations[first:]]
+        asked_pairs = [_stage_pair(expected[stage]) for stage in ("source", "target")]
+        if len(emitted_pairs) != len(asked_pairs):
+            disagreements.append((name, "root", "endpoint count", asked_pairs, emitted_pairs))
+        else:
+            for stage, asked, emitted in zip(("source", "target"), asked_pairs, emitted_pairs):
+                if asked != emitted:
+                    disagreements.append((name, "root", stage, asked, emitted))
     return SimpleNamespace(observations=observations, refused=refused, disagreements=disagreements)
 
 
@@ -2294,3 +2322,97 @@ def test_the_sync_pipeline_census_reads_the_pair_the_adapter_hands_the_emitter(m
     assert observed_now.disagreements and all(
         asked[1] == "post" and emitted[1] == "delete"
         for *_where, asked, emitted in observed_now.disagreements), observed_now.disagreements
+
+
+# ---------------------------------------------------------------------------
+# L3C-189-r12-1/2: every expectation is frozen from the input before the
+# producer runs, and keyed by input position — never by producer output
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("field", ["path", "base_url"])
+@pytest.mark.parametrize("preset", ["api_to_api_sync", "http_listener_to_rest"],
+                         ids=["direct_unit", "recipe_backed"])
+def test_an_importer_that_rewrites_its_artifact_in_place_fails_the_grading(monkeypatch, preset, field):
+    """L3C-189-r12-1: an importer that rewrites the artifact it is handed moves the
+    served route; the expectation was frozen before the call, so it does not move."""
+    import test_integration_import
+
+    new = {"path": _MOVED_PATH, "base_url": _MOVED_BASE}[field]
+    original_act = test_integration_import.act
+
+    def rewriting_act(kind, artifact, *args, **kwargs):
+        target = artifact.get("target")
+        if isinstance(target, dict) and field in target:
+            target[field] = new
+        return original_act(kind, artifact, *args, **kwargs)
+
+    monkeypatch.setattr(test_integration_import, "act", rewriting_act)
+    drafts = _observe_import_drafts()
+    bad = _import_disagreements(drafts, preset)
+    assert bad and all(codes == () for *_rest, codes in bad), bad
+
+
+def _rewired_target(adapted):
+    """The adapted pipeline with its target calling the SOURCE's operation."""
+    dumped = adapted.process_ir.model_dump(mode="json", exclude_none=True)
+    nodes = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("kind") in ("source", "listener", "target") and "operation_ref" in node:
+                nodes.append(node)
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(dumped["body"])
+    source, target = nodes[0], nodes[-1]
+    assert source is not target and target["kind"] == "target"
+    target["operation_ref"] = source["operation_ref"]
+    return adapted.model_copy(update={"process_ir": parse_process_ir_v1(dumped)})
+
+
+def test_a_target_wired_to_the_source_requirement_is_a_disagreement(monkeypatch):
+    """L3C-189-r12-2: wiring soap_fetch_rest_send's REST target to the SOAP
+    source's requirement changes the emitted pair at the target position; the
+    expectation is that position's input stage, so the census sees it."""
+    from boomi_mcp.compiler.process_ir.legacy_adapters import sync_pipeline as _sync
+
+    name = "soap_fetch_rest_send"
+    cases = {name: _sync_pipeline_cases()[name]}
+    baseline = _observe_sync_pipeline(cases)
+    assert baseline.disagreements == [] and len(baseline.observations) == 2
+    source_pair, target_pair = (row[3:] for row in baseline.observations)
+    assert source_pair != target_pair
+    original = _sync.adapt_sync_pipeline
+    monkeypatch.setattr(_sync, "adapt_sync_pipeline", lambda core: _rewired_target(original(core)))
+    rewired = _observe_sync_pipeline(cases)
+    assert [row[3:] for row in rewired.observations] == [source_pair, source_pair]
+    assert rewired.disagreements == [(name, "root", "target", target_pair, source_pair)]
+
+
+def test_a_recipe_run_that_rewrites_its_input_in_place_fails_the_grading(monkeypatch):
+    """L3C-189-r12-1 sibling: a preparer or executor that rewrites the raw input
+    it runs on moves the emitted verb; the expectation was frozen from a copy
+    validated BEFORE the run, so the swap is a disagreement."""
+    module = sys.modules[__name__]
+    original = module._run_recipe
+    swaps = []
+
+    def rewriting(registry, descriptor, raw, material, base):
+        for target in _input_targets(raw):
+            if isinstance(target.get("method"), str) and target["method"].upper() == "POST":
+                target["method"] = "PUT"
+                swaps.append(descriptor.recipe_id)
+        return original(registry, descriptor, raw, material, base)
+
+    baseline = _observe_recipes()
+    assert _disagreements(baseline.graded) == []
+    monkeypatch.setattr(module, "_run_recipe", rewriting)
+    swapped = _observe_recipes()
+    assert swaps
+    bad = [row for row in _disagreements(swapped.graded) if row[0].startswith("recipe:")]
+    assert bad and {row[0].split(":")[1].split("@")[0] for row in bad} <= set(swaps), bad
