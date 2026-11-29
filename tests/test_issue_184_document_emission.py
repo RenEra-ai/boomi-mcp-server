@@ -2691,6 +2691,32 @@ def test_a_semantic_refusal_serves_its_table_text_on_the_typed_routes():
     _check_semantic_witnesses()
 
 
+def test_a_routed_endpoint_whose_legs_are_all_permitted_compiles_to_an_emission_plan():
+    """ARC-189-10, the success half: a REST GET source routed through a Branch to a PUT
+    and a POST target — every leg a permitted target pair — plans with no error and
+    compiles through emission planning on the typed routes, while the same route with
+    an OPTIONS leg is the refusal above. The compiled CFG has the source, the Branch
+    and BOTH target connectors, so neither leg was dropped to reach success."""
+    from boomi_mcp.categories import integration_builder
+
+    raw = _endpoint_request("get_op", "put_op", "post_op")
+    legs = raw["intent"]["units"][0]["process_ir"]["body"]["steps"][1]["legs"]
+    assert [leg["terminal"]["operation_ref"] for leg in legs] == ["$ref:put_op", "$ref:post_op"]
+    planned = integration_builder._plan_authoring(None, "qa_profile", {"authoring_request": copy.deepcopy(raw)})
+    assert planned.get("_success") is True, planned
+    assert not planned.get("authoring_diagnostics"), planned
+    assert planned["authoring_result"]["errors"] == [], planned["authoring_result"]["errors"]
+    compiled = integration_builder._compile_authoring(None, "qa_profile", {"authoring_request": copy.deepcopy(raw)})
+    assert compiled.get("_success") is True, compiled
+    assert not compiled.get("authoring_diagnostics"), compiled
+    result = compiled["authoring_result"]
+    assert result["errors"] == [], result["errors"]
+    assert "process_ir_emission_plan" in {
+        fingerprint["artifact_kind"] for fingerprint in result["artifact_fingerprints"]}, result
+    assert result["process_cfg"] == [{"component_key": "proc", "node_count": 4, "edge_count": 3,
+                                      "terminal_kinds": ["connector"]}], result["process_cfg"]
+
+
 def test_a_missing_table_entry_fails_the_served_witnesses(monkeypatch):
     """Mutants against the two served witnesses, each followed by the unmutated control.
 

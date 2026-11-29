@@ -81,47 +81,47 @@
   "constructor_sites": {
     "src/boomi_mcp/authoring/contract.py::_cache_content_consumer_oracle.call": {
       "route": "contract-oracle",
-      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of src/boomi_mcp/authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
     },
     "src/boomi_mcp/authoring/contract.py::_child_call_state_oracle": {
       "route": "contract-oracle",
-      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of src/boomi_mcp/authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
     },
     "src/boomi_mcp/authoring/contract.py::_child_call_state_oracle.bound": {
       "route": "contract-oracle",
-      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of src/boomi_mcp/authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
     },
     "src/boomi_mcp/authoring/contract.py::_child_forwarding_behaviour_oracle": {
       "route": "contract-oracle",
-      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of src/boomi_mcp/authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
     },
     "src/boomi_mcp/authoring/contract.py::_child_forwarding_behaviour_oracle.bound": {
       "route": "contract-oracle",
-      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of src/boomi_mcp/authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
     },
     "src/boomi_mcp/authoring/contract.py::_component_identity_behaviour_oracle": {
       "route": "contract-oracle",
-      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of src/boomi_mcp/authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
     },
     "src/boomi_mcp/authoring/contract.py::_lineage_read_behaviour_oracle": {
       "route": "contract-oracle",
-      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of src/boomi_mcp/authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
     },
     "src/boomi_mcp/authoring/contract.py::_property_x_steps": {
       "route": "contract-oracle",
-      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of src/boomi_mcp/authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
     },
     "src/boomi_mcp/authoring/contract.py::_retrieve_overlay_behaviour_oracle.staged": {
       "route": "contract-oracle",
-      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of src/boomi_mcp/authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
     },
     "src/boomi_mcp/authoring/contract.py::_retrieve_overlay_behaviour_oracle.staged_after": {
       "route": "contract-oracle",
-      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of src/boomi_mcp/authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
     },
     "src/boomi_mcp/authoring/contract.py::_survival_cell_verdicts": {
       "route": "contract-oracle",
-      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
+      "rationale": "Builds fixed synthetic ProcessIR fragments inside a behaviour oracle of src/boomi_mcp/authoring/contract.py; they are validated in process and only their verdicts leave it, feeding the served contract revision."
     },
     "src/boomi_mcp/categories/integration_import.py::_api_to_api_unit_draft": {
       "route": "import_draft",
@@ -129,11 +129,11 @@
     },
     "src/boomi_mcp/compiler/process_ir/legacy_adapters/sync_pipeline.py::_binding_slots": {
       "route": "compatibility-only",
-      "rationale": "_binding_slots builds the legacy sync_pipeline adapter's source and target nodes from its kind parameter; the adapter lowers through lower_cfg_to_emission_plan, whose connector arm runs the same admission check, and #160 deletes the dialect."
+      "rationale": "_binding_slots builds the legacy sync_pipeline adapter's source and target nodes from its kind parameter; censused as compat:sync_pipeline over the sync-pipeline emitter parity cases, the adapter lowers through lower_cfg_to_emission_plan, whose connector arm runs the same admission check, and #160 deletes the dialect."
     },
     "src/boomi_mcp/compiler/process_ir/legacy_adapters/sync_pipeline.py::_listener_slot": {
       "route": "compatibility-only",
-      "rationale": "_listener_slot builds the legacy sync_pipeline adapter's listener entry; the adapter lowers through lower_cfg_to_emission_plan, and #160 deletes the dialect."
+      "rationale": "_listener_slot builds the legacy sync_pipeline adapter's listener entry; censused as compat:sync_pipeline over the sync-pipeline emitter parity cases, the adapter lowers through lower_cfg_to_emission_plan, and #160 deletes the dialect."
     },
     "src/boomi_mcp/models/_process_ir_compat.py::_convert_target_binding": {
       "route": "compatibility-only",
@@ -208,6 +208,69 @@
       "action": "post",
       "disposition": "compatibility-only",
       "rationale": "The legacy flow_sequence adapter (adapt_flow_sequence), driven over tests/fixtures/process_ir/flow_sequence_compat_cases.json with the refs resolved through that fixture's bindings; a legacy dialect outside the typed authoring surface, whose every pair meets the same compile-time admission check, and #160 deletes the dialect."
+    },
+    {
+      "producer": "compat:sync_pipeline",
+      "site": "root",
+      "role": "listener",
+      "family": "wss",
+      "action": "listen",
+      "disposition": "listener-entry",
+      "rationale": "The legacy sync_pipeline adapter's WSS Listen stage, lowered by src/boomi_mcp/compiler/process_ir/legacy_adapters/sync_pipeline.py::_listener_slot to the canonical #158 listener ENTRY (kind listener, fused with the Start as start_listen); never a source endpoint and never a capability-table row. Observed over tests/fixtures/process_ir/sync_pipeline_emitter_parity_cases.json."
+    },
+    {
+      "producer": "compat:sync_pipeline",
+      "site": "root",
+      "role": "source",
+      "family": "database",
+      "action": "get",
+      "disposition": "compatibility-only",
+      "rationale": "The legacy sync_pipeline adapter (adapt_sync_pipeline), driven over tests/fixtures/process_ir/sync_pipeline_emitter_parity_cases.json, each config lowered by SyncPipelineBuilder.lower_config, with every ref resolved through its symbol requirement's source_pointer to the lowered core stage's connector_type and action_type; a legacy dialect outside the typed authoring surface whose canonical arm lowers through lower_cfg_to_emission_plan, where the same admission check runs, and #160 deletes the dialect."
+    },
+    {
+      "producer": "compat:sync_pipeline",
+      "site": "root",
+      "role": "source",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "get",
+      "disposition": "compatibility-only",
+      "rationale": "The legacy sync_pipeline adapter (adapt_sync_pipeline), driven over tests/fixtures/process_ir/sync_pipeline_emitter_parity_cases.json, each config lowered by SyncPipelineBuilder.lower_config, with every ref resolved through its symbol requirement's source_pointer to the lowered core stage's connector_type and action_type; a legacy dialect outside the typed authoring surface whose canonical arm lowers through lower_cfg_to_emission_plan, where the same admission check runs, and #160 deletes the dialect."
+    },
+    {
+      "producer": "compat:sync_pipeline",
+      "site": "root",
+      "role": "source",
+      "family": "wssoapclientsdk",
+      "action": "execute",
+      "disposition": "compatibility-only",
+      "rationale": "The legacy sync_pipeline adapter (adapt_sync_pipeline), driven over tests/fixtures/process_ir/sync_pipeline_emitter_parity_cases.json, each config lowered by SyncPipelineBuilder.lower_config, with every ref resolved through its symbol requirement's source_pointer to the lowered core stage's connector_type and action_type; a legacy dialect outside the typed authoring surface whose canonical arm lowers through lower_cfg_to_emission_plan, where the same admission check runs, and #160 deletes the dialect."
+    },
+    {
+      "producer": "compat:sync_pipeline",
+      "site": "root",
+      "role": "target",
+      "family": "database",
+      "action": "send",
+      "disposition": "compatibility-only",
+      "rationale": "The legacy sync_pipeline adapter (adapt_sync_pipeline), driven over tests/fixtures/process_ir/sync_pipeline_emitter_parity_cases.json, each config lowered by SyncPipelineBuilder.lower_config, with every ref resolved through its symbol requirement's source_pointer to the lowered core stage's connector_type and action_type; a legacy dialect outside the typed authoring surface whose canonical arm lowers through lower_cfg_to_emission_plan, where the same admission check runs, and #160 deletes the dialect."
+    },
+    {
+      "producer": "compat:sync_pipeline",
+      "site": "root",
+      "role": "target",
+      "family": "officialboomi-X3979C-rest-prod",
+      "action": "post",
+      "disposition": "compatibility-only",
+      "rationale": "The legacy sync_pipeline adapter (adapt_sync_pipeline), driven over tests/fixtures/process_ir/sync_pipeline_emitter_parity_cases.json, each config lowered by SyncPipelineBuilder.lower_config, with every ref resolved through its symbol requirement's source_pointer to the lowered core stage's connector_type and action_type; a legacy dialect outside the typed authoring surface whose canonical arm lowers through lower_cfg_to_emission_plan, where the same admission check runs, and #160 deletes the dialect."
+    },
+    {
+      "producer": "compat:sync_pipeline",
+      "site": "root",
+      "role": "target",
+      "family": "wssoapclientsdk",
+      "action": "execute",
+      "disposition": "compatibility-only",
+      "rationale": "The legacy sync_pipeline adapter (adapt_sync_pipeline), driven over tests/fixtures/process_ir/sync_pipeline_emitter_parity_cases.json, each config lowered by SyncPipelineBuilder.lower_config, with every ref resolved through its symbol requirement's source_pointer to the lowered core stage's connector_type and action_type; a legacy dialect outside the typed authoring surface whose canonical arm lowers through lower_cfg_to_emission_plan, where the same admission check runs, and #160 deletes the dialect."
     },
     {
       "producer": "example:examples/authoring/database_to_api_sync_minimal_example.json",
@@ -378,7 +441,7 @@
       "family": "wssoapclientsdk",
       "action": "execute",
       "disposition": "registered-with-evidence",
-      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 SOAP EXECUTE: byte golden sync_pipeline_soap_fetch_soap_send.xml (fetch and send stages)"
+      "evidence": "src/boomi_mcp/compiler/process_ir/connector_capabilities.py CONNECTOR_CALL_CAPABILITIES_V1 SOAP EXECUTE: byte golden tests/fixtures/golden_xml/sync_pipeline_soap_fetch_soap_send.xml (fetch and send stages)"
     },
     {
       "producer": "golden:active_survivors",

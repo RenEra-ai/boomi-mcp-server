@@ -103,9 +103,12 @@ def components(process_kind=None):
         component(
             "db_conn", "connector-settings", "M12.11 DB Conn", connector_type="database"
         ),
+        # ARC-189-r2-2: the platform's operation type. `connector-operation` named
+        # no kind the compiler knows, and was admitted only while an endpoint's
+        # operation_ref went unchecked for its kind.
         component(
             "db_op",
-            "connector-operation",
+            "connector-action",
             "M12.11 DB Op",
             connector_type="database",
             action_type="GET",
@@ -119,7 +122,7 @@ def components(process_kind=None):
         ),
         component(
             "api_op",
-            "connector-operation",
+            "connector-action",
             "M12.11 API Op",
             connector_type="rest",
             action_type="POST",

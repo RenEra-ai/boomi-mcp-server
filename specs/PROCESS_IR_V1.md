@@ -141,11 +141,14 @@ Sequence rules (local/structural — the CFG-aware checks are #137/#143):
   no inbound documents and produces documents; a `target` needs any row. Both references must first
   resolve — an unresolved `connection_ref` or `operation_ref` is the reference code at that field, and a
   `connection_ref` naming a component that is not a connection is `PROCESS_IR_REFERENCE_CONNECTION_MISMATCH`
-  there. Any other pair is refused with
+  there, and an `operation_ref` naming a component that is not a connector action is
+  `PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND` there. Any other pair is refused with
   `PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED` at the endpoint's `operation_ref` —
   `/body/steps/{i}/operation_ref` for a root step, `/body/steps/{i}/legs/{j}/terminal/operation_ref`
   for a Branch-leg target and `/body/steps/{i}/true_arm/terminal/operation_ref` for a Decision
-  true-arm target — identically from every compile entry and from typed plan.
+  true-arm target — identically from every compile entry and from typed plan. At the public typed
+  boundary dependency lint runs first, so the parity holds for references that pass it: a `$ref` to a
+  component key the request neither supplies nor reuses is `INTEGRATION_DEPENDENCY_REQUIRED` there.
 
 ### 3a. `connector_call` — the #140 node
 

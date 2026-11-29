@@ -21,9 +21,13 @@ Discovery never goes through admission: a recipe is run through its registered
 component preparer and the engine's own executor path
 (``engine._execute_deterministically``, which re-validates every contribution),
 never through the compiler, so an unsupported pair a producer starts emitting
-cannot vanish from the census by being refused. The compiler is then run over
-EVERY observed process unit as a separate check, and every recipe and import
-scenario is graded by target POSITION against what its input asked for.
+cannot vanish from the census by being refused. The observations are recorded
+first; then, as separate checks, the compiler is run over EVERY observed process
+unit, every retained recipe case is run once more through the authoring
+surface's normal normalization (``authoring.workflow._normalize_intent``, which
+reaches ``_normalize_recipe_intent`` and its composition, governance and
+compile), and every recipe and import scenario is graded by target POSITION —
+handoff, method and destination — against what its input asked for.
 
 Producers enumerated:
 
@@ -36,6 +40,8 @@ Producers enumerated:
   artifact each, over the method vocabulary where its target is REST;
 * every endpoint in ``examples/authoring``, ``examples/m8``, ``examples/m11``;
 * the legacy ``flow_sequence`` compatibility adapter over its compat cases;
+* the legacy ``sync_pipeline`` compatibility adapter over the sync-pipeline
+  emitter parity cases, each lowered by ``SyncPipelineBuilder.lower_config``;
 * the connector shapes of every ACTIVE SURVIVOR golden's frozen XML.
 
 Every function of ``src/boomi_mcp`` that constructs an operation-bearing node is
@@ -58,6 +64,7 @@ import typing
 from collections import Counter
 from pathlib import Path
 from types import MappingProxyType, SimpleNamespace
+from unittest import mock
 
 import pydantic
 import pytest
@@ -69,7 +76,11 @@ if _src not in sys.path:
     sys.path.insert(0, _src)
 sys.path.insert(0, str(_HERE))
 
-from boomi_mcp.authoring.workflow import _connector_metadata_from_components  # noqa: E402
+from boomi_mcp.authoring.workflow import (  # noqa: E402
+    AuthoringWorkflowError,
+    _connector_metadata_from_components,
+    _normalize_intent,
+)
 from boomi_mcp.categories import integration_import as _import  # noqa: E402
 from boomi_mcp.compiler.process_ir import ComponentSymbolV1, SymbolTableV1  # noqa: E402
 from boomi_mcp.compiler.process_ir.connector_capabilities import (  # noqa: E402
@@ -86,6 +97,7 @@ from boomi_mcp.compiler.process_ir.legacy_adapters.flow_sequence import (  # noq
 )
 from boomi_mcp.compiler.process_ir.pipeline import compile_process_ir_model_v1  # noqa: E402
 from boomi_mcp.errors import PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED  # noqa: E402
+from boomi_mcp.models.authoring_workflow import parse_authoring_request_v1  # noqa: E402
 from boomi_mcp.models.integration_models import IntegrationComponentSpec  # noqa: E402
 from boomi_mcp.models.process_ir import (  # noqa: E402
     ProcessIRV1,
@@ -93,6 +105,7 @@ from boomi_mcp.models.process_ir import (  # noqa: E402
     parse_process_ir_v1,
 )
 from boomi_mcp.recipes import component_material  # noqa: E402
+from boomi_mcp.recipes import engine as _engine  # noqa: E402
 from boomi_mcp.recipes.contracts import RecipeInputBase  # noqa: E402
 from boomi_mcp.recipes.engine import _execute_deterministically, _validate_input  # noqa: E402
 from boomi_mcp.recipes.errors import RecipeError  # noqa: E402
@@ -109,6 +122,8 @@ _METHODS = component_material._RestMethodV2
 _STREAM, _CACHE = "document_stream", "document_cache"
 _UNRESOLVED = "<unresolved>"
 _COMPAT_PRODUCER = "compat:flow_sequence"
+_SYNC_PIPELINE_PRODUCER = "compat:sync_pipeline"
+_SYNC_PIPELINE_CASES = _HERE / "fixtures" / "process_ir" / "sync_pipeline_emitter_parity_cases.json"
 
 # ---------------------------------------------------------------------------
 # The operation-bearing node kinds, derived from the model union
@@ -186,7 +201,8 @@ def _endpoints(node, site="root"):
 
 
 def _operation_positions(node, handoff=_STREAM):
-    """(kind, handoff, operation_ref) per operation-bearing node, in execution order.
+    """(kind, handoff, operation_ref, connection_ref) per operation-bearing node, in
+    execution order.
 
     Branch legs run sequentially in leg order (PROCESS_IR_SEMANTIC_VALIDATION_V1
     §6), so a leg is ``document_cache`` only when it opens with a ``cache_get`` of
@@ -198,7 +214,7 @@ def _operation_positions(node, handoff=_STREAM):
     found = []
     if isinstance(node, dict):
         if node.get("kind") in _OPERATION_KINDS and "operation_ref" in node:
-            found.append((node["kind"], handoff, node["operation_ref"]))
+            found.append((node["kind"], handoff, node["operation_ref"], node.get("connection_ref")))
         if node.get("kind") == "branch":
             written = set()
             for leg in node.get("legs") or ():
@@ -219,18 +235,48 @@ def _operation_positions(node, handoff=_STREAM):
 
 def _branch_leg_handoffs(node):
     """(handoff, operation_ref) per target node, in execution order."""
-    return [(handoff, ref) for kind, handoff, ref in _operation_positions(node) if kind == "target"]
+    return [(handoff, ref) for kind, handoff, ref, _conn in _operation_positions(node)
+            if kind == "target"]
 
 
-def _emitted_positions(body, metadata):
-    """(handoff, action) per position: every operation node but the listener entry.
+def _ref_key(ref):
+    return ref[len("$ref:"):] if isinstance(ref, str) and ref.startswith("$ref:") else ""
+
+
+def _destination(configs, operation_ref, connection_ref):
+    """What a position's node actually CALLS, read from the components its refs name.
+
+    ``(field, value)`` pairs, every value a string so positions stay sortable:
+    the refs themselves, the resolved operation's configured ``path``, the
+    resolved connection's ``base_url``, and whether the operation is wired to
+    the very connection the node names (``connection_ref_key``). A
+    ``connector_call`` names no connection: it calls through its operation's
+    own, which is then the connection resolved.
+    """
+    operation = configs.get(_ref_key(operation_ref)) or {}
+    bound = operation.get("connection_ref_key")
+    if connection_ref is None and bound:
+        connection_ref = "$ref:" + bound
+    connection = configs.get(_ref_key(connection_ref)) or {}
+    return (("base_url", str(connection.get("base_url") or "")),
+            ("connection_ref", connection_ref or ""),
+            ("operation_ref", operation_ref or ""),
+            ("path", str(operation.get("path") or "")),
+            ("wired", "" if bound is None else "yes" if bound == _ref_key(connection_ref) else "no"))
+
+
+def _emitted_positions(body, metadata, configs=None):
+    """(handoff, action, destination) per position: every operation node but the
+    listener entry.
 
     The listener entry is graded by its own census row; every other
     operation-bearing node — a source, a target, or a connector_call standing in
     for either (a dead-letter guard emits both ends as calls) — fills a position.
+    ``configs`` (component key -> config) resolves each position's destination.
     """
-    return [(handoff, _resolved(metadata, ref)[1])
-            for kind, handoff, ref in _operation_positions(body["body"]) if kind != "listener"]
+    configs = configs or {}
+    return [(handoff, _resolved(metadata, ref)[1], _destination(configs, ref, conn))
+            for kind, handoff, ref, conn in _operation_positions(body["body"]) if kind != "listener"]
 
 
 def _input_targets(raw):
@@ -239,8 +285,40 @@ def _input_targets(raw):
     return [raw["target"]] if raw.get("target") else []
 
 
-def _asked_positions(raw, method_typed=True):
-    """The (handoff, method) the input asked for, per position, in order.
+def _material_targets(material):
+    """``part_key`` -> target material, and the single unkeyed target, if any."""
+    material = material or {}
+    keyed = {entry.get("part_key"): entry for entry in material.get("targets") or ()
+             if isinstance(entry, dict)}
+    single = material.get("target") if isinstance(material.get("target"), dict) else None
+    return keyed, single
+
+
+def _asked_destination(target, material_target):
+    """The destination identity the INPUT and its component material fix for one target.
+
+    Never derived from the recipe's key derivation, which the executor and the
+    preparer share: the REST operation's ``path`` and the created connection's
+    ``base_url`` come from the material entry for that target (the material
+    entry whose ``part_key`` is the target's), and a reused connection is the
+    input's own ``connection_key``. Every target must also be wired to the
+    connection its node names.
+    """
+    material_target = material_target or {}
+    connection = material_target.get("connection") or {}
+    operation = material_target.get("operation") or {}
+    asked = [("wired", "yes")]
+    if target.get("connection_key"):
+        asked.append(("connection_ref", "$ref:" + target["connection_key"]))
+    elif connection.get("base_url"):
+        asked.append(("base_url", connection["base_url"]))
+    if operation.get("path"):
+        asked.append(("path", operation["path"]))
+    return tuple(sorted(asked))
+
+
+def _asked_positions(raw, method_typed=True, material=None):
+    """The (handoff, method, destination) the input asked for, per position, in order.
 
     Identity is POSITION, which the input fixes and no key derivation can
     rename: the executor and the preparer share the derived operation keys, so a
@@ -250,23 +328,46 @@ def _asked_positions(raw, method_typed=True):
     ``document_stream``) and its method graded only where the input field is
     typed with the method vocabulary (``None`` otherwise: a database write names
     no method).
+
+    A target position also carries the DESTINATION its input and material fix
+    (:func:`_asked_destination`); a source position carries ``None``. A method
+    alone cannot tell two legs of one verb apart, so a leg that calls an earlier
+    leg's destination would otherwise go unseen.
     """
     modes = {link["to_part"]: (link.get("handoff") or {}).get("mode", _STREAM)
              for link in raw.get("links") or ()}
-    asked = [(_STREAM, None)] if raw.get("source") else []
+    keyed, single = _material_targets(material)
+    asked = [(_STREAM, None, None)] if raw.get("source") else []
     for target in _input_targets(raw):
         method = target.get("method") if method_typed else None
+        material_target = keyed.get(target.get("part_key")) if keyed else single
         asked.append((modes.get(target.get("part_key"), _STREAM),
-                      method.casefold() if isinstance(method, str) else None))
+                      method.casefold() if isinstance(method, str) else None,
+                      _asked_destination(target, material_target)))
     return asked
 
 
 def _position_mismatch(asked, emitted):
+    """Whether the emitted positions disagree with what the input asked for.
+
+    Position by position: the handoff, the method where the input types one,
+    and every destination field the input fixes; and across the target
+    positions, no two may call the same operation.
+    """
     if asked is None:
         return False
-    return len(asked) != len(emitted) or any(
-        asked_handoff != handoff or (asked_method is not None and asked_method != action)
-        for (asked_handoff, asked_method), (handoff, action) in zip(asked, emitted))
+    if len(asked) != len(emitted):
+        return True
+    targets = []
+    for (asked_handoff, asked_method, asked_destination), (handoff, action, destination) in zip(
+            asked, emitted):
+        if asked_handoff != handoff or (asked_method is not None and asked_method != action):
+            return True
+        if asked_destination is not None:
+            if not set(asked_destination) <= set(destination):
+                return True
+            targets.append(dict(destination)["operation_ref"])
+    return len(set(targets)) != len(targets)
 
 
 def _disagreements(graded):
@@ -308,15 +409,56 @@ def _observe_unit(producer, scenario, ir, components, asked):
     observations = [(producer, site, role) + _resolved(metadata, ref)
                     for site, role, ref in _endpoints(body["body"])]
     symbols = build_symbol_table(list(components), connector_metadata=metadata)
-    row = (producer, scenario, asked, _emitted_positions(body, metadata),
+    configs = {component.key: dict(component.config or {}) for component in components}
+    row = (producer, scenario, asked, _emitted_positions(body, metadata, configs),
            _compile_codes(ir, symbols))
-    return observations, row, (ir, symbols, metadata)
+    return observations, row, (ir, symbols, metadata, configs)
 
 
 def _refusal_codes(exc):
     if isinstance(exc, RecipeError):
         return tuple(diagnostic.code for diagnostic in exc.diagnostics) or ("RECIPE_ERROR",)
     return ("MATERIAL_INVALID",)
+
+
+#: Prefix of a code that normal normalization raised, so a graded row tells it
+#: apart from the bare compile's codes it rides beside.
+_NORMALIZATION = "normalization:"
+
+
+def _compile_only(codes):
+    """The bare compile's codes of a graded row, without normalization's."""
+    return tuple(code for code in codes if not code.startswith(_NORMALIZATION))
+
+
+def _normalization_codes(registry, descriptor, raw, material, base):
+    """Codes from running ONE recipe case through the authoring surface's normal path.
+
+    ``_normalize_intent`` -> ``_normalize_recipe_intent``: the trusted preparer,
+    ``run_recipes`` (composition, patch conflicts, the input and canonical
+    gates), governance and the compile — what a caller's typed recipe request
+    meets after discovery. It resolves the registry at call time, so the
+    registry under census is installed for the call; a refusal is graded like a
+    compile code (the diagnostics' cause codes, prefixed ``normalization:``).
+    """
+    invocation = {"recipe_id": descriptor.recipe_id, "recipe_version": descriptor.recipe_version,
+                  "invocation_id": "census", "raw_input": copy.deepcopy(dict(raw))}
+    if material is not None:
+        invocation["component_material"] = copy.deepcopy(dict(material))
+    intent = {"intent_kind": "recipe", "integration_name": "Endpoint census",
+              "invocations": [invocation],
+              "base_components": [component.model_dump(mode="json", exclude_none=True)
+                                  for component in base]}
+    try:
+        with mock.patch.object(_engine, "production_registry", lambda: registry):
+            _normalize_intent(parse_authoring_request_v1({"intent": intent}))
+    except AuthoringWorkflowError as exc:
+        codes = tuple(code for diagnostic in exc.diagnostics
+                      for code in (diagnostic.cause_codes or (diagnostic.code,)))
+        return tuple(_NORMALIZATION + code for code in codes or (exc.code,))
+    except (RecipeError, pydantic.ValidationError) as exc:
+        return tuple(_NORMALIZATION + code for code in _refusal_codes(exc))
+    return ()
 
 
 # ---------------------------------------------------------------------------
@@ -497,7 +639,9 @@ def _run_recipe(registry, descriptor, raw, material, base):
     The executor runs through ``engine._execute_deterministically``: twice,
     against two independently validated inputs, each result re-validated as a
     declared contribution type with unique ids. A malformed or duplicate
-    contribution is refused here as the engine refuses it.
+    contribution is refused here as the engine refuses it. Compilation and
+    normal normalization come AFTER discovery (:func:`_observe_invocation`),
+    so neither can hide a pair from the census.
     """
     validated = _validate_input(descriptor, registry, raw)
     components = list(base)
@@ -524,6 +668,10 @@ def _observe_invocation(result, registry, descriptor, producer, scenario, raw, m
     against what was asked, not against what it wrote. A successful return with
     no process unit is itself a graded row when the input asked for positions:
     an executor cannot make a scenario vanish by emitting nothing.
+
+    Once the units are observed, the same case is normalized through the
+    authoring surface (:func:`_normalization_codes`) and its refusal codes join
+    every row the case produced.
     """
     try:
         validated, components, contributions = _run_recipe(registry, descriptor, raw, material, base)
@@ -532,20 +680,23 @@ def _observe_invocation(result, registry, descriptor, producer, scenario, raw, m
         return None
     dumped = validated.model_dump(mode="json", exclude_none=True)
     method_typed = model is None or bool(_method_paths(model))
-    asked = _asked_positions(dumped, method_typed)
+    asked = _asked_positions(dumped, method_typed, material)
     if requested_method is not None:
-        asked = [(handoff, requested_method.casefold() if method is not None else None)
-                 for handoff, method in asked]
+        asked = [(handoff, requested_method.casefold() if method is not None else None, destination)
+                 for handoff, method, destination in asked]
     units = [contribution for contribution in contributions
              if contribution.contribution_kind == "process_unit"]
+    rows = []
     if not units and asked:
-        result.graded.append((producer, scenario, asked, [], ()))
+        rows.append((producer, scenario, asked, [], ()))
     for contribution in units:
         observations, row, unit = _observe_unit(
             producer, scenario, contribution.unit.process_ir, components, asked)
         result.observations.extend(observations)
-        result.graded.append(row)
+        rows.append(row)
         result.units[(producer, scenario)] = unit
+    normalized = _normalization_codes(registry, descriptor, raw, material, base)
+    result.graded.extend(row[:4] + (row[4] + normalized,) for row in rows)
     return dumped
 
 
@@ -650,7 +801,8 @@ def _observe_import_drafts(registry=None):
             scenario = "artifact:{0}".format(method or "default")
             if draft and draft["intent"]["intent_kind"] == "process_ir":
                 components = _draft_components(draft["intent"])
-                asked = [(_STREAM, None), (_STREAM, method.casefold() if method else None)]
+                asked = [(_STREAM, None, None),
+                         (_STREAM, method.casefold() if method else None, (("wired", "yes"),))]
                 for index, unit in enumerate(draft["intent"]["units"]):
                     observations, row, compiled = _observe_unit(
                         producer, "{0}:unit:{1}".format(scenario, index),
@@ -761,7 +913,8 @@ def _observe_examples(root=None, directories=None):
             # An example that records the recipe request it was assembled from is
             # graded by position against that request; any other is compile-only.
             request = document.get("recipe_request") or {}
-            asked = _asked_positions(request["raw_input"]) if request.get("raw_input") else None
+            asked = (_asked_positions(request["raw_input"], material=request.get("component_material"))
+                     if request.get("raw_input") else None)
             for index, holder in enumerate(holders):
                 observations, row, _unit = _observe_unit(
                     producer, "unit:{0}".format(index), parse_process_ir_v1(holder), components,
@@ -794,6 +947,42 @@ def _observe_compat():
             pair = (_canonical_pair(binding["connector_type"], binding["action_type"])
                     if binding else (_UNRESOLVED, ref))
             observations.append((_COMPAT_PRODUCER, site, role) + pair)
+    return SimpleNamespace(observations=observations, refused=refused)
+
+
+def _sync_pipeline_cases():
+    return json.loads(_SYNC_PIPELINE_CASES.read_text(encoding="utf-8"))["cases"]
+
+
+def _observe_sync_pipeline(cases=None):
+    """The legacy sync_pipeline adapter over the emitter parity cases.
+
+    Each case's config is lowered exactly as ``SyncPipelineBuilder.build`` lowers
+    it, then adapted; every endpoint ref is a path-scoped alias whose symbol
+    requirement points (``source_pointer``) at the core stage it was minted from,
+    and that stage's own ``connector_type`` / ``action_type`` resolve the pair.
+    """
+    from boomi_mcp.categories.components.builders.process_flow_builder import SyncPipelineBuilder
+    from boomi_mcp.compiler.process_ir.legacy_adapters.contracts import LegacyAdapterError
+    from boomi_mcp.compiler.process_ir.legacy_adapters.sync_pipeline import adapt_sync_pipeline
+
+    observations, refused = [], {}
+    for name, case in sorted((cases if cases is not None else _sync_pipeline_cases()).items()):
+        core = SyncPipelineBuilder.lower_config(copy.deepcopy(case["config"]))
+        try:
+            adapted = adapt_sync_pipeline(copy.deepcopy(core))
+        except (LegacyAdapterError, ProcessIRValidationError) as exc:
+            refused[name] = sorted({diagnostic.code for diagnostic in exc.diagnostics})
+            continue
+        pointers = {r.ir_ref: r.source_pointer for r in adapted.symbol_requirements}
+        body = adapted.process_ir.model_dump(mode="json", exclude_none=True)["body"]
+        for site, role, ref in _endpoints(body):
+            stage_name = (pointers.get(ref) or "").strip("/").split("/")[0]
+            stage = core.get(stage_name) if stage_name else None
+            pair = (_canonical_pair(stage.get("connector_type"), stage.get("action_type"))
+                    if isinstance(stage, dict) and stage.get("connector_type") and stage.get("action_type")
+                    else (_UNRESOLVED, ref))
+            observations.append((_SYNC_PIPELINE_PRODUCER, site, role) + pair)
     return SimpleNamespace(observations=observations, refused=refused)
 
 
@@ -860,7 +1049,8 @@ def _discover(registry=None):
     drafts = _observe_import_drafts(registry)
     examples = _observe_examples()
     compat = _observe_compat()
-    return SimpleNamespace(
+    sync_pipeline = _observe_sync_pipeline()
+    return SimpleNamespace(sync_pipeline=sync_pipeline,
         recipes=recipes.observations, scenarios=recipes.scenarios, recipe_census=recipes,
         staged=_staged_rows(recipes.graded), units={**recipes.units, **drafts.units},
         goldens=goldens, by_golden=by_golden, drafts=drafts.observations, import_census=drafts,
@@ -876,7 +1066,7 @@ def observed():
 
 def _discovered(observed):
     return set(observed.recipes + observed.drafts + observed.examples + observed.goldens
-               + observed.compat.observations)
+               + observed.compat.observations + observed.sync_pipeline.observations)
 
 
 def _census_problems(observed, table=None):
@@ -887,6 +1077,99 @@ def _census_problems(observed, table=None):
 # ---------------------------------------------------------------------------
 # The census
 # ---------------------------------------------------------------------------
+
+
+#: A file reference in table prose: a slash path or a bare file name with a known
+#: extension, then optionally ``::symbol`` (a dotted qualname) or a following
+#: CONSTANT_NAME.
+_FILE_REFERENCE = re.compile(
+    r"(?<![\w./-])(?P<path>[\w-]+(?:/[\w.-]+)*\.(?:py|json|jsonl|md|xml|gz|txt|yaml|yml))"
+    r"(?![\w/-])(?:::(?P<symbol>[\w.<>]+)|\s+(?P<constant>[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b)?")
+
+
+def _table_strings(node):
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, dict):
+        for value in node.values():
+            yield from _table_strings(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _table_strings(value)
+
+
+def _symbol_problem(path, symbol):
+    """Why ``symbol`` does not name something in ``path`` (``None`` when it does)."""
+    if symbol == "<module>":
+        return None
+    text = path.read_text(encoding="utf-8")
+    if path.suffix == ".py":
+        tree = ast.parse(text)
+        names = {qualname for qualname, _node in _functions(tree)}
+        names.update(node.name for node in ast.walk(tree)
+                     if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)))
+        names.update(target.id for node in ast.walk(tree) if isinstance(node, (ast.Assign, ast.AnnAssign))
+                     for target in (node.targets if isinstance(node, ast.Assign) else [node.target])
+                     if isinstance(target, ast.Name))
+        return None if symbol in names else "symbol not defined"
+    return None if re.search(r"\b{0}\b".format(re.escape(symbol)), text) else "symbol not present"
+
+
+def _reference_problems(table, root=None):
+    """Every table reference to a repo file that does not resolve.
+
+    A reference names a path from the repository root; a bare file name, a path
+    that is no file, or a ``::symbol`` / ``CONSTANT`` the file does not define
+    is a problem. A registered row must cite at least one resolving path, so
+    evidence rewritten into a form the scan does not read cannot pass empty.
+    """
+    root = root or _ROOT
+    problems = []
+    for text in _table_strings(table):
+        for match in _FILE_REFERENCE.finditer(text):
+            path = match.group("path")
+            if "/" not in path:
+                problems.append(("not a repo path", path))
+                continue
+            resolved = root / path
+            if not resolved.is_file():
+                problems.append(("no such file", path))
+                continue
+            symbol = match.group("symbol") or match.group("constant")
+            why = symbol and _symbol_problem(resolved, symbol)
+            if why:
+                problems.append((why, path, symbol))
+    for row in table["rows"]:
+        if row["disposition"] == "registered-with-evidence" and not any(
+                "/" in match.group("path") and (root / match.group("path")).is_file()
+                for match in _FILE_REFERENCE.finditer(row.get("evidence") or "")):
+            problems.append(("registered row cites no repo path", _key(row)))
+    return sorted(set(problems), key=str)
+
+
+def test_every_cited_repo_path_and_symbol_resolves():
+    assert _reference_problems(_table()) == []
+
+
+def test_a_cited_path_or_symbol_that_does_not_resolve_fails():
+    """Non-vacuity of the reference check: a registered row whose evidence names a
+    missing file, a missing symbol, a bare file name, or no path at all fails."""
+    table = _table()
+    row = next(r for r in table["rows"] if r["disposition"] == "registered-with-evidence")
+    evidence = row["evidence"]
+    for replacement, why in (
+            ("src/boomi_mcp/compiler/process_ir/no_such_capabilities.py", "no such file"),
+            ("src/boomi_mcp/compiler/process_ir/connector_capabilities.py NO_SUCH_TABLE_V1",
+             "symbol not defined"),
+            ("src/boomi_mcp/compiler/process_ir/connector_capabilities.py::no_such_function",
+             "symbol not defined"),
+            ("connector_capabilities.py", "not a repo path"),
+            ("the capability table", "registered row cites no repo path")):
+        mutated = copy.deepcopy(table)
+        target = next(r for r in mutated["rows"] if _key(r) == _key(row))
+        target["evidence"] = replacement + " evidence"
+        assert evidence != target["evidence"]
+        assert any(problem[0] == why for problem in _reference_problems(mutated)), (replacement, why)
 
 
 def test_the_table_is_well_formed():
@@ -977,13 +1260,16 @@ def test_every_optional_input_arm_is_exercised_or_dispositioned(observed):
 def test_every_scenario_emits_its_positions_and_compiles_clean(observed):
     """ONE grading for every recipe, import and example unit.
 
-    Per unit: the emitted body's (handoff, method) position by position — the
-    handoff read from the body's own cache_put/cache_get in leg order, never
-    from the scenario's name — equals what its input assigned to each position,
-    and the unit compiles clean against the symbol table built from its own
-    components, so the compiler's reference resolution and lineage rules apply.
-    A refused scenario (the engine's contribution validation included) is a row
-    with no emitted positions and the refusal's codes.
+    Per unit: the emitted body's (handoff, method, destination) position by
+    position — the handoff read from the body's own cache_put/cache_get in leg
+    order, never from the scenario's name; the destination read from the
+    components its refs name — equals what its input and component material
+    assigned to each position, and the unit compiles clean against the symbol
+    table built from its own components, so the compiler's reference resolution
+    and lineage rules apply. A recipe case is also normalized through the
+    authoring surface, and any refusal there rides on its rows. A refused
+    scenario (the engine's contribution validation included) is a row with no
+    emitted positions and the refusal's codes.
     """
     assert observed.graded
     assert _disagreements(observed.graded) == []
@@ -996,10 +1282,10 @@ def test_every_cache_staged_scenario_emits_and_compiles_what_it_asked_for(observ
     assert _disagreements(observed.staged) == []
     staged_positions = {(producer, scenario.split(":")[1], index)
                         for producer, scenario, asked, _emitted, _codes in observed.staged
-                        for index, (handoff, _method) in enumerate(asked) if handoff == _CACHE}
+                        for index, (handoff, _method, _dest) in enumerate(asked) if handoff == _CACHE}
     target_positions = {(producer, scenario.split(":")[1], index)
                         for producer, scenario, asked, _emitted, _codes in observed.staged
-                        for index, (_handoff, method) in enumerate(asked) if method is not None}
+                        for index, (_handoff, method, _dest) in enumerate(asked) if method is not None}
     assert staged_positions == target_positions, (staged_positions, target_positions)
 
 
@@ -1008,8 +1294,8 @@ def _position_methods(staged):
     coverage = {}
     for producer, scenario, asked, emitted, _codes in staged:
         seed = scenario.split(":")[1]
-        for position, ((_asked_handoff, asked_method), (handoff, method)) in enumerate(
-                zip(asked, emitted)):
+        for position, ((_asked_handoff, asked_method, _asked_dest), (handoff, method, _dest)) in \
+                enumerate(zip(asked, emitted)):
             if asked_method is None:
                 continue
             coverage.setdefault((producer, seed, position, handoff), set()).add(method)
@@ -1058,7 +1344,7 @@ def _staged_unit(observed):
 def test_the_compiler_refuses_a_staged_unit_whose_write_follows_its_reader(observed):
     """Non-vacuity of the compile check, on a real emitted unit: move the cache
     write after its consumer and the compiler refuses the branch order."""
-    _producer, _scenario, _asked, ir, symbols, _metadata = _staged_unit(observed)
+    _producer, _scenario, _asked, ir, symbols, _metadata, _configs = _staged_unit(observed)
     body = ir.model_dump(mode="json", exclude_none=True)
     branch = next(step for step in body["body"]["steps"] if step["kind"] == "branch")
     writer = next(i for i, leg in enumerate(branch["legs"])
@@ -1079,15 +1365,15 @@ def test_the_staged_guards_fail_on_a_pinned_leg_and_on_a_whole_leg_swap(observed
     census's own comparison must reject it.
     """
     vocabulary = {method.casefold() for method in typing.get_args(_METHODS)}
-    stream = next(position for position, (handoff, method) in enumerate(observed.staged[0][2])
+    stream = next(position for position, (handoff, method, _dest) in enumerate(observed.staged[0][2])
                   if handoff == _STREAM and method is not None)
     pinned = [(producer, scenario, asked,
-               [(handoff, "post" if index == stream else method)
-                for index, (handoff, method) in enumerate(emitted)], codes)
+               [(handoff, "post" if index == stream else method, dest)
+                for index, (handoff, method, dest) in enumerate(emitted)], codes)
               for producer, scenario, asked, emitted, codes in observed.staged]
     assert any(methods != vocabulary for methods in _position_methods(pinned).values())
 
-    producer, scenario, asked, ir, symbols, metadata = _staged_unit(observed)
+    producer, scenario, asked, ir, symbols, metadata, configs = _staged_unit(observed)
     body = ir.model_dump(mode="json", exclude_none=True)
     branch = next(step for step in body["body"]["steps"] if step["kind"] == "branch")
     targets = [index for index, leg in enumerate(branch["legs"])
@@ -1096,8 +1382,8 @@ def test_the_staged_guards_fail_on_a_pinned_leg_and_on_a_whole_leg_swap(observed
     branch["legs"][first], branch["legs"][second] = branch["legs"][second], branch["legs"][first]
     swapped = parse_process_ir_v1(body)
     codes = _compile_codes(swapped, symbols)
-    emitted = _emitted_positions(body, metadata)
-    original = _emitted_positions(ir.model_dump(mode="json", exclude_none=True), metadata)
+    emitted = _emitted_positions(body, metadata, configs)
+    original = _emitted_positions(ir.model_dump(mode="json", exclude_none=True), metadata, configs)
     assert codes == (), codes
     assert not _position_mismatch(asked, original), (asked, original)
     assert sorted(emitted) == sorted(original) and emitted != original, (original, emitted)
@@ -1199,6 +1485,29 @@ def test_the_compat_adapter_refuses_only_its_pinned_cases(observed):
     assert observed.compat.refused == {
         name: entry["codes"] for name, entry in _table()["compat_refusals"].items()}
     assert observed.compat.observations
+
+
+def test_the_sync_pipeline_adapter_adapts_every_parity_case(observed):
+    """Every sync-pipeline parity case adapts, and each resolves concretely: the WSS
+    Listen entry and the REST POST target among them."""
+    assert observed.sync_pipeline.refused == {}
+    assert observed.sync_pipeline.observations
+    assert not any(family == _UNRESOLVED for *_rest, family, _action in observed.sync_pipeline.observations)
+    assert {(_SYNC_PIPELINE_PRODUCER, "root", "listener", "wss", "listen"),
+            (_SYNC_PIPELINE_PRODUCER, "root", "target", REST_FAMILY, "post")} <= set(
+        observed.sync_pipeline.observations)
+
+
+def test_the_sync_pipeline_census_fails_on_a_new_adapter_pair():
+    """A sync-pipeline case whose REST target changes verb is a new compat pair."""
+    cases = copy.deepcopy(_sync_pipeline_cases())
+    send = next(stage["config"] for stage in cases["wss_listen_rest_send"]["config"]["pipeline"]["stages"]
+                if stage["kind"] == "send")
+    assert send["action_type"] == "POST", send
+    send["action_type"] = "DELETE"
+    missing, _stale, _duplicate = _compare(set(_observe_sync_pipeline(cases).observations),
+                                           _table()["rows"])
+    assert missing == [(_SYNC_PIPELINE_PRODUCER, "root", "target", REST_FAMILY, "delete")], missing
 
 
 # ---------------------------------------------------------------------------
@@ -1525,7 +1834,8 @@ def test_every_unit_is_compiled_so_a_dangling_connection_fails(monkeypatch):
     _mutate_root(monkeypatch, fanout, "_root_v2", dangle)
     bad = _disagreements(_observe_recipes().graded)
     assert bad and not any(row[1].startswith("cache_staged:") for row in bad), bad
-    assert all(row[4] == ("PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND",) for row in bad), bad
+    assert all(_compile_only(row[4]) == ("PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND",)
+               for row in bad), bad
 
 
 def test_a_dropped_fanout_leg_fails_the_position_grading(monkeypatch):
@@ -1546,6 +1856,104 @@ def test_a_dropped_fanout_leg_fails_the_position_grading(monkeypatch):
     bad = _disagreements(recipes.graded)
     assert set(recipes.observations) == baseline
     assert bad and all(codes == () for *_rest, codes in bad), bad
+
+
+def _without_destinations(graded):
+    """The rows as the grading saw them before destinations were graded."""
+    return [(producer, scenario,
+             None if asked is None else [(handoff, method, None) for handoff, method, _d in asked],
+             emitted, codes)
+            for producer, scenario, asked, emitted, codes in graded]
+
+
+def test_a_leg_that_calls_an_earlier_legs_destination_fails_the_grading(monkeypatch):
+    """ARC-189 B: a fan-out whose second target leg calls the FIRST leg's connection
+    and operation, whenever the two legs share a method, keeps every handoff and
+    method, keeps the census key set, compiles and normalizes clean, so only the
+    per-position destination grade sees a process that calls one destination
+    twice and never the other."""
+    from boomi_mcp.recipes.builtins import fanout
+
+    def share_destination(body, inp, _keys):
+        if inp.targets[0].method == inp.targets[1].method:
+            branch = _branch(body)
+            first, second = _target_legs(branch)[:2]
+            for field in ("connection_ref", "operation_ref"):
+                branch["legs"][second]["terminal"][field] = branch["legs"][first]["terminal"][field]
+
+    baseline = set(_observe_recipes().observations)
+    _mutate_root(monkeypatch, fanout, "_root_v2", share_destination)
+    recipes = _observe_recipes()
+    bad = _disagreements(recipes.graded)
+    assert set(recipes.observations) == baseline
+    assert bad and all(row[0] == "recipe:boomi.compose.db_rest_fanout@2.0.0" for row in bad), bad
+    assert all(codes == () for *_rest, codes in bad), bad
+    assert _disagreements(_without_destinations(bad)) == []
+
+
+def test_the_destination_grade_reads_the_material_not_the_key_derivation():
+    """Non-vacuity of the destination comparison on a fixed two-target input: the
+    expectation per position comes from the material entry with that position's
+    part_key, a swapped path or base URL fails, and two positions calling one
+    operation fail even where the material cannot tell them apart."""
+    raw = {"source": {"part_key": "src"}, "targets": [
+        {"part_key": "a", "method": "POST"}, {"part_key": "b", "method": "POST"}]}
+    material = {"targets": [
+        {"part_key": "b", "connection": {"base_url": "https://b"}, "operation": {"path": "/b"}},
+        {"part_key": "a", "connection": {"base_url": "https://a"}, "operation": {"path": "/a"}}]}
+    configs = {"ca": {"base_url": "https://a"}, "cb": {"base_url": "https://b"},
+               "oa": {"path": "/a", "connection_ref_key": "ca"},
+               "ob": {"path": "/b", "connection_ref_key": "cb"}}
+
+    def emitted(*legs):
+        return [(_STREAM, "get", _destination(configs, "$ref:src_op", "$ref:src_conn"))] + [
+            (_STREAM, "post", _destination(configs, "$ref:" + op, "$ref:" + conn)) for conn, op in legs]
+
+    asked = _asked_positions(raw, material=material)
+    assert not _position_mismatch(asked, emitted(("ca", "oa"), ("cb", "ob")))
+    for legs in ((("cb", "ob"), ("ca", "oa")), (("ca", "oa"), ("ca", "oa")),
+                 (("ca", "oa"), ("ca", "ob")), (("ca", "oa"), ("cb", "oa"))):
+        assert _position_mismatch(asked, emitted(*legs)), legs
+    same = {"targets": [dict(entry, connection={"base_url": "https://x"}, operation={"path": "/x"})
+                        for entry in material["targets"]]}
+    configs.update({"cx": {"base_url": "https://x"}, "ox": {"path": "/x", "connection_ref_key": "cx"},
+                    "oy": {"path": "/x", "connection_ref_key": "cx"}})
+    asked = _asked_positions(raw, material=same)
+    assert not _position_mismatch(asked, emitted(("cx", "ox"), ("cx", "oy")))
+    assert _position_mismatch(asked, emitted(("cx", "ox"), ("cx", "ox")))
+
+
+def test_a_process_key_normalization_refuses_fails_the_grading(monkeypatch):
+    """ARC-189 A: a fan-out that emits its process unit (and its process
+    requirement) under the SOURCE CONNECTION's key passes the engine's
+    contribution validation, keeps the census key set, every position and a clean
+    bare compile, so only the normal normalization path — whose composition
+    refuses a process unit claiming a supporting component's key with
+    RECIPE_PATCH_CONFLICT — sees it."""
+    from boomi_mcp.recipes.builtins import fanout
+
+    envelope, requirement = fanout.ProcessComponentEnvelopeV1, fanout.RequireProcessV1
+    claimed = {}
+
+    def source_keyed_envelope(**fields):
+        # The fan-out lists the source connection first among the root's edges.
+        source, *rest = fields["depends_on"]
+        claimed["key"] = source
+        return envelope(**dict(fields, component_key=source, depends_on=tuple(rest)))
+
+    def source_keyed_requirement(**fields):
+        return requirement(**dict(fields, process_key=claimed["key"]))
+
+    baseline = set(_observe_recipes().observations)
+    monkeypatch.setattr(fanout, "ProcessComponentEnvelopeV1", source_keyed_envelope)
+    monkeypatch.setattr(fanout, "RequireProcessV1", source_keyed_requirement)
+    recipes = _observe_recipes()
+    bad = _disagreements(recipes.graded)
+    assert set(recipes.observations) == baseline
+    assert bad and all(row[0] == "recipe:boomi.compose.db_rest_fanout@2.0.0" for row in bad), bad
+    assert all(_compile_only(codes) == () and not _position_mismatch(asked, emitted)
+               for _p, _s, asked, emitted, codes in bad), bad
+    assert all(_NORMALIZATION + "RECIPE_PATCH_CONFLICT" in codes for *_rest, codes in bad), bad
 
 
 def test_an_executor_that_emits_no_unit_fails_the_position_grading():

@@ -617,15 +617,18 @@ def live_identity_from_component_xml(
                         "paths": [],
                     }
                 )
-        if subtype is None and "subType" in attributes:
-            subtype = attributes["subType"]
-        # WHAT THE PAYLOAD SAYS IT IS. The caller's declaration beside the XML is
-        # not this: a request declaring a connection while submitting an action
-        # payload installs an ACTION, because the platform reads the bytes and
-        # not the request. Reading the declaration let that request skip the very
-        # rule the declaration was used to select.
-        if component_type is None and "type" in attributes:
-            component_type = attributes["type"]
+        # THE ROOT ELEMENT'S OWN ATTRIBUTES, and no other element's (ARC-189-r2-1).
+        # The platform stores a component's kind and subtype on the `Component`
+        # root; taking the first `subType` or `type` met anywhere let a child
+        # element name the family a root omits, and let an inner field's `type`
+        # stand in for an untyped root's kind (L3C-189-7).
+        if len(stack) == 1:
+            subtype = attributes.get("subType")
+            # WHAT THE PAYLOAD SAYS IT IS. The caller's declaration beside the XML
+            # is not this: a request declaring a connection while submitting an
+            # action payload installs an ACTION, because the platform reads the
+            # bytes and not the request.
+            component_type = attributes.get("type")
         # A DIRECT CHILD of the family config, not any descendant. A nested
         # decoy path otherwise masked an operation that names none.
         if (
@@ -1008,7 +1011,36 @@ def build_connector_resolution_snapshot(
             # family is WHERE THE VERB LIVES, which the reader now knows for all
             # three; whether the caller's own bytes settle it is the same
             # question everywhere.
+            # THE BYTES MUST NAME THE KIND THE REQUEST DECLARES (ARC-189-r2-1). A
+            # connection's capture submitted for an operation installs a
+            # connection: the reference resolved as an operation, every verb
+            # comparison skipped the connection's absent verb, and apply handed
+            # the connection's bytes to the operation writer. A root naming no
+            # kind settles nothing either, so it cannot stand for the declared one.
             document_type = identity.document_component_type or ""
+            declared_kind = str(getattr(component, "type", "") or "").strip().casefold()
+            if document_type.strip().casefold() != declared_kind:
+                failures.append(
+                    ConnectorIdentityError(
+                        CONNECTOR_REPLAY_SUBMITTED_XML_UNREADABLE,
+                        (
+                            "component {0!r} is declared as a {1!r} component, but "
+                            "the raw component XML it supplies {2}, so what it "
+                            "would install is not that component. Supply XML whose "
+                            "root names the declared component type."
+                        ).format(
+                            key,
+                            declared_kind,
+                            # The submitted type is not echoed: a diagnostic names
+                            # the offending field, never the caller's value at it.
+                            "names no component type on its root"
+                            if not document_type.strip()
+                            else "names another component type on its root",
+                        ),
+                        component_key=key,
+                    )
+                )
+                continue
             if (
                 "connector-action" in document_type
                 and identity.family in _FAMILIES_WITH_A_KNOWN_VERB_LOCATION
@@ -1419,22 +1451,9 @@ def assert_declared_matches_resolved(
         # subtype's bytes compiled as a REST endpoint and wrote the OEM component:
         # the family comparison below skips an unknown family, and only this
         # guard knows the document named one.
-        # A SUBMITTED document that names NO family — its subtype absent or
-        # blank — settles nothing either (reopened ARC-189-1): the caller's own
-        # bytes are what apply installs, so a declaration cannot stand in for a
-        # family those bytes omit. The account's bytes keep "could not tell".
         _submitted = getattr(identity, "authority", None) == "submitted_xml"
-        # Whatever the document says it is: this loop sees only components the
-        # REQUEST submits as connectors (`identity_reads_component`), and the
-        # reader's `document_component_type` is the first `type` attribute in the
-        # document, which an untyped root leaves to an inner field (L3C-189-7) —
-        # so it cannot decide which submitted bytes escape this rule.
-        _submitted_names_none = (
-            _submitted and identity.family is None and not identity.family_unrecognized
-        )
         if (
-            ((identity.source == "live" or _submitted) and identity.family_unrecognized
-             or _submitted_names_none)
+            (identity.source == "live" or _submitted) and identity.family_unrecognized
             and declared_family is not None
             and str(declared_family).strip()
         ):
@@ -1442,16 +1461,14 @@ def assert_declared_matches_resolved(
                 CONNECTOR_REPLAY_IDENTITY_MISMATCH,
                 (
                     "component {0!r} is declared with family {1!r}, but {2} "
-                    "{3}. The declaration is an assertion, not an override."
+                    "is of a connector family that is not recognized. The "
+                    "declaration is an assertion, not an override."
                 ).format(
                     key,
                     declared_family,
                     "the XML this request submits"
                     if _submitted
                     else "the component stored in the account",
-                    "names no connector family"
-                    if _submitted_names_none
-                    else "is of a connector family that is not recognized",
                 ),
                 component_key=key,
                 field="family",
@@ -1461,8 +1478,41 @@ def assert_declared_matches_resolved(
             ("action", identity.action, declared_action, True, True),
             ("path", live_path, declared_path, False, False),
         ):
-            if theirs is None or mine is None:
+            if theirs is None:
                 # A declaration that says nothing asserts nothing.
+                continue
+            if mine is None:
+                # THE CALLER'S OWN BYTES MUST SETTLE WHAT ITS DECLARATION ASSERTS
+                # (ARC-189-r2-1). "I could not tell" is the account's answer, never
+                # the submitted XML's: those bytes are what apply installs, so a
+                # declared family or verb they omit is a fact the declaration
+                # invents. One rule for every vocabulary field, replacing the
+                # enumeration of ways bytes can omit one (an absent, blank or
+                # child-only subtype; a connection's capture, which names no verb;
+                # a REST operation storing no path, or composing it per document,
+                # beside a declared static one). A conflicting submitted route is
+                # already refused above and its declared path cleared.
+                if (
+                    _submitted
+                    and str(theirs).strip()
+                    and not (label == "family" and identity.family_unrecognized)
+                ):
+                    mismatches.append(ConnectorIdentityError(
+                        CONNECTOR_REPLAY_IDENTITY_MISMATCH,
+                        (
+                            "component {0!r} is declared with {1} {2!r}, but the "
+                            "XML this request submits names no {3}. The "
+                            "declaration is an assertion, not an override."
+                        ).format(
+                            key,
+                            label,
+                            theirs if show else "<redacted>",
+                            {"family": "connector family", "action": "operation type",
+                             "path": "single static path"}[label],
+                        ),
+                        component_key=key,
+                        field=label,
+                    ))
                 continue
             if not str(theirs).strip():
                 # A declared BLANK path is the dynamic-path authoring form, not a

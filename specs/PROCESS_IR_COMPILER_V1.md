@@ -21,7 +21,7 @@ authored payload ──parse──▶ ProcessIRV1 ──lower──▶ SemanticC
 | Phase | Owner | Fails with |
 |---|---|---|
 | `schema` | #136 `parse_process_ir_v1` | the seven `PROCESS_IR_SCHEMA_*` / `_REFERENCE_*` / `_CAPABILITY_*` codes, translated verbatim |
-| `reference_resolution` | symbol-table binding | `PROCESS_IR_COMPILE_EMISSION_PLAN_INVALID`, `PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED` (endpoint action admission, #189) |
+| `reference_resolution` | symbol-table binding | `PROCESS_IR_COMPILE_EMISSION_PLAN_INVALID`; endpoint admission (#189): `PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND`, `PROCESS_IR_REFERENCE_CONNECTION_MISMATCH`, `PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND`, `PROCESS_IR_CAPABILITY_CONNECTOR_ACTION_UNSUPPORTED` |
 | `semantic_lowering` | IR → CFG + CFG invariants | `PROCESS_IR_SEMANTIC_*`, `PROCESS_IR_COMPILE_INTERNAL/NONDETERMINISTIC` |
 | `emission_planning` | CFG → plan + plan invariants | `PROCESS_IR_COMPILE_*` |
 
@@ -440,10 +440,12 @@ to a later issue that has a real producer for them.
 
 ### Where it runs, and in what order
 
-`pipeline.compile_process_ir_v1` gains one stage between the CFG invariant check and plan lowering:
+`pipeline.compile_process_ir_v1` runs it between the CFG invariant check and plan lowering. As #140
+shipped it was its own stage; since #143 it runs inside the semantic report, whose flow collector
+delegates to it (§13.2):
 
 ```
-lower IR -> CFG  ->  check CFG invariants  ->  validate_connector_calls  ->  lower plan  ->  check plan invariants
+lower IR -> CFG  ->  check CFG invariants  ->  semantic report (runs validate_connector_calls)  ->  lower plan  ->  check plan invariants
 ```
 
 So every rejection below happens **before an emission plan exists**, hence before any emitter and any

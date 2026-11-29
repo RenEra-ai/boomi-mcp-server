@@ -336,8 +336,9 @@ _INCOMPLETE_METADATA = [
     pytest.param("http", None, "connector-action", id="family_without_action"),
     pytest.param(None, None, "connector-action", id="no_metadata"),
     pytest.param("  ", "GET", "connector-action", id="blank_family"),
-    pytest.param(None, None, "transform.map", id="not_an_operation"),
 ]
+# A resolved symbol that is not a connector action at all is the reference's
+# kind, not its pair: `test_an_endpoint_reference_of_another_kind_is_refused_at_its_field`.
 
 
 def _incomplete_target_symbols(family, action, component_type):
@@ -720,11 +721,146 @@ def test_submitted_xml_of_an_unrecognized_family_cannot_be_declared_rest(subtype
     or naming none at all, cannot stand behind a declared REST pair."""
     planned, compiled = _plan_and_compile(_submitted_source_request(subtype))
     _assert_refused_envelopes(planned, compiled)
+    # An untyped root is refused one step earlier, as bytes that do not name the
+    # declared component type (ARC-189-r2-1); the rest as a family mismatch.
+    expected = ("CONNECTOR_REPLAY_SUBMITTED_XML_UNREADABLE" if subtype == "untyped_root"
+                else "CONNECTOR_REPLAY_IDENTITY_MISMATCH")
     for result in (planned, compiled):
-        assert "CONNECTOR_REPLAY_IDENTITY_MISMATCH" in _cause_codes(result), _cause_codes(result)
+        assert expected in _cause_codes(result), _cause_codes(result)
 
 
 def test_submitted_rest_xml_declared_rest_still_compiles():
     planned, compiled = _plan_and_compile(_submitted_source_request(_REST_SUBTYPE))
     assert planned["authoring_result"]["validation_report"]["is_valid"] is True, _cause_codes(planned)
     assert compiled["_success"] is True, _cause_codes(compiled)
+
+
+# ---------------------------------------------------------------------------
+# ARC-189-r2-1: submitted bytes must SETTLE every fact the declaration asserts
+# ---------------------------------------------------------------------------
+
+_SUBMITTED_CONN = _SUBMITTED_GET.parent / "rest-conn-b0d70f36.xml"
+_GET_VERB = 'customOperationType="GET"'
+_ROOT_ACTION_TYPE = ' type="connector-action"'
+_SUBMITTED_ROUTE = "/admin/refdata/api/v1/rdcds/currency/QA_currency_E0D9B5299C"
+_UNSETTLED = {"CONNECTOR_REPLAY_IDENTITY_MISMATCH", "CONNECTOR_REPLAY_SUBMITTED_XML_UNREADABLE"}
+
+
+def _unsettled_variant(variant):
+    """Operation bytes that do not positively settle the declared REST GET."""
+    xml = _SUBMITTED_GET.read_text()
+    assert _GET_VERB in xml and _ROOT_ACTION_TYPE in xml.split(">", 2)[1]
+    if variant == "connection_capture":
+        conn = _SUBMITTED_CONN.read_text()
+        assert 'type="connector-settings"' in conn and _REST_SUBTYPE in conn
+        return conn
+    if variant == "no_verb":
+        return xml.replace(_GET_VERB, "")
+    if variant == "no_root_type_no_verb":
+        return xml.replace(_ROOT_ACTION_TYPE, "", 1).replace(_GET_VERB, "")
+    if variant == "subtype_only_on_a_child":
+        moved = xml.replace(" " + _REST_SUBTYPE, "", 1)
+        return moved.replace("<Operation ", "<Operation " + _REST_SUBTYPE + " ", 1)
+    if variant == "connection_root_type":
+        return xml.replace(_ROOT_ACTION_TYPE, ' type="connector-settings"', 1)
+    path_field = '<field id="path" type="string" value="{0}"/>'.format(_SUBMITTED_ROUTE)
+    assert path_field in xml
+    if variant == "no_path":
+        return xml.replace(path_field, "")
+    if variant == "path_composed_per_document":
+        return xml.replace(path_field, '<field id="path" type="string" value=""/>')
+    raise AssertionError(variant)
+
+
+def _request_with_source_xml(xml):
+    raw = _submitted_source_request(_REST_SUBTYPE)
+    for component in raw["intent"]["components"]:
+        if component["key"] == "src":
+            component["config"]["xml"] = xml
+    return raw
+
+
+@pytest.mark.parametrize("variant", [
+    "connection_capture", "no_verb", "no_root_type_no_verb", "subtype_only_on_a_child",
+    "connection_root_type", "no_path", "path_composed_per_document",
+])
+def test_submitted_bytes_that_do_not_settle_the_declared_operation_are_refused(variant):
+    """ARC-189-r2-1: the caller's OWN bytes are what apply installs, so a declared
+    fact they omit or contradict is refused at plan AND compile — a connection
+    capture standing in for an operation, an operation naming no verb, a root
+    naming no kind, a subtype only a child element carries, a connection's kind."""
+    planned, compiled = _plan_and_compile(_request_with_source_xml(_unsettled_variant(variant)))
+    _assert_refused_envelopes(planned, compiled)
+    for result in (planned, compiled):
+        assert _UNSETTLED & set(_cause_codes(result)), _cause_codes(result)
+
+
+def test_a_submitted_connection_capture_still_compiles_as_the_connection():
+    """Positive control: a raw connection's bytes name no verb because a
+    connection has none, and its declaration asserts none."""
+    raw = _submitted_source_request(_REST_SUBTYPE)
+    for component in raw["intent"]["components"]:
+        if component["key"] == "conn":
+            component["config"]["xml"] = _SUBMITTED_CONN.read_text()
+    planned, compiled = _plan_and_compile(raw)
+    assert planned["authoring_result"]["validation_report"]["is_valid"] is True, _cause_codes(planned)
+    assert compiled["_success"] is True, _cause_codes(compiled)
+
+
+# ---------------------------------------------------------------------------
+# ARC-189-r2-2: both endpoint references are kind-checked by one rule
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("field,kind,code", [
+    ("tgt_conn", "connector-action", PROCESS_IR_REFERENCE_CONNECTION_MISMATCH),
+    ("tgt_op", "connector-settings", PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND),
+    ("tgt_op", "sentinel", PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND),
+    ("tgt_op", "transform.map", PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND),
+], ids=["connection_naming_an_operation", "operation_naming_a_connection",
+        "operation_typed_sentinel_outside_the_adapter", "operation_naming_a_map"])
+def test_an_endpoint_reference_of_another_kind_is_refused_at_its_field(field, kind, code):
+    """A reference resolving to a component of another kind is refused at its own
+    field — an operation_ref naming a connection that carries a pair, too, which
+    planned valid and compiled while apply refused it. The connector pair rides
+    on the swapped symbol so only its kind is wrong."""
+    base = _symbols(src_op=_DB_GET, tgt_op=_REST_POST)
+    symbols = SymbolTableV1(symbols=tuple(
+        ComponentSymbolV1(ref=s.ref, component_id=s.component_id, component_type=kind,
+                          connector_type=REST_FAMILY, action_type="POST")
+        if s.ref == "$ref:" + field else s for s in base.symbols))
+    payload = _doc(_source(), _target(), _STOP)
+    pointer = "/body/steps/1/" + ("connection_ref" if field.endswith("_conn") else "operation_ref")
+    assert _first_diagnostic_both_ways(payload, symbols) == (code, "reference_resolution", pointer)
+    report = validate_process_ir(parse_process_ir_v1(payload), symbols)
+    assert [(f.code, f.path) for f in report.errors][:1] == [(code, pointer)]
+
+
+def test_a_sentinel_typed_operation_is_exempt_only_inside_the_legacy_adapter():
+    from boomi_mcp.compiler.process_ir.connector_resolution import legacy_alias_lowering
+
+    base = _symbols(src_op=_DB_GET, tgt_op=_REST_POST)
+    symbols = SymbolTableV1(symbols=tuple(
+        ComponentSymbolV1(ref=s.ref, component_id=s.component_id, component_type="sentinel",
+                          connector_type=REST_FAMILY, action_type="POST")
+        if s.ref in ("$ref:tgt_conn", "$ref:tgt_op") else s for s in base.symbols))
+    cfg = lower_process_ir_to_cfg(parse_process_ir_v1(_doc(_source(), _target(), _STOP)))
+    with legacy_alias_lowering():
+        lower_cfg_to_emission_plan(cfg, symbols)
+
+
+def test_typed_plan_and_compile_refuse_an_operation_ref_naming_a_connection():
+    """ARC-189-r2-2 at the public boundary: a connector-settings component carrying
+    `config.action_type` named as an endpoint's operation_ref."""
+    raw = _typed_request("GET", "POST")
+    for component in raw["intent"]["components"]:
+        if component["key"] == "dst":
+            component.update(type="connector-settings")
+            component["config"] = {"connector_type": "rest", "component_name": "I189 dst",
+                                   "base_url": "https://orders.example.invalid", "auth": "NONE",
+                                   "action_type": "GET"}
+    planned, compiled = _plan_and_compile(raw)
+    assert planned["authoring_result"]["validation_report"]["is_valid"] is False, planned
+    assert compiled["_success"] is False, compiled
+    for result in (planned, compiled):
+        assert PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND in _cause_codes(result), _cause_codes(result)

@@ -854,12 +854,15 @@ def test_a_process_ir_compile_IS_blocked_by_a_lint_its_apply_would_refuse():
     )
     assert result["_success"] is False
     assert result["error_code"] == AUTHORING_COMPILE_BLOCKED
-    # Named by the step the lint marked unexecutable, not by the process root.
-    assert [
+    # Named by the steps the lint marked unexecutable, not by the process root.
+    # The fixture's operations carry the platform's `connector-action` type since
+    # ARC-189-r2-2 (they were an unrecognised `connector-operation`, which the
+    # builder lint skipped), so their unexecutable configs are named too.
+    assert sorted(
         diagnostic["subject_id"]
         for diagnostic in result["authoring_diagnostics"]
         if diagnostic["subject_kind"] == "component"
-    ] == ["db_conn"]
+    ) == ["api_op", "db_conn", "db_op"]
 
 
 def test_an_appliable_process_ir_compile_is_NOT_blocked():

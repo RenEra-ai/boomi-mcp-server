@@ -2370,14 +2370,22 @@ def test_the_verb_rule_reads_the_PAYLOAD_type_not_the_declaration():
         with pytest.raises(ConnectorIdentityError):
             build_connector_resolution_snapshot([component])
 
-    # CONTROL: a genuine connection payload is unaffected by either declaration.
+    # CONTROL: a genuine connection payload declared as a connection is admitted.
+    # Declared as an ACTION it is refused (ARC-189-r2-1): the bytes install a
+    # connection, so they cannot stand for the operation the request declares.
     connection_payload = _raw_component(
         _REST_SUBTYPE, '<RestConnectionSettings url="http://h:8081"/>', "connector-settings"
     )
-    for declared in ("connector-settings", "connector-action"):
+    build_connector_resolution_snapshot([
+        IntegrationComponentSpec(
+            key="k", type="connector-settings", action="create",
+            config={"connector_type": "rest_client", "xml": connection_payload},
+        )
+    ])
+    with pytest.raises(ConnectorIdentityError):
         build_connector_resolution_snapshot([
             IntegrationComponentSpec(
-                key="k", type=declared, action="create",
+                key="k", type="connector-action", action="create",
                 config={"connector_type": "rest_client", "xml": connection_payload},
             )
         ])
