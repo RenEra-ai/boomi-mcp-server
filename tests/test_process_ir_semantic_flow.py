@@ -23,6 +23,7 @@ for _p in (str(_ROOT), str(_ROOT / "src")):
 from boomi_mcp.compiler.process_ir.contracts import (
     CfgEdgeV1,
     CfgNodeV1,
+    ComponentSymbolV1,
     SemanticCfgV1,
     SymbolTableV1,
 )
@@ -51,6 +52,44 @@ GOLDEN_DOCS = json.loads((_FIXTURES / "process_ir_v1.json").read_text())
 def _prepared(name="linear_flow"):
     return prepare_validation_context(
         parse_process_ir_v1(GOLDEN_DOCS[name]), SymbolTableV1(symbols=())
+    )
+
+
+#: The golden docs' connector pairs, keyed by operation_ref as the #136 codec keys them.
+_BINDINGS = json.loads((_FIXTURES / "flow_sequence_compat_cases.json").read_text())[
+    "shared"
+]["bindings"]
+
+
+def _resolved(name="linear_flow"):
+    """The golden doc prepared against a symbol table that resolves its connector steps.
+
+    Endpoint admission (#189) refuses a source or target whose references do not
+    resolve, so a flow rule's clean result is measured over resolved endpoints, not
+    over an empty table the admission rightly refuses.
+    """
+    ir = parse_process_ir_v1(GOLDEN_DOCS[name])
+    symbols = {}
+    for node in prepare_validation_context(ir, SymbolTableV1(symbols=())).cfg.nodes:
+        semantic = node.semantic
+        if semantic.semantic_kind != "connector":
+            continue
+        binding = _BINDINGS[semantic.operation_ref]
+        symbols[semantic.connection_ref] = ComponentSymbolV1(
+            ref=semantic.connection_ref,
+            component_id=semantic.connection_ref,
+            component_type="connector-settings",
+            connector_type=binding["connector_type"],
+        )
+        symbols[semantic.operation_ref] = ComponentSymbolV1(
+            ref=semantic.operation_ref,
+            component_id=semantic.operation_ref,
+            component_type="connector-action",
+            connector_type=binding["connector_type"],
+            action_type=binding["action_type"],
+        )
+    return prepare_validation_context(
+        ir, SymbolTableV1(symbols=tuple(symbols[ref] for ref in sorted(symbols)))
     )
 
 
@@ -178,7 +217,14 @@ def test_control_flow_golden_produces_no_terminal_findings():
 
 
 def test_a_flow_with_no_connector_call_delegates_cleanly():
-    assert collect_connector_flow_findings(_prepared()) == ()
+    assert collect_connector_flow_findings(_resolved()) == ()
+
+
+def test_an_unresolved_endpoint_is_refused_by_the_delegated_connector_pass():
+    """The empty-table control for the case above: the delegated pass is what refuses an
+    endpoint whose references do not resolve (#189), so the clean result is not vacuous."""
+    codes = {d.code for d in collect_connector_flow_findings(_prepared())}
+    assert codes == {"PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND"}
 
 
 def test_delegated_diagnostics_keep_their_codes_verbatim():
@@ -259,10 +305,7 @@ def test_a_mixed_diagnostic_set_containing_a_compile_code_is_reraised_whole():
 
 def test_collect_flow_findings_is_clean_on_every_golden_doc():
     for name in GOLDEN_DOCS:
-        prepared = prepare_validation_context(
-            parse_process_ir_v1(GOLDEN_DOCS[name]), SymbolTableV1(symbols=())
-        )
-        assert collect_flow_findings(prepared) == (), name
+        assert collect_flow_findings(_resolved(name)) == (), name
 
 
 def test_collect_flow_findings_merges_families():

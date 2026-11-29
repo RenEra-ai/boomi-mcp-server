@@ -149,28 +149,28 @@ def test_semantic_and_plan_hashes_are_stable_across_key_insertion_order(spy):
     assert first.revision_binding.plan_hash == second.revision_binding.plan_hash
 
 
-def test_an_unresolvable_reference_passes_PLAN_and_is_caught_at_COMPILE(spy):
+def test_an_unresolvable_endpoint_reference_is_refused_at_PLAN_and_at_COMPILE(spy):
     """Where the gate actually is — measured, not assumed.
 
-    Reference resolution is NOT one of the semantic-validation phases:
-    ``validate_process_ir`` returns a clean report for a ``$ref`` no component
-    declares. The unresolvable reference is caught when the emission plan is
-    built, i.e. at COMPILE.
-
-    That is still safe, and this test exists to pin why: a typed apply runs
-    through compile (``preflight_typed_apply_v1`` calls
-    ``compile_authoring_request_v1``), so an unresolvable reference cannot reach
-    a mutation. What it must NOT do is make plan claim more than it checked —
-    hence the explicit assertion that plan reports itself valid here rather than
-    a wishful assertion that it catches everything.
+    Until #189 reference resolution was not a semantic-validation phase, so plan
+    reported a ``$ref`` no component declares as valid and only COMPILE caught it.
+    For a source or target endpoint that is no longer true: endpoint admission
+    resolves the step's connection and operation inside semantic validation, so
+    plan and compile refuse the same input with the same reference code at the
+    same field. Plan must still not claim a mutation, and compile — which a typed
+    apply runs through (``preflight_typed_apply_v1`` calls
+    ``compile_authoring_request_v1``) — must still block it.
     """
     from boomi_mcp.authoring.workflow import compile_authoring_request_v1
-    from boomi_mcp.errors import AUTHORING_COMPILE_BLOCKED
+    from boomi_mcp.errors import (
+        AUTHORING_COMPILE_BLOCKED,
+        PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND,
+    )
 
     result = _plan(process_ir_request(UNRESOLVABLE_IR_DOC))
     assert result.mutation_performed is False
-    assert result.validation_report.is_valid is True
-    assert result.errors == ()
+    assert result.validation_report.is_valid is False
+    assert result.validation_report.codes == (PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND,)
 
     with pytest.raises(AuthoringWorkflowError) as excinfo:
         compile_authoring_request_v1(
@@ -181,7 +181,7 @@ def test_an_unresolvable_reference_passes_PLAN_and_is_caught_at_COMPILE(spy):
     assert excinfo.value.code == AUTHORING_COMPILE_BLOCKED
     # The compiler's own code travels verbatim as a value-free causative.
     causes = {c for d in excinfo.value.diagnostics for c in d.cause_codes}
-    assert causes, "the causative canonical codes must travel"
+    assert PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND in causes
     assert spy.calls == []
 
 
@@ -375,7 +375,7 @@ def test_a_dangling_ref_appears_in_resolved_references(spy):
 
 
 def test_the_compile_block_remediation_is_not_circular(spy):
-    """Bug #409. It said "re-plan", and plan reports the input valid."""
+    """Bug #409. It said "re-plan", and plan reported the input valid."""
     from boomi_mcp.authoring.workflow import compile_authoring_request_v1
 
     with pytest.raises(AuthoringWorkflowError) as excinfo:
@@ -385,9 +385,15 @@ def test_the_compile_block_remediation_is_not_circular(spy):
     remediations = " ".join(d.remediation for d in excinfo.value.diagnostics).lower()
     # It must point at the COMPONENT the step references...
     assert "component" in remediations
-    # ...and say outright that re-planning will not surface this, rather than
-    # sending the caller back to a phase that reports the input valid.
-    assert "will not surface" in remediations
+    # ...and it must not send the caller back to a phase that reports the input
+    # valid. Since #189 plan refuses this endpoint with the same cause, so a re-plan
+    # surfaces it, and the compile-phase "re-planning will NOT surface this" note
+    # (true only of a failure plan cannot see) must not be attached.
+    causes = {c for d in excinfo.value.diagnostics for c in d.cause_codes}
+    planned = _plan(process_ir_request(UNRESOLVABLE_IR_DOC)).validation_report
+    assert planned.is_valid is False
+    assert causes <= set(planned.codes)
+    assert "will not surface" not in remediations
 
 
 def test_the_validation_summary_counts_this_results_diagnostics(spy):

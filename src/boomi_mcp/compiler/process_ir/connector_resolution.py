@@ -1006,9 +1006,12 @@ def resolve_endpoint_references(
     # A connection_ref that resolves to a component of ANOTHER kind — an
     # operation named as its own connection — is no connection (QA-189-r8-01):
     # typed plan and compile admitted it, and only apply's symbol pass refused it.
+    # The kind is tested first so a connector-settings connection — every public
+    # request — never reads the adapter flag: the revision key holds the modules a
+    # replay calls into, and a read here would add `_contextvars` to every replay.
     _kind = _canonical_type(connection)
     _legacy_alias = (
-        _LEGACY_ALIAS_LOWERING.get() and _kind == LEGACY_ADAPTER_SENTINEL_COMPONENT_TYPE
+        _kind == LEGACY_ADAPTER_SENTINEL_COMPONENT_TYPE and _LEGACY_ALIAS_LOWERING.get()
     )
     if _kind != CONNECTOR_SETTINGS_COMPONENT_TYPE and not _legacy_alias:
         raise raise_compile_error(

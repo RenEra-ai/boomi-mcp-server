@@ -3211,7 +3211,7 @@
 {"kind": "test", "id": "pytest-003210", "node_id": "tests/test_m12_11_authoring_plan.py::test_a_topology_adjunct_is_validated_but_never_deployed", "state": "active"}
 {"kind": "test", "id": "pytest-003211", "node_id": "tests/test_m12_11_authoring_plan.py::test_an_in_plan_reference_is_resolved_not_dangling", "state": "active"}
 {"kind": "test", "id": "pytest-003212", "node_id": "tests/test_m12_11_authoring_plan.py::test_an_integration_spec_plan_reports_its_capability_gap_honestly", "state": "tombstone"}
-{"kind": "test", "id": "pytest-003213", "node_id": "tests/test_m12_11_authoring_plan.py::test_an_unresolvable_reference_passes_PLAN_and_is_caught_at_COMPILE", "state": "active"}
+{"kind": "test", "id": "pytest-003213", "node_id": "tests/test_m12_11_authoring_plan.py::test_an_unresolvable_reference_passes_PLAN_and_is_caught_at_COMPILE", "state": "tombstone"}
 {"kind": "test", "id": "pytest-003214", "node_id": "tests/test_m12_11_authoring_plan.py::test_answering_a_decision_this_plan_never_raised_is_refused", "state": "active"}
 {"kind": "test", "id": "pytest-003215", "node_id": "tests/test_m12_11_authoring_plan.py::test_diagnostics_are_ordered_deterministically", "state": "active"}
 {"kind": "test", "id": "pytest-003216", "node_id": "tests/test_m12_11_authoring_plan.py::test_every_result_collection_is_present_even_when_empty", "state": "active"}

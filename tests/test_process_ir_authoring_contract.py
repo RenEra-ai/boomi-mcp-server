@@ -4638,7 +4638,9 @@ def test_the_connection_remediation_names_the_field_that_binds_it():
 
     A caller who hits `..._CONNECTION_NOT_FOUND` has no other way to learn that
     the edge is authored as `config.connection_ref_key` on the operation component:
-    the IR does not carry it and nothing else in the contract names it.
+    the IR does not carry it. Since #189 the CONNECTION_MISMATCH remediation names
+    it too, truthfully: a connector_call's operation binds its connection through
+    that field, and a mismatch is fixed there. No other entry may name it.
     """
     from boomi_mcp.compiler.process_ir.diagnostics import compiler_diagnostic_specs
 
@@ -4656,8 +4658,17 @@ def test_the_connection_remediation_names_the_field_that_binds_it():
         if "config.connection_ref_key" in " ".join(entry.ordering_facts)
     ]
     assert [e.contract_entry_id for e in served] == [
-        "diagnostic.process_ir_reference_connection_not_found"
+        "diagnostic.process_ir_reference_connection_mismatch",
+        "diagnostic.process_ir_reference_connection_not_found",
     ]
+    mismatch = next(
+        (spec.get("remediation") or "")
+        for spec in compiler_diagnostic_specs()
+        if spec["code"] == "PROCESS_IR_REFERENCE_CONNECTION_MISMATCH"
+    )
+    # The field is named only for the operation-bound (connector_call) case; an
+    # endpoint's own connection_ref is the field an endpoint fixes.
+    assert "For a connector_call" in mismatch.split("config.connection_ref_key")[0]
 
 
 def _primitive_connector_action_config(module_name):
