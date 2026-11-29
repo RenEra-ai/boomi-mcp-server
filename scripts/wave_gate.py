@@ -3094,7 +3094,7 @@ class _CanonicalProcessPlanFingerprintProvider:
                 config={"connector_type": "database"},
             ),
             IntegrationComponentSpec(
-                key="src_op", type="connector-operation", name="Src Op",
+                key="src_op", type="connector-action", name="Src Op",
                 config={"connection_ref_key": "src_conn"},
             ),
             IntegrationComponentSpec(
@@ -3102,7 +3102,7 @@ class _CanonicalProcessPlanFingerprintProvider:
                 config={"connector_type": "rest"},
             ),
             IntegrationComponentSpec(
-                key="dst_op", type="connector-operation", name="Dst Op",
+                key="dst_op", type="connector-action", name="Dst Op",
                 config={"connection_ref_key": "dst_conn"},
             ),
         )

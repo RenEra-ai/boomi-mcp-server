@@ -729,6 +729,41 @@ def test_submitted_xml_of_an_unrecognized_family_cannot_be_declared_rest(subtype
         assert expected in _cause_codes(result), _cause_codes(result)
 
 
+def _identity_mismatch_fields(node, found=None):
+    """The field every served CONNECTOR_REPLAY_IDENTITY_MISMATCH row names."""
+    found = set() if found is None else found
+    if isinstance(node, dict):
+        if node.get("code") == "CONNECTOR_REPLAY_IDENTITY_MISMATCH":
+            found.add(node.get("path"))
+        for value in node.values():
+            _identity_mismatch_fields(value, found)
+    elif isinstance(node, list):
+        for value in node:
+            _identity_mismatch_fields(value, found)
+    return found
+
+
+@pytest.mark.parametrize("subtype", [_OEM_SUBTYPE, 'subType=""', ""],
+                         ids=["unrecognized_family", "blank_subtype", "no_subtype"])
+def test_an_unsettled_family_is_reported_once_not_as_a_missing_route_too(subtype):
+    """QA-189-r15-01: bytes that carry exactly the declared static route but no
+    recognized family are wrong in ONE field. The route reader needs a known
+    family, so its unread path is the family's defect: a second row calling the
+    bytes pathless would send the caller to fix a field that is right."""
+    planned, compiled = _plan_and_compile(_submitted_source_request(subtype))
+    _assert_refused_envelopes(planned, compiled)
+    for result in (planned, compiled):
+        assert _identity_mismatch_fields(result) == {"family"}, _identity_mismatch_fields(result)
+
+
+def test_a_route_the_bytes_omit_is_still_reported_beside_a_settled_family():
+    """Control for the suppression above: with the family settled, a declared
+    static route the bytes do not carry is its own row."""
+    planned, compiled = _plan_and_compile(_request_with_source_xml(_unsettled_variant("no_path")))
+    for result in (planned, compiled):
+        assert _identity_mismatch_fields(result) == {"path"}, _identity_mismatch_fields(result)
+
+
 def test_submitted_rest_xml_declared_rest_still_compiles():
     planned, compiled = _plan_and_compile(_submitted_source_request(_REST_SUBTYPE))
     assert planned["authoring_result"]["validation_report"]["is_valid"] is True, _cause_codes(planned)

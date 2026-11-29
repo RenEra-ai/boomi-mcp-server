@@ -982,7 +982,7 @@ def validate_dynamic_path_required(
 
 def _endpoint_reference(
     index: Mapping[str, Any], semantic: Any, field: str, kind: str,
-    missing_code: str, kind_code: str, path: str, node_id: Optional[str],
+    path: str, node_id: Optional[str],
 ) -> ComponentSymbolV1:
     """The component one endpoint reference names, of the kind that field requires.
 
@@ -990,16 +990,25 @@ def _endpoint_reference(
     resolves to a component of its field's kind or is refused at that field. The
     connection was kind-checked alone (QA-189-r8-01), so an ``operation_ref``
     naming a connection planned valid and compiled while apply refused it. An
-    unresolved reference serves ``missing_code``; one of another kind serves
-    ``kind_code`` — for the operation the code a ``connector_call`` and a listener
-    serve for the same mistake. The legacy flow-sequence adapter's sentinel-typed
+    unresolved connection serves CONNECTION_NOT_FOUND and one of another kind
+    CONNECTION_MISMATCH; an operation serves OPERATION_NOT_FOUND for both — the
+    code a ``connector_call`` and a listener serve for the same mistake. Each
+    raise names its code literally, so the served-code inventory reads it from
+    the call site. The legacy flow-sequence adapter's sentinel-typed
     alias symbols are exempt only inside that adapter's own lowering call.
     """
     symbol = _symbol(index, getattr(semantic, field, None))
     pointer = "{0}/{1}".format(path, field)
+    connection_field = field == "connection_ref"
     if symbol is None:
+        if connection_field:
+            raise raise_compile_error(
+                PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND, "reference_resolution", pointer,
+                internal_node_id=node_id,
+            )
         raise raise_compile_error(
-            missing_code, "reference_resolution", pointer, internal_node_id=node_id,
+            PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND, "reference_resolution", pointer,
+            internal_node_id=node_id,
         )
     # The kind is tested first so a public request's component — always of a real
     # kind — never reads the adapter flag: the revision key holds the modules a
@@ -1008,8 +1017,14 @@ def _endpoint_reference(
     if symbol_kind != kind and not (
         symbol_kind == LEGACY_ADAPTER_SENTINEL_COMPONENT_TYPE and _LEGACY_ALIAS_LOWERING.get()
     ):
+        if connection_field:
+            raise raise_compile_error(
+                PROCESS_IR_REFERENCE_CONNECTION_MISMATCH, "reference_resolution", pointer,
+                internal_node_id=node_id,
+            )
         raise raise_compile_error(
-            kind_code, "reference_resolution", pointer, internal_node_id=node_id,
+            PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND, "reference_resolution", pointer,
+            internal_node_id=node_id,
         )
     return symbol
 
@@ -1032,14 +1047,10 @@ def resolve_endpoint_references(
     document compile refuses as valid.
     """
     connection = _endpoint_reference(
-        index, semantic, "connection_ref", CONNECTOR_SETTINGS_COMPONENT_TYPE,
-        PROCESS_IR_REFERENCE_CONNECTION_NOT_FOUND, PROCESS_IR_REFERENCE_CONNECTION_MISMATCH,
-        path, node_id,
+        index, semantic, "connection_ref", CONNECTOR_SETTINGS_COMPONENT_TYPE, path, node_id,
     )
     operation = _endpoint_reference(
-        index, semantic, "operation_ref", CONNECTOR_ACTION_COMPONENT_TYPE,
-        PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND, PROCESS_IR_REFERENCE_OPERATION_NOT_FOUND,
-        path, node_id,
+        index, semantic, "operation_ref", CONNECTOR_ACTION_COMPONENT_TYPE, path, node_id,
     )
     return connection, operation
 

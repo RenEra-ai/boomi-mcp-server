@@ -317,6 +317,23 @@ def _asked_destination(target, material_target):
     return tuple(sorted(asked))
 
 
+def _artifact_destination(artifact):
+    """The destination identity an import ARTIFACT fixes for its one target.
+
+    Read from the caller's artifact itself, never from the draft or invocation
+    the importer generated from it (L3C-189-r11-2): a REST target's own
+    ``base_url`` and ``path``, and wiring to the connection its node names. A
+    target of another protocol fixes no route, only the wiring.
+    """
+    target = artifact.get("target") or {}
+    asked = [("wired", "yes")]
+    if target.get("protocol") == "rest":
+        for field in ("base_url", "path"):
+            if isinstance(target.get(field), str) and target[field].strip():
+                asked.append((field, target[field].strip()))
+    return tuple(sorted(asked))
+
+
 def _asked_positions(raw, method_typed=True, material=None):
     """The (handoff, method, destination) the input asked for, per position, in order.
 
@@ -658,14 +675,16 @@ def _run_recipe(registry, descriptor, raw, material, base):
 
 
 def _observe_invocation(result, registry, descriptor, producer, scenario, raw, material, base,
-                        model=None, requested_method=None):
+                        model=None, requested_method=None, requested_destination=None):
     """Run one invocation and grade every process unit it returns.
 
     ``requested_method`` is an expectation INDEPENDENT of ``raw``: the method a
     caller asked a producer (the importer) for, before that producer generated
     the invocation. When given it replaces the method read off the invocation at
     every method-typed position, so a generator that swaps verbs is graded
-    against what was asked, not against what it wrote. A successful return with
+    against what was asked, not against what it wrote. ``requested_destination``
+    is the same for the route: when given it replaces the destination read off
+    the invocation's material at every target position. A successful return with
     no process unit is itself a graded row when the input asked for positions:
     an executor cannot make a scenario vanish by emitting nothing.
 
@@ -683,6 +702,9 @@ def _observe_invocation(result, registry, descriptor, producer, scenario, raw, m
     asked = _asked_positions(dumped, method_typed, material)
     if requested_method is not None:
         asked = [(handoff, requested_method.casefold() if method is not None else None, destination)
+                 for handoff, method, destination in asked]
+    if requested_destination is not None:
+        asked = [(handoff, method, requested_destination if destination is not None else None)
                  for handoff, method, destination in asked]
     units = [contribution for contribution in contributions
              if contribution.contribution_kind == "process_unit"]
@@ -802,7 +824,7 @@ def _observe_import_drafts(registry=None):
             if draft and draft["intent"]["intent_kind"] == "process_ir":
                 components = _draft_components(draft["intent"])
                 asked = [(_STREAM, None, None),
-                         (_STREAM, method.casefold() if method else None, (("wired", "yes"),))]
+                         (_STREAM, method.casefold() if method else None, _artifact_destination(artifact))]
                 for index, unit in enumerate(draft["intent"]["units"]):
                     observations, row, compiled = _observe_unit(
                         producer, "{0}:unit:{1}".format(scenario, index),
@@ -832,7 +854,8 @@ def _observe_import_drafts(registry=None):
                     into, registry, descriptor, producer,
                     "{0}:{1}".format(scenario, invocation["invocation_id"]),
                     invocation["raw_input"], invocation.get("component_material"),
-                    base, registry.input_model_for(descriptor), requested_method=method)
+                    base, registry.input_model_for(descriptor), requested_method=method,
+                    requested_destination=_artifact_destination(artifact))
                 if not draft:
                     result.blocked.setdefault(preset, []).append(
                         into.graded[-1][4] if dumped is None else ())
@@ -929,6 +952,10 @@ def _observe_compat():
 
     Its refs are role/path-scoped aliases; each is resolved back to the legacy
     selector it was minted from and then through the fixture's own bindings.
+    Those bindings ARE what is emitted here: they are the
+    ``ConnectorResolutionContextV1.operation_bindings`` that
+    ``ir_to_legacy_flow_sequence`` reconstructs the emitted config from, so
+    the pair is read at the emitting end (L3C-189-r11-3 sibling sweep).
     """
     import test_process_ir_flow_sequence_codec as codec
 
@@ -958,32 +985,42 @@ def _observe_sync_pipeline(cases=None):
     """The legacy sync_pipeline adapter over the emitter parity cases.
 
     Each case's config is lowered exactly as ``SyncPipelineBuilder.build`` lowers
-    it, then adapted; every endpoint ref is a path-scoped alias whose symbol
-    requirement points (``source_pointer``) at the core stage it was minted from,
-    and that stage's own ``connector_type`` / ``action_type`` resolve the pair.
+    it, then adapted. The OBSERVED pair is read from what the emitter consumes:
+    the adapter's operation symbol requirement for the node's ``operation_ref``
+    (its ``connector_type`` / ``action_type``), never from the lowered input
+    stage (L3C-189-r11-3: an adapter that changed a target's verb changed the
+    emitted XML while every observation stayed put). The input stage the
+    requirement points at (``source_pointer``) is the EXPECTATION: a requirement
+    whose pair differs from it is an adapter disagreement, recorded apart.
     """
     from boomi_mcp.categories.components.builders.process_flow_builder import SyncPipelineBuilder
+    from boomi_mcp.compiler.process_ir.legacy_adapters import sync_pipeline as _sync
     from boomi_mcp.compiler.process_ir.legacy_adapters.contracts import LegacyAdapterError
-    from boomi_mcp.compiler.process_ir.legacy_adapters.sync_pipeline import adapt_sync_pipeline
 
-    observations, refused = [], {}
+    observations, refused, disagreements = [], {}, []
     for name, case in sorted((cases if cases is not None else _sync_pipeline_cases()).items()):
         core = SyncPipelineBuilder.lower_config(copy.deepcopy(case["config"]))
         try:
-            adapted = adapt_sync_pipeline(copy.deepcopy(core))
+            adapted = _sync.adapt_sync_pipeline(copy.deepcopy(core))
         except (LegacyAdapterError, ProcessIRValidationError) as exc:
             refused[name] = sorted({diagnostic.code for diagnostic in exc.diagnostics})
             continue
-        pointers = {r.ir_ref: r.source_pointer for r in adapted.symbol_requirements}
+        requirements = {r.ir_ref: r for r in adapted.symbol_requirements}
         body = adapted.process_ir.model_dump(mode="json", exclude_none=True)["body"]
         for site, role, ref in _endpoints(body):
-            stage_name = (pointers.get(ref) or "").strip("/").split("/")[0]
+            requirement = requirements.get(ref)
+            emitted = (_canonical_pair(requirement.connector_type, requirement.action_type)
+                       if requirement is not None and requirement.connector_type
+                       and requirement.action_type else (_UNRESOLVED, ref))
+            observations.append((_SYNC_PIPELINE_PRODUCER, site, role) + emitted)
+            stage_name = ((requirement.source_pointer if requirement else "") or "").strip("/").split("/")[0]
             stage = core.get(stage_name) if stage_name else None
-            pair = (_canonical_pair(stage.get("connector_type"), stage.get("action_type"))
-                    if isinstance(stage, dict) and stage.get("connector_type") and stage.get("action_type")
-                    else (_UNRESOLVED, ref))
-            observations.append((_SYNC_PIPELINE_PRODUCER, site, role) + pair)
-    return SimpleNamespace(observations=observations, refused=refused)
+            asked = (_canonical_pair(stage.get("connector_type"), stage.get("action_type"))
+                     if isinstance(stage, dict) and stage.get("connector_type") and stage.get("action_type")
+                     else (_UNRESOLVED, ref))
+            if asked != emitted:
+                disagreements.append((name, site, role, asked, emitted))
+    return SimpleNamespace(observations=observations, refused=refused, disagreements=disagreements)
 
 
 _CONNECTOR_SHAPE = re.compile(r"<shape\b[^>]*\bshapetype=\"(?P<shape>[a-z]+)\"[^>]*>.*?</shape>", re.S)
@@ -1491,6 +1528,7 @@ def test_the_sync_pipeline_adapter_adapts_every_parity_case(observed):
     """Every sync-pipeline parity case adapts, and each resolves concretely: the WSS
     Listen entry and the REST POST target among them."""
     assert observed.sync_pipeline.refused == {}
+    assert observed.sync_pipeline.disagreements == []
     assert observed.sync_pipeline.observations
     assert not any(family == _UNRESOLVED for *_rest, family, _action in observed.sync_pipeline.observations)
     assert {(_SYNC_PIPELINE_PRODUCER, "root", "listener", "wss", "listen"),
@@ -2159,3 +2197,100 @@ def test_a_duplicate_or_admitted_retired_row_fails():
                 "rationale": "fabricated"}
     assert _retired_problems([admitted]) == [_key(admitted)]
     assert _retired_problems([row for row in rows if _is_retired(row)]) == []
+
+
+# ---------------------------------------------------------------------------
+# L3C-189-r11-2/3: expectations from the raw input, observations from the emitter
+# ---------------------------------------------------------------------------
+
+_ARTIFACT_PATH, _MOVED_PATH = "/v1/customers", "/another-destination"
+_ARTIFACT_BASE, _MOVED_BASE = "https://target.example.com", "https://elsewhere.example.com"
+
+
+def _retargeted(node, old, new):
+    if isinstance(node, dict):
+        return {key: _retargeted(value, old, new) for key, value in node.items()}
+    if isinstance(node, list):
+        return [_retargeted(value, old, new) for value in node]
+    return new if node == old else node
+
+
+def _import_disagreements(drafts, preset):
+    return [row for row in _disagreements(drafts.graded) if row[0] == "import:" + preset]
+
+
+@pytest.mark.parametrize("field", ["path", "base_url"])
+@pytest.mark.parametrize("preset", ["api_to_api_sync", "http_listener_to_rest"],
+                         ids=["direct_unit", "recipe_backed"])
+def test_an_import_that_moves_the_requested_destination_fails_the_grading(monkeypatch, preset, field):
+    """L3C-189-r11-2: an importer whose served output calls another route than
+    the artifact's target — the direct api_to_api_sync draft's components, or a
+    recipe-backed invocation's material — still compiles and keeps every pair,
+    so only grading against the ARTIFACT's own base_url and path sees it."""
+    import test_integration_import
+
+    old = _import_artifacts()[preset]()["target"][field]
+    new = {"path": _MOVED_PATH, "base_url": _MOVED_BASE}[field]
+    assert old != new
+    original_act = test_integration_import.act
+    original_recipe = _import._recipe_invocation_draft
+
+    def moved_act(*args, **kwargs):
+        response = original_act(*args, **kwargs)
+        if response.get("authoring_request_draft"):
+            response = dict(response)
+            response["authoring_request_draft"] = _retargeted(
+                response["authoring_request_draft"], old, new)
+        return response
+
+    def moved_recipe(*args, **kwargs):
+        return _retargeted(original_recipe(*args, **kwargs), old, new)
+
+    baseline = _observe_import_drafts()
+    assert [row for row in baseline.graded if row[0] == "import:" + preset]
+    assert _import_disagreements(baseline, preset) == []
+    monkeypatch.setattr(test_integration_import, "act", moved_act)
+    monkeypatch.setattr(_import, "_recipe_invocation_draft", moved_recipe)
+    drafts = _observe_import_drafts()
+    assert drafts.states == baseline.states
+    assert set(drafts.observations) == set(baseline.observations)
+    bad = _import_disagreements(drafts, preset)
+    assert bad and all(codes == () for *_rest, codes in bad), bad
+
+
+def test_the_artifact_destination_reads_the_artifact_not_the_draft():
+    """Non-vacuity of the expectation itself: it follows the artifact, and a
+    non-REST target fixes only the wiring."""
+    artifact = _import_artifacts()["api_to_api_sync"]()
+    assert _artifact_destination(artifact) == (
+        ("base_url", _ARTIFACT_BASE), ("path", _ARTIFACT_PATH), ("wired", "yes"))
+    artifact["target"]["path"] = _MOVED_PATH
+    assert ("path", _MOVED_PATH) in _artifact_destination(artifact)
+    assert _artifact_destination(_import_artifacts()["api_to_database_sync"]()) == (("wired", "yes"),)
+
+
+def test_the_sync_pipeline_census_reads_the_pair_the_adapter_hands_the_emitter(monkeypatch):
+    """L3C-189-r11-3: an adapter that rewrites the target requirement's verb
+    changes what is emitted while the input stage is untouched. The observation
+    follows the requirement, and the requirement/stage split is a disagreement."""
+    from boomi_mcp.compiler.process_ir.legacy_adapters import sync_pipeline as _sync
+
+    baseline = _observe_sync_pipeline()
+    assert baseline.disagreements == []
+    original = _sync.adapt_sync_pipeline
+
+    def rewritten(core):
+        adapted = original(core)
+        requirements = tuple(
+            r.model_copy(update={"action_type": "DELETE"})
+            if r.action_type and r.action_type.upper() == "POST" else r
+            for r in adapted.symbol_requirements)
+        return adapted.model_copy(update={"symbol_requirements": requirements})
+
+    monkeypatch.setattr(_sync, "adapt_sync_pipeline", rewritten)
+    observed_now = _observe_sync_pipeline()
+    assert (_SYNC_PIPELINE_PRODUCER, "root", "target", REST_FAMILY, "delete") in set(observed_now.observations)
+    assert (_SYNC_PIPELINE_PRODUCER, "root", "target", REST_FAMILY, "post") not in set(observed_now.observations)
+    assert observed_now.disagreements and all(
+        asked[1] == "post" and emitted[1] == "delete"
+        for *_where, asked, emitted in observed_now.disagreements), observed_now.disagreements

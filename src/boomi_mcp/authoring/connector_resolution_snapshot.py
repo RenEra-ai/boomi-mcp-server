@@ -1473,6 +1473,16 @@ def assert_declared_matches_resolved(
                 component_key=key,
                 field="family",
             ))
+        _family_reported = any(
+            getattr(error, "component_key", None) == key
+            and getattr(error, "field", None) == "family"
+            for error in mismatches
+        ) or (
+            _submitted
+            and identity.family is None
+            and declared_family is not None
+            and bool(str(declared_family).strip())
+        )
         for label, mine, theirs, fold, show in (
             ("family", identity.family, declared_family, True, True),
             ("action", identity.action, declared_action, True, True),
@@ -1492,10 +1502,18 @@ def assert_declared_matches_resolved(
                 # a REST operation storing no path, or composing it per document,
                 # beside a declared static one). A conflicting submitted route is
                 # already refused above and its declared path cleared.
+                # A PATH UNREAD BECAUSE THE FAMILY IS UNSETTLED (QA-189-r15-01) is
+                # the family's defect, already reported for this component: the
+                # route reader needs a known family, so a second row would call
+                # bytes that carry the declared route pathless and send the caller
+                # to fix a field that is right. With no family row (nothing
+                # declared one) the path row stands, so the unread route still
+                # cannot pass as the declared one.
                 if (
                     _submitted
                     and str(theirs).strip()
                     and not (label == "family" and identity.family_unrecognized)
+                    and not (label == "path" and _family_reported)
                 ):
                     mismatches.append(ConnectorIdentityError(
                         CONNECTOR_REPLAY_IDENTITY_MISMATCH,

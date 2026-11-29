@@ -1036,7 +1036,7 @@ def test_synthetic_stop_must_follow_its_routed_target():
             ComponentSymbolV1(
                 ref="$ref:o",
                 component_id="oid",
-                component_type="t",
+                component_type="connector-action",
                 connector_type="database",
                 action_type="Send",
             ),
@@ -1232,7 +1232,7 @@ def test_synthetic_stop_may_not_carry_outgoing_flow():
             ComponentSymbolV1(
                 ref="$ref:o",
                 component_id="oid",
-                component_type="t",
+                component_type="connector-action",
                 connector_type="database",
                 action_type="Send",
             ),
@@ -1679,7 +1679,7 @@ def test_synthetic_stop_with_flipped_continue_is_rejected():
             ComponentSymbolV1(
                 ref="$ref:o",
                 component_id="oid",
-                component_type="t",
+                component_type="connector-action",
                 connector_type="database",
                 action_type="Send",
             ),
