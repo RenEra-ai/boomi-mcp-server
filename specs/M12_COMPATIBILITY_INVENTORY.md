@@ -2134,13 +2134,13 @@ rather than aspirational.
 | LG-08a97ecd | renderer_call | src/boomi_mcp/patterns/composition.py | compose_archetypes | 1 | 1131 | #160 | delete with the legacy renderer |
 | LG-a1863ac0 | unclassified_reference | server.py | <module> | 3 | 391 | #160 | residue: a watched name mentioned in a shape the census does not classify |
 | LG-219d141b | unclassified_reference | src/boomi_mcp/arrange/model.py | select_canvas | 1 | 113 | #160 | residue: a watched name mentioned in a shape the census does not classify |
-| LG-a5324280 | unclassified_reference | src/boomi_mcp/authoring/connector_resolution_snapshot.py | live_identity_from_component_xml | 1 | 577 | #160 | residue: a watched name mentioned in a shape the census does not classify |
-| LG-ac9e4212 | unclassified_reference | src/boomi_mcp/authoring/connector_resolution_snapshot.py | stored_document_cache_profile._start | 1 | 1785 | #160 | residue: a watched name mentioned in a shape the census does not classify |
+| LG-a5324280 | unclassified_reference | src/boomi_mcp/authoring/connector_resolution_snapshot.py | live_identity_from_component_xml | 1 | 582 | #160 | residue: a watched name mentioned in a shape the census does not classify |
+| LG-ac9e4212 | unclassified_reference | src/boomi_mcp/authoring/connector_resolution_snapshot.py | stored_document_cache_profile._start | 1 | 1818 | #160 | residue: a watched name mentioned in a shape the census does not classify |
 | LG-8cf67bd6 | unclassified_reference | src/boomi_mcp/authoring/contract.py | authoring_workflow_contract | 1 | 679 | #160 | residue: a watched name mentioned in a shape the census does not classify |
 | LG-105578cb | unclassified_reference | src/boomi_mcp/authoring/process_admission.py | <module> | 2 | 35 | #160 | residue: a watched name mentioned in a shape the census does not classify |
 | LG-6993ec78 | unclassified_reference | src/boomi_mcp/authoring/process_entry.py | legacy_config_entry | 2 | 119 | #160 | residue: a watched name mentioned in a shape the census does not classify |
 | LG-88502416 | unclassified_reference | src/boomi_mcp/authoring/revision_corpus.py | <module> | 1 | 989 | #160 | residue: a watched name mentioned in a shape the census does not classify |
-| LG-03134105 | unclassified_reference | src/boomi_mcp/authoring/stored_profile_bindings.py | stored_map_profile_links._on_start | 1 | 110 | #160 | residue: a watched name mentioned in a shape the census does not classify |
+| LG-03134105 | unclassified_reference | src/boomi_mcp/authoring/stored_profile_bindings.py | stored_map_profile_links._on_start | 1 | 118 | #160 | residue: a watched name mentioned in a shape the census does not classify |
 | LG-a3b03f12 | unclassified_reference | src/boomi_mcp/categories/components/builders/__init__.py | <module> | 5 | 57 | #160 | residue: a watched name mentioned in a shape the census does not classify |
 | LG-bd39ea58 | unclassified_reference | src/boomi_mcp/categories/components/builders/process_flow_builder.py | <module> | 17 | 5291 | #160 | delete the legacy semantic shell |
 | LG-36bd73fc | unclassified_reference | src/boomi_mcp/categories/components/builders/process_flow_builder.py | ProcessFlowBuilder.validate_config | 6 | 702 | #160 | delete the legacy semantic shell |

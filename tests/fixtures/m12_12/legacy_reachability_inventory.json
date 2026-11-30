@@ -1738,7 +1738,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 577,
+      "evidence_line": 582,
       "form": "'Component' (unclassified Component-endpoint literal)",
       "path": "src/boomi_mcp/authoring/connector_resolution_snapshot.py",
       "row_id": "UR-22a47d49",
@@ -1747,7 +1747,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 1785,
+      "evidence_line": 1818,
       "form": "'Component' (unclassified Component-endpoint literal)",
       "path": "src/boomi_mcp/authoring/connector_resolution_snapshot.py",
       "row_id": "UR-7c713fe5",
@@ -1810,7 +1810,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 110,
+      "evidence_line": 118,
       "form": "'Component' (unclassified Component-endpoint literal)",
       "path": "src/boomi_mcp/authoring/stored_profile_bindings.py",
       "row_id": "UR-b1b42c08",
@@ -4607,7 +4607,7 @@
     {
       "census": "unclassified_reference",
       "disposition": "residue: a watched name mentioned in a shape the census does not classify",
-      "evidence_line": 577,
+      "evidence_line": 582,
       "forms": [
         "'Component' (unclassified Component-endpoint literal)"
       ],
@@ -4620,7 +4620,7 @@
     {
       "census": "unclassified_reference",
       "disposition": "residue: a watched name mentioned in a shape the census does not classify",
-      "evidence_line": 1785,
+      "evidence_line": 1818,
       "forms": [
         "'Component' (unclassified Component-endpoint literal)"
       ],
@@ -4687,7 +4687,7 @@
     {
       "census": "unclassified_reference",
       "disposition": "residue: a watched name mentioned in a shape the census does not classify",
-      "evidence_line": 110,
+      "evidence_line": 118,
       "forms": [
         "'Component' (unclassified Component-endpoint literal)"
       ],

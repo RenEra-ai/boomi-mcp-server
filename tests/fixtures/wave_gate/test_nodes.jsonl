@@ -1,4 +1,4 @@
-{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15381, "minimum_collected": 15381, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
+{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15392, "minimum_collected": 15392, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
 {"kind": "test", "id": "pytest-000001", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_get_returns_strict_schema_without_xml", "state": "active"}
 {"kind": "test", "id": "pytest-000002", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_list_includes_api_to_api_sync", "state": "active"}
 {"kind": "test", "id": "pytest-000003", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_schema_template_resolves", "state": "active"}
@@ -16368,3 +16368,14 @@
 {"kind": "test", "id": "pytest-016367", "node_id": "tests/test_process_ir_endpoint_census.py::test_a_target_wired_to_the_source_destination_is_a_disagreement_beside_an_equal_pair[operation]", "state": "active"}
 {"kind": "test", "id": "pytest-016368", "node_id": "tests/test_process_ir_endpoint_census.py::test_a_listener_source_is_graded_by_its_operation_alone", "state": "active"}
 {"kind": "test", "id": "pytest-016369", "node_id": "tests/test_process_ir_endpoint_census.py::test_cited_evidence_must_belong_to_the_rows_own_pair", "state": "active"}
+{"kind": "test", "id": "pytest-016370", "node_id": "tests/test_process_ir_endpoint_admission.py::test_submitted_bytes_that_do_not_settle_the_declared_operation_are_refused[family_config_in_a_foreign_default_namespace]", "state": "active"}
+{"kind": "test", "id": "pytest-016371", "node_id": "tests/test_process_ir_endpoint_admission.py::test_submitted_bytes_that_do_not_settle_the_declared_operation_are_refused[verb_only_on_a_foreign_family_config]", "state": "active"}
+{"kind": "test", "id": "pytest-016372", "node_id": "tests/test_process_ir_endpoint_admission.py::test_submitted_bytes_that_do_not_settle_the_declared_operation_are_refused[path_field_in_a_foreign_namespace]", "state": "active"}
+{"kind": "test", "id": "pytest-016373", "node_id": "tests/test_process_ir_endpoint_admission.py::test_a_namespace_redeclared_back_to_the_component_namespace_still_settles", "state": "active"}
+{"kind": "test", "id": "pytest-016374", "node_id": "tests/test_process_ir_endpoint_admission.py::test_a_profile_kind_the_emitter_never_resolves_keeps_its_case_folded_reading[profile.json]", "state": "active"}
+{"kind": "test", "id": "pytest-016375", "node_id": "tests/test_process_ir_endpoint_admission.py::test_a_profile_kind_the_emitter_never_resolves_keeps_its_case_folded_reading[Profile.JSON]", "state": "active"}
+{"kind": "test", "id": "pytest-016376", "node_id": "tests/test_process_ir_endpoint_admission.py::test_a_profile_kind_the_emitter_never_resolves_keeps_its_case_folded_reading[PROFILE.XML]", "state": "active"}
+{"kind": "test", "id": "pytest-016377", "node_id": "tests/test_process_ir_endpoint_admission.py::test_a_storage_path_refusal_says_why_the_bytes_were_not_read[foreign_namespace_root-has no Component root in the Boomi namespace]", "state": "active"}
+{"kind": "test", "id": "pytest-016378", "node_id": "tests/test_process_ir_endpoint_admission.py::test_a_storage_path_refusal_says_why_the_bytes_were_not_read[root_of_another_name-has no Component root in the Boomi namespace]", "state": "active"}
+{"kind": "test", "id": "pytest-016379", "node_id": "tests/test_process_ir_endpoint_admission.py::test_a_storage_path_refusal_says_why_the_bytes_were_not_read[operation_nested_below_its_location-names no operation type at the platform's storage path]", "state": "active"}
+{"kind": "test", "id": "pytest-016380", "node_id": "tests/test_process_ir_endpoint_admission.py::test_the_stored_readers_apply_the_namespace_rule_on_every_path_step", "state": "active"}
