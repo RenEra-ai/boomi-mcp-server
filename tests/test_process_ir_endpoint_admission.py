@@ -827,6 +827,20 @@ def _unsettled_variant(variant):
         return xml.replace(real, decoy + real.replace(_GET_VERB, ""), 1)
     if variant == "path_field_in_a_foreign_namespace":
         return xml.replace(path_field, path_field.replace("<field ", '<x:field xmlns:x="urn:not-boomi" ', 1))
+    # L3C-189-r15-1: XML binds the reserved ``xml`` prefix implicitly, so an
+    # ``xml:``-qualified element is in a foreign namespace without any
+    # declaration. A hand-kept scope map read it as "none" and let it speak.
+    if variant == "family_config_in_the_reserved_xml_namespace":
+        assert xml.count("<GenericOperationConfig ") == 1 and xml.count("</GenericOperationConfig>") == 1
+        return xml.replace("<GenericOperationConfig ", "<xml:GenericOperationConfig ", 1).replace(
+            "</GenericOperationConfig>", "</xml:GenericOperationConfig>", 1)
+    if variant == "path_field_in_the_reserved_xml_namespace":
+        return xml.replace(path_field, path_field.replace("<field ", "<xml:field ", 1))
+    # An undeclared ``bns:`` prefix is unbound: the platform's namespace-aware
+    # parser cannot read it, so neither does this one (pinned direction).
+    if variant == "undeclared_component_prefix":
+        assert xml.count(_BOOMI_NS_DECL) == 1
+        return xml.replace(_BOOMI_NS_DECL, "", 1)
     if variant == "no_path":
         return xml.replace(path_field, "")
     if variant == "path_composed_per_document":
@@ -848,6 +862,8 @@ def _request_with_source_xml(xml):
     "foreign_namespace_root", "root_of_another_name", "operation_nested_below_its_location",
     "family_config_in_a_foreign_default_namespace", "verb_only_on_a_foreign_family_config",
     "path_field_in_a_foreign_namespace",
+    "family_config_in_the_reserved_xml_namespace", "path_field_in_the_reserved_xml_namespace",
+    "undeclared_component_prefix",
 ])
 def test_submitted_bytes_that_do_not_settle_the_declared_operation_are_refused(variant):
     """ARC-189-r2-1: the caller's OWN bytes are what apply installs, so a declared
@@ -1059,3 +1075,70 @@ def test_the_stored_readers_apply_the_namespace_rule_on_every_path_step():
     foreign_map = stored_map.replace('<Map xmlns=""', '<Map xmlns="urn:not-boomi"', 1)
     assert foreign_map != stored_map
     assert stored_map_profile_links(foreign_map) is None
+
+    # L3C-189-r15-1: the reserved ``xml`` prefix needs no declaration to be foreign.
+    def _into_xml_namespace(document, element):
+        assert document.count("<" + element + " ") == 1 and document.count("</" + element + ">") == 1
+        return document.replace("<" + element + " ", "<xml:" + element + " ", 1).replace(
+            "</" + element + ">", "</xml:" + element + ">", 1)
+
+    assert stored_document_cache_profile(
+        "c", _into_xml_namespace(cache, "DocumentCache"), "cache-id").profile_state == "unknown"
+    assert stored_map_profile_links(_into_xml_namespace(stored_map, "Map")) is None
+
+
+def test_the_reserved_xml_prefix_is_resolved_by_the_parser_not_a_scope_map():
+    """L3C-189-r15-1, reader level: ``xml:`` on the family config or its path field
+    reads exactly as the element's absence does, while the unmodified bytes and an
+    explicit Boomi redeclaration keep their verb and route."""
+    xml = _SUBMITTED_GET.read_text()
+    assert live_identity_from_component_xml("src", xml).action == "GET"
+    unread_config = live_identity_from_component_xml(
+        "src", _unsettled_variant("family_config_in_the_reserved_xml_namespace"))
+    assert unread_config.document_parsed is True and unread_config.action is None
+    unread_path = live_identity_from_component_xml(
+        "src", _unsettled_variant("path_field_in_the_reserved_xml_namespace"))
+    assert unread_path.action == "GET" and unread_path.path != _SUBMITTED_ROUTE
+    assert live_identity_from_component_xml(
+        "src", _unsettled_variant("undeclared_component_prefix")).document_parsed is False
+
+
+@pytest.mark.parametrize("family", sorted(
+    __import__("boomi_mcp.authoring.connector_resolution_snapshot", fromlist=["x"])
+    ._FAMILIES_WITH_A_KNOWN_VERB_LOCATION))
+def test_the_missing_verb_remediation_is_where_the_reader_reads_the_verb(family):
+    """L3C-189-r15-2 (second instance of the QA-189-r18-01 pair): the refusal's
+    remediation is BUILT from the tables the reader reads. For every family with a
+    known verb location, bytes written the way the text says settle that verb, and
+    the text names each config element the reader accepts."""
+    from boomi_mcp.authoring import connector_resolution_snapshot as snap
+    from boomi_mcp.categories.components.builders.connector_builder import SOAP_CLIENT_SUBTYPE
+
+    subtype = {"rest": "officialboomi-X3979C-rest-prod", "soap_client": SOAP_CLIENT_SUBTYPE,
+               "database": "database", "wss": "wss"}[family]
+    text = snap._verb_location(family)
+    for element in snap._CONFIG_ELEMENTS_BY_FAMILY[family]:
+        assert element in text, (family, text)
+        attribute = snap._VERB_ATTRIBUTE_BY_FAMILY.get(family)
+        if attribute is not None:
+            assert attribute in text
+            config, expected = '<{0} {1}="GET"/>'.format(element, attribute), "GET"
+        else:
+            config, expected = "<{0}/>".format(element), snap._VERB_BY_ELEMENT_BY_FAMILY[family][element]
+        document = ('<bns:Component {0} type="connector-action" subType="{1}"><bns:object>'
+                    "<Operation><Configuration>{2}</Configuration></Operation>"
+                    "</bns:object></bns:Component>").format(_BOOMI_NS_DECL, subtype, config)
+        assert live_identity_from_component_xml("k", document).action == expected, (family, element)
+
+
+def test_the_served_missing_verb_text_names_the_familys_own_location():
+    """L3C-189-r15-2, served: the REST refusal names the attribute and element the
+    reader reads, and no longer claims the path must be in the component's namespace
+    (the reader accepts unprefixed operation elements under a Boomi ``object``)."""
+    import json
+
+    planned, compiled = _plan_and_compile(_request_with_source_xml(_unsettled_variant("no_verb")))
+    for result in (planned, compiled):
+        text = json.dumps(result)
+        assert "the verb is a customOperationType attribute on GenericOperationConfig" in text
+        assert "in the component's namespace" not in text

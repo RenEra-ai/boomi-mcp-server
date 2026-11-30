@@ -132,9 +132,64 @@ class ConnectorIdentityError(Exception):
 #: action element the platform stores for it, measured from the live listener
 #: capture the WSS builder reproduces — so a submitted WSS document without that
 #: element settles no action and is refused like any other family's.
-_FAMILIES_WITH_A_KNOWN_VERB_LOCATION = frozenset(
-    {"rest", "soap_client", "database", "wss"}
+#: The element each family's operation configuration is stored in, read off
+#: this repository's own builders rather than assumed. FAMILY-SPECIFIC: a
+#: `GenericOperationConfig` inside a database component is not that family's
+#: operation config, and treating it as one made the reader answer for a
+#: document it had not actually understood.
+_CONFIG_ELEMENTS_BY_FAMILY = {
+    "rest": frozenset({"GenericOperationConfig"}),
+    "soap_client": frozenset({"GenericOperationConfig"}),
+    "database": frozenset({"DatabaseGetAction", "DatabaseSendAction"}),
+    # #158: the WSS builder's own element, measured from the live listener
+    # capture (`Operation/Configuration/WebServicesServerListenAction`).
+    "wss": frozenset({"WebServicesServerListenAction"}),
+}
+
+# WHERE EACH FAMILY KEEPS ITS VERB, measured rather than assumed — the earlier
+# version asserted one location for every family and was wrong for two of
+# three, which refused raw-XML replay of the platform's own bytes. REST keeps
+# it in ``customOperationType`` (real capture), SOAP in ``operationType`` (live
+# capture). The database family keeps it in the ELEMENT NAME (its builders emit
+# `<DatabaseGetAction>` / `<DatabaseSendAction>` and no operation-type
+# attribute), and for WSS the ELEMENT'S PRESENCE is the verb (#158: its
+# `operationType` is the served verb of the listener's endpoint — a different
+# vocabulary — never the connector action).
+#
+# ONE table for the reader and for the refusal that tells a caller where to put
+# the verb (L3C-189-r15-2): the text is built from it, so it cannot describe a
+# read the reader does not make.
+_VERB_ATTRIBUTE_BY_FAMILY = {
+    "rest": "customOperationType",
+    "soap_client": "operationType",
+}
+_VERB_BY_ELEMENT_BY_FAMILY = {
+    "database": {"DatabaseGetAction": "GET", "DatabaseSendAction": "SEND"},
+    "wss": {"WebServicesServerListenAction": "LISTEN"},
+}
+
+_FAMILIES_WITH_A_KNOWN_VERB_LOCATION = frozenset(_VERB_ATTRIBUTE_BY_FAMILY) | frozenset(
+    _VERB_BY_ELEMENT_BY_FAMILY
 )
+
+
+def _verb_location(family: str) -> str:
+    """Where ``family`` keeps its verb, in words derived from the reader's tables."""
+    elements = sorted(_CONFIG_ELEMENTS_BY_FAMILY[family])
+    attribute = _VERB_ATTRIBUTE_BY_FAMILY.get(family)
+    if attribute is not None:
+        return "a {0} attribute on {1}".format(attribute, " or ".join(elements))
+    by_element = _VERB_BY_ELEMENT_BY_FAMILY[family]
+    if len(by_element) == 1:
+        (element,) = by_element
+        return "a {0} element (its presence is the verb)".format(element)
+    return "one of {0} (the element's name is the verb: {1})".format(
+        ", ".join(sorted(by_element)),
+        ", ".join(
+            "{0} is {1}".format(element, verb)
+            for element, verb in sorted(by_element.items())
+        ),
+    )
 
 
 #: CLOSED, as the plan specifies. These were open optional strings, which is a
@@ -527,21 +582,6 @@ def live_identity_from_component_xml(
 
     from ..categories.components.builders.connector_builder import connector_family_of
 
-    #: The element each family's operation configuration is stored in, read off
-    #: this repository's own builders rather than assumed. FAMILY-SPECIFIC: a
-    #: `GenericOperationConfig` inside a database component is not that family's
-    #: operation config, and treating it as one made the reader answer for a
-    #: document it had not actually understood.
-    _CONFIG_ELEMENTS_BY_FAMILY = {
-        "rest": {"GenericOperationConfig"},
-        "soap_client": {"GenericOperationConfig"},
-        "database": {"DatabaseGetAction", "DatabaseSendAction"},
-        # #158: the WSS builder's own element, measured from the live listener
-        # capture (`Operation/Configuration/WebServicesServerListenAction`).
-        "wss": {"WebServicesServerListenAction"},
-    }
-
-
     class _EntityDeclared(Exception):
         pass
 
@@ -570,10 +610,12 @@ def live_identity_from_component_xml(
     # only at its exact depth and only in that namespace or none: a root of
     # another name or a declared foreign namespace is not a component, and an
     # ``object/Operation/Configuration`` trio nested anywhere deeper is a
-    # look-alike, not the operation. Prefixes are resolved from the document's
-    # own ``xmlns`` declarations (the parser is not namespace-aware, so an
-    # undeclared ``bns:`` prefix keeps the reading it always had).
-    namespaces = [{}]
+    # look-alike, not the operation. NAMESPACES ARE THE PARSER'S (L3C-189-r15-1):
+    # expat resolves every prefix (``namespace_separator``), including the
+    # reserved ``xml`` prefix it binds implicitly, and refuses an unbound one —
+    # a hand-kept scope map read ``xml:`` and every undeclared prefix as "none".
+    # An undeclared ``bns:`` is therefore unreadable, as it is to the platform's
+    # own namespace-aware parser; every producer in this repository declares it.
     # trusted[d] — does the element open at depth d+1, AND every ancestor, pass the
     # namespace rule (L3C-189-r14-2)? ONE enforcement point for every fact this walk
     # reads: an element that fails it, or sits under one that does, contributes
@@ -588,32 +630,17 @@ def live_identity_from_component_xml(
     def _in_operation_config():
         return config_depth is not None and len(stack) >= config_depth
 
-    def _namespace_ok(name, scope):
-        prefix = name.rsplit(":", 1)[0] if ":" in name else ""
-        uri = scope.get(prefix)
-        return uri in (None, "", _BOOMI_COMPONENT_NAMESPACE)
+    def _namespace_ok(name):
+        uri = name.rsplit("}", 1)[0] if "}" in name else ""
+        return uri in ("", _BOOMI_COMPONENT_NAMESPACE)
 
     def _start(name, attributes):
         nonlocal subtype, component_type, config_depth
-        # The scope is SHARED with the parent unless this element declares a
-        # binding (L3C-189-r14-3): copying the inherited map per element held
-        # depth x bindings in memory for a document that declares nothing new.
-        scope = namespaces[-1]
-        declared = {}
-        for attribute, value in attributes.items():
-            if attribute == "xmlns":
-                declared[""] = value
-            elif attribute.startswith("xmlns:"):
-                declared[attribute[len("xmlns:"):]] = value
-        if declared:
-            scope = dict(scope)
-            scope.update(declared)
-        namespaces.append(scope)
         local = name.rsplit("}", 1)[-1].rsplit(":", 1)[-1]
         parent = stack[-1] if stack else None
         stack.append(local)
         depth = len(stack)
-        here = _namespace_ok(name, scope) and (not trusted or trusted[-1])
+        here = _namespace_ok(name) and (not trusted or trusted[-1])
         trusted.append(here)
         if depth <= len(_ANCHOR):
             anchored[depth - 1] = (
@@ -707,8 +734,6 @@ def live_identity_from_component_xml(
             config_depth = None
         if stack:
             stack.pop()
-        if len(namespaces) > 1:
-            namespaces.pop()
         if trusted:
             trusted.pop()
 
@@ -720,7 +745,7 @@ def live_identity_from_component_xml(
     )
     if not isinstance(component_xml, str):
         return unreadable
-    parser = xml.parsers.expat.ParserCreate()
+    parser = xml.parsers.expat.ParserCreate(namespace_separator="}")
     parser.EntityDeclHandler = _entity_declared
     parser.StartElementHandler = _start
     parser.EndElementHandler = _end
@@ -762,19 +787,6 @@ def live_identity_from_component_xml(
         except Exception:
             return None
 
-    # WHERE EACH FAMILY KEEPS ITS VERB, measured rather than assumed — the
-    # earlier version asserted one location for every family and was wrong for
-    # two of three, which refused raw-XML replay of the platform's own bytes.
-    #
-    # REST keeps it in ``customOperationType`` (real capture), SOAP in
-    # ``operationType`` (live capture), and the database family keeps it in the
-    # ELEMENT NAME, because its builders emit `<DatabaseGetAction>` and
-    # `<DatabaseSendAction>` and no operation-type attribute at all.
-    _DATABASE_ACTION_ELEMENTS = {
-        "DatabaseGetAction": "GET",
-        "DatabaseSendAction": "SEND",
-    }
-
     # NOW the family is known, from the parsed root. Keep only the candidates
     # that are this family's own operation element; a family we do not model
     # keeps all of them, because we do not know which element is its config and
@@ -786,16 +798,10 @@ def live_identity_from_component_xml(
     path_fields = [value for candidate in actions for value in candidate["paths"]]
 
     def _verb_of(config):
-        if family == "database":
-            return _DATABASE_ACTION_ELEMENTS.get(config["element"])
-        if family == "soap_client":
-            return config["operationType"]
-        if family == "wss":
-            # #158: the ELEMENT'S PRESENCE is the verb. Its `operationType`
-            # (CREATE, EXECUTE, ...) is the served verb of the listener's
-            # endpoint — a different vocabulary — and never the connector action.
-            return "LISTEN"
-        return config["customOperationType"]
+        by_element = _VERB_BY_ELEMENT_BY_FAMILY.get(family)
+        if by_element is not None:
+            return by_element.get(config["element"])
+        return config[_VERB_ATTRIBUTE_BY_FAMILY.get(family, "customOperationType")]
 
     def _listener_fact(field):
         """One inbound fact, only when exactly one listener element states it."""
@@ -1126,11 +1132,11 @@ def build_connector_resolution_snapshot(
                             "component {0!r} supplies raw component XML for a "
                             "connector action that names no operation type at "
                             "the platform's storage path (Component/object/"
-                            "Operation/Configuration, in the component's "
-                            "namespace), so the verb it would install is "
-                            "unsettled. Name the operation type on the family "
-                            "config at that path."
-                        ).format(key),
+                            "Operation/Configuration, each element in the Boomi "
+                            "namespace or in none), so the verb it would install "
+                            "is unsettled. For a {1} operation the verb is {2}, "
+                            "directly under Configuration."
+                        ).format(key, identity.family, _verb_location(identity.family)),
                         component_key=key,
                     )
                 )
