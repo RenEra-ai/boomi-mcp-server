@@ -574,6 +574,11 @@ def live_identity_from_component_xml(
     # own ``xmlns`` declarations (the parser is not namespace-aware, so an
     # undeclared ``bns:`` prefix keeps the reading it always had).
     namespaces = [{}]
+    # trusted[d] — does the element open at depth d+1, AND every ancestor, pass the
+    # namespace rule (L3C-189-r14-2)? ONE enforcement point for every fact this walk
+    # reads: an element that fails it, or sits under one that does, contributes
+    # nothing — not a family config, not a path field, not a root attribute.
+    trusted = []
     _ANCHOR = ("Component", "object", "Operation", "Configuration")
     # anchored[d] — is the element CURRENTLY open at depth d+1 on the anchor path?
     # The most recent element started at a depth is the open ancestor at that
@@ -590,25 +595,35 @@ def live_identity_from_component_xml(
 
     def _start(name, attributes):
         nonlocal subtype, component_type, config_depth
-        scope = dict(namespaces[-1])
+        # The scope is SHARED with the parent unless this element declares a
+        # binding (L3C-189-r14-3): copying the inherited map per element held
+        # depth x bindings in memory for a document that declares nothing new.
+        scope = namespaces[-1]
+        declared = {}
         for attribute, value in attributes.items():
             if attribute == "xmlns":
-                scope[""] = value
+                declared[""] = value
             elif attribute.startswith("xmlns:"):
-                scope[attribute[len("xmlns:"):]] = value
+                declared[attribute[len("xmlns:"):]] = value
+        if declared:
+            scope = dict(scope)
+            scope.update(declared)
         namespaces.append(scope)
         local = name.rsplit("}", 1)[-1].rsplit(":", 1)[-1]
         parent = stack[-1] if stack else None
         stack.append(local)
         depth = len(stack)
+        here = _namespace_ok(name, scope) and (not trusted or trusted[-1])
+        trusted.append(here)
         if depth <= len(_ANCHOR):
             anchored[depth - 1] = (
                 local == _ANCHOR[depth - 1]
-                and _namespace_ok(name, scope)
+                and here
                 and (depth == 1 or anchored[depth - 2])
             )
-        if not anchored[0]:
-            # Not a component at all: nothing it holds speaks for one.
+        if not anchored[0] or not here:
+            # Not a component at all, or an element outside the component's
+            # namespace: nothing it holds speaks for the operation.
             return
         if (
             config_depth is None
@@ -694,6 +709,8 @@ def live_identity_from_component_xml(
             stack.pop()
         if len(namespaces) > 1:
             namespaces.pop()
+        if trusted:
+            trusted.pop()
 
     def _entity_declared(*_args, **_kwargs):
         raise _EntityDeclared
@@ -1075,13 +1092,20 @@ def build_connector_resolution_snapshot(
                             "component {0!r} is declared as a {1!r} component, but "
                             "the raw component XML it supplies {2}, so what it "
                             "would install is not that component. Supply XML whose "
-                            "root names the declared component type."
+                            "root is the platform's Component element (in the "
+                            "Boomi namespace or none) naming the declared "
+                            "component type."
                         ).format(
                             key,
                             declared_kind,
                             # The submitted type is not echoed: a diagnostic names
                             # the offending field, never the caller's value at it.
-                            "names no component type on its root"
+                            # QA-189-r18-01: an empty type also means the root
+                            # is not the platform's Component element at all —
+                            # another name or a foreign namespace — so the text
+                            # names both, not only a missing attribute.
+                            "has no Component root in the Boomi namespace (or "
+                            "none) that names a component type"
                             if not document_type.strip()
                             else "names another component type on its root",
                         ),
@@ -1100,9 +1124,12 @@ def build_connector_resolution_snapshot(
                         CONNECTOR_REPLAY_SUBMITTED_XML_UNREADABLE,
                         (
                             "component {0!r} supplies raw component XML for a "
-                            "connector action that names no operation type, so "
-                            "the verb it would install is unsettled. Name the "
-                            "operation type in the submitted XML."
+                            "connector action that names no operation type at "
+                            "the platform's storage path (Component/object/"
+                            "Operation/Configuration, in the component's "
+                            "namespace), so the verb it would install is "
+                            "unsettled. Name the operation type on the family "
+                            "config at that path."
                         ).format(key),
                         component_key=key,
                     )
@@ -1779,9 +1806,15 @@ def stored_document_cache_profile(
 
     def _start(name, attributes):
         local = name.rsplit("}", 1)[-1].rsplit(":", 1)[-1]
+        uri = name.rsplit("}", 1)[0] if "}" in name else ""
+        # The namespace rule on every step (L3C-189-r14-2 sibling sweep): an element
+        # outside the Boomi namespace (or none), or beneath one, never matches a
+        # path step, and a foreign root types nothing.
+        if uri not in ("", _BOOMI_COMPONENT_NAMESPACE) or (stack and stack[-1].startswith("\x00")):
+            local = "\x00" + local
         stack.append(local)
         if len(stack) == 1:
-            envelope_types.append(attributes.get("type"))
+            envelope_types.append(attributes.get("type") if not local.startswith("\x00") else None)
         if local == "DocumentCache" and len(stack) == 3 and stack[0] == "Component" and stack[1] == "object":
             configurations.append((attributes.get("profile"), attributes.get("profileType")))
 

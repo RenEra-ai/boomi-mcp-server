@@ -185,7 +185,7 @@ def _inbound_profile_bound(index: Mapping[str, Any], ref: Optional[str]) -> bool
         return False
     symbol = index.get(ref)
     if symbol is not None:
-        return _canonical_type(symbol) in PROFILE_COMPONENT_TYPES
+        return _profile_kind(symbol) in PROFILE_COMPONENT_TYPES
     return not ref.startswith("$ref:")
 
 
@@ -259,6 +259,19 @@ def _canonical_type(symbol: ComponentSymbolV1) -> str:
     Surrounding whitespace is already refused by ``ComponentSymbolV1``.
     """
     return str(symbol.component_type or "")
+
+
+def _profile_kind(symbol: ComponentSymbolV1) -> str:
+    """A PROFILE symbol's kind where the emitter never resolves it (L3C-189-r14-1).
+
+    The exact rule above is the emitter's, so it applies only where the emitter
+    resolves the symbol: connector-settings, connector-action, transform.map. The
+    listener's request profile and a map's continuity profiles are read here and
+    nowhere in emission (no ``SymbolRequirement`` names them), so they keep the
+    case-folded comparison they always had; exact matching there refused a
+    ``Profile.JSON`` request profile that compiles and emits.
+    """
+    return str(symbol.component_type or "").strip().casefold()
 
 
 def resolve_connector_call_bindings(
@@ -435,7 +448,7 @@ def _profile_identity(
     symbol = _symbol(index, ref)
     if symbol is None:
         return None
-    component_type = _canonical_type(symbol)
+    component_type = _profile_kind(symbol)
     if component_type not in PROFILE_COMPONENT_TYPES:
         return None
     from .contracts import component_identity

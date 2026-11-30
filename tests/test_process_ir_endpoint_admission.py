@@ -22,6 +22,7 @@ whose family and action the route itself resolves.
 from __future__ import annotations
 
 import copy
+import re
 import sys
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -35,6 +36,7 @@ if _src not in sys.path:
 sys.path.insert(0, str(_HERE))
 
 from _m12_11_support import APPLIABLE_CONN, APPLIABLE_OP  # noqa: E402
+from boomi_mcp.authoring.connector_resolution_snapshot import live_identity_from_component_xml  # noqa: E402
 from boomi_mcp.categories.integration_builder import build_integration_action  # noqa: E402
 from boomi_mcp.compiler.process_ir import (  # noqa: E402
     ComponentSymbolV1,
@@ -814,6 +816,17 @@ def _unsettled_variant(variant):
                 + xml[start:end] + "</wrap></bns:object>" + xml[end:])
     path_field = '<field id="path" type="string" value="{0}"/>'.format(_SUBMITTED_ROUTE)
     assert path_field in xml
+    # L3C-189-r14-2: the namespace rule holds for EVERY element a fact is read
+    # from, not only the anchor path above it — the family config and its path
+    # field included, whether foreign by prefix or by a default redeclaration.
+    if variant == "family_config_in_a_foreign_default_namespace":
+        return xml.replace("<GenericOperationConfig ", '<GenericOperationConfig xmlns="urn:not-boomi" ', 1)
+    if variant == "verb_only_on_a_foreign_family_config":
+        real = re.search(r"<GenericOperationConfig\b[^>]*>", xml).group(0)
+        decoy = '<x:GenericOperationConfig xmlns:x="urn:not-boomi" {0}/>'.format(_GET_VERB)
+        return xml.replace(real, decoy + real.replace(_GET_VERB, ""), 1)
+    if variant == "path_field_in_a_foreign_namespace":
+        return xml.replace(path_field, path_field.replace("<field ", '<x:field xmlns:x="urn:not-boomi" ', 1))
     if variant == "no_path":
         return xml.replace(path_field, "")
     if variant == "path_composed_per_document":
@@ -833,6 +846,8 @@ def _request_with_source_xml(xml):
     "connection_capture", "no_verb", "no_root_type_no_verb", "subtype_only_on_a_child",
     "connection_root_type", "no_path", "path_composed_per_document",
     "foreign_namespace_root", "root_of_another_name", "operation_nested_below_its_location",
+    "family_config_in_a_foreign_default_namespace", "verb_only_on_a_foreign_family_config",
+    "path_field_in_a_foreign_namespace",
 ])
 def test_submitted_bytes_that_do_not_settle_the_declared_operation_are_refused(variant):
     """ARC-189-r2-1: the caller's OWN bytes are what apply installs, so a declared
@@ -955,3 +970,92 @@ def test_a_duplicate_component_type_cannot_redirect_the_create(monkeypatch, oute
     client = mock.MagicMock()
     integration_builder._execute_component(client, "dev", comp, comp.config)
     assert seen == [outer], seen
+
+
+def test_a_namespace_redeclared_back_to_the_component_namespace_still_settles():
+    """The rule is about the namespace an element is IN, not about declarations:
+    a family config that re-declares the Boomi namespace (or the empty one) is
+    still the operation, so the B19 invariant does not refuse ordinary bytes."""
+    xml = _SUBMITTED_GET.read_text()
+    for declaration in ('xmlns="http://api.platform.boomi.com/"', 'xmlns=""'):
+        variant = xml.replace("<GenericOperationConfig ", "<GenericOperationConfig " + declaration + " ", 1)
+        identity = live_identity_from_component_xml("src", variant)
+        assert (identity.action, identity.path) == ("GET", _SUBMITTED_ROUTE), identity
+
+
+@pytest.mark.parametrize("kind", ["profile.json", "Profile.JSON", "PROFILE.XML"])
+def test_a_profile_kind_the_emitter_never_resolves_keeps_its_case_folded_reading(kind):
+    """L3C-189-r14-1: the exact kind rule is the EMITTER's and applies where the
+    emitter resolves a symbol. A listener's request profile is never an emitter
+    requirement, so a ``Profile.JSON`` request profile compiles AND emits, as it
+    did before ARC-189-r3-3; the map-continuity identity reads it the same way."""
+    from boomi_mcp.compiler.process_ir.connector_resolution import _profile_identity
+    from boomi_mcp.compiler.process_ir.contracts import ComponentSymbolV1, SymbolTableV1
+    from boomi_mcp.compiler.process_ir.emitter_registry import emit_process
+    from boomi_mcp.compiler.process_ir.pipeline import compile_process_ir_v1
+
+    profile = ComponentSymbolV1(ref="$ref:req_profile", component_id="PROF-1", component_type=kind)
+    symbols = SymbolTableV1(symbols=(
+        ComponentSymbolV1(ref="$ref:op", component_id="WSSOP-1", component_type="connector-action",
+                          connector_type="wss", action_type="Listen",
+                          input_document_type="singlejson", input_profile_ref="$ref:req_profile"),
+        ComponentSymbolV1(ref="$ref:tc", component_id="TGT-CONN",
+                          component_type="connector-settings", connector_type="rest"),
+        ComponentSymbolV1(ref="$ref:to", component_id="TGT-OP", component_type="connector-action",
+                          connector_type="rest", action_type="POST"),
+        profile,
+    ))
+    doc = {"version": "1", "body": {"kind": "sequence", "steps": [
+        {"kind": "listener", "operation_ref": "$ref:op",
+         "inbound_validation": {"mode": "profile_bound"}},
+        {"kind": "target", "connection_ref": "$ref:tc", "operation_ref": "$ref:to"},
+        {"kind": "stop"},
+    ]}}
+    _cfg, plan = compile_process_ir_v1(parse_process_ir_v1(doc), symbols)
+    emit_process(plan, symbols)
+    assert _profile_identity({"$ref:req_profile": profile}, "$ref:req_profile") is not None
+
+
+@pytest.mark.parametrize("variant,claim", [
+    ("foreign_namespace_root", "has no Component root in the Boomi namespace"),
+    ("root_of_another_name", "has no Component root in the Boomi namespace"),
+    ("operation_nested_below_its_location", "names no operation type at the platform's storage path"),
+])
+def test_a_storage_path_refusal_says_why_the_bytes_were_not_read(variant, claim):
+    """QA-189-r18-01: the code was right and the text was not. A root that is not
+    the platform's Component element carries a ``type``, so "names no component
+    type on its root" is false; an operation off the storage path carries a verb,
+    so "names no operation type" alone is false. The served text names the path."""
+    import json
+
+    planned, compiled = _plan_and_compile(_request_with_source_xml(_unsettled_variant(variant)))
+    for result in (planned, compiled):
+        text = json.dumps(result)
+        assert claim in text, variant
+        assert "names no component type on its root" not in text
+
+
+def test_the_stored_readers_apply_the_namespace_rule_on_every_path_step():
+    """L3C-189-r14-2 sibling sweep: the document-cache and map readers match
+    ``Component/object/<Element>`` by position, and their positives come from live
+    captures. A look-alike element in a foreign namespace (or beneath one) at that
+    position must not be read as the stored component's configuration."""
+    from boomi_mcp.authoring.connector_resolution_snapshot import stored_document_cache_profile
+    from boomi_mcp.authoring.stored_profile_bindings import stored_map_profile_links
+
+    cache = (_HERE / "fixtures" / "live_xml" / "m11" / "documentcache_profile_key_component.xml").read_text(
+        encoding="utf-8")
+    assert stored_document_cache_profile("c", cache, "cache-id").profile_state == "known"
+    for foreign in (
+        cache.replace('<DocumentCache xmlns=""', '<DocumentCache xmlns="urn:not-boomi"', 1),
+        cache.replace("<bns:object>", '<bns:object xmlns:bns="urn:not-boomi">', 1),
+    ):
+        assert foreign != cache
+        assert stored_document_cache_profile("c", foreign, "cache-id").profile_state == "unknown"
+
+    stored_map = (_HERE / "fixtures" / "boomi" / "replay_identity" / "cap159-s3-bound-profiles"
+                  / "map-a3e236b6.xml").read_text(encoding="utf-8")
+    assert stored_map_profile_links(stored_map) is not None
+    foreign_map = stored_map.replace('<Map xmlns=""', '<Map xmlns="urn:not-boomi"', 1)
+    assert foreign_map != stored_map
+    assert stored_map_profile_links(foreign_map) is None

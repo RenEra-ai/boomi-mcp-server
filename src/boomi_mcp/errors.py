@@ -728,10 +728,10 @@ CONNECTOR_REPLAY_POST_SUBMISSION_RECONCILIATION_UNAVAILABLE = (
 #: layer both consumers already depend on.
 SUBMITTED_XML_UNSETTLED_REASONS: Tuple[str, ...] = (
     "it cannot be parsed",
-    "its root names no component type or another type than the one declared",
+    "it has no component root of the platform's form (Component in the Boomi namespace or none) naming the declared type",
     "it names more than one operation type",
     "it names an operation type alongside a blank one",
-    "it describes a connector action and names no operation type",
+    "it describes a connector action and names no operation type at the platform's storage path",
 )
 
 

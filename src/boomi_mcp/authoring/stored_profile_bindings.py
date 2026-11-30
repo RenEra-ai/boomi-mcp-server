@@ -72,7 +72,15 @@ def _parse_strict(component_xml: Any, on_start: Callable[[list, str, dict], None
     def _start(name, attributes):
         if not stack and name != f"{BNS}}}Component":
             raise _Refused
-        stack.append(name.rsplit("}", 1)[-1].rsplit(":", 1)[-1])
+        local = name.rsplit("}", 1)[-1].rsplit(":", 1)[-1]
+        uri = name.rsplit("}", 1)[0] if "}" in name else ""
+        # THE NAMESPACE RULE ON EVERY STEP, not only the root (L3C-189-r14-2 sibling
+        # sweep): an element outside the Boomi namespace (or none), or beneath one,
+        # is recorded under a name no path step can equal, so a foreign
+        # ``object``/``Map`` look-alike never speaks for the stored component.
+        if uri not in ("", BNS) or (stack and stack[-1].startswith("\x00")):
+            local = "\x00" + local
+        stack.append(local)
         on_start(stack, stack[-1], attributes)
 
     def _end(_name):
