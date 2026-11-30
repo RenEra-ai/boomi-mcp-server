@@ -1179,43 +1179,64 @@ def _unreadable_messages(node, found=None):
     return found
 
 
-@pytest.mark.parametrize("kind,parser_name", [
-    ("entity", None),
-    ("unbound_prefix", "unbound prefix"),
-    ("mismatched_tag", "mismatched tag"),
-    ("truncated", None),
-])
-def test_the_unreadable_remediation_is_built_from_the_parsers_own_failure(kind, parser_name):
-    """Every expat failure was told to remove a document-type or entity
-    declaration, which fixes none of them but the first. The remediation now
-    names the parser's own error and position, and the entity advice appears
-    only when an entity was declared."""
+def _served_unreadable_text(source):
+    """The UNREADABLE messages served for `source` on both routes, as one text each."""
     import json
 
-    from boomi_mcp.authoring.connector_resolution_snapshot import _parse_submitted_xml
-
-    source = _unreadable_variant(kind)
-    failure = _parse_submitted_xml(source)
-    assert failure is not None and failure[0] == ("entity" if kind == "entity" else "syntax")
     planned, compiled = _plan_and_compile(_request_with_source_xml(source))
     _assert_refused_envelopes(planned, compiled)
+    texts = []
     for result in (planned, compiled):
         assert "CONNECTOR_REPLAY_SUBMITTED_XML_UNREADABLE" in _cause_codes(result)
         messages = _unreadable_messages(result)
         assert messages, result
         text = json.dumps(messages)
         assert "document-type" not in text
-        if kind == "entity":
-            assert "It declares an entity" in text
-            assert "The XML parser stops" not in text
-        else:
-            assert "It declares an entity" not in text
-            assert "The XML parser stops at line {0}, column {1}: {2}.".format(
-                failure[2], failure[3], failure[1]) in text
-            if parser_name is not None:
-                assert failure[1] == parser_name
         # Only the parser's name and position: never the caller's bytes.
         assert _SUBMITTED_ROUTE not in text
+        texts.append(text)
+    return texts
+
+
+def test_the_unreadable_remediation_for_an_entity_names_the_entity():
+    """Every expat failure was told to remove a document-type or entity
+    declaration. The entity advice now appears only when an entity was
+    declared, and an entity carries no parser position."""
+    from boomi_mcp.authoring.connector_resolution_snapshot import _parse_submitted_xml
+
+    source = _unreadable_variant("entity")
+    assert _parse_submitted_xml(source) == ("entity", "", 0, 0)
+    for text in _served_unreadable_text(source):
+        assert "It declares an entity" in text
+        assert "The XML parser stops" not in text
+
+
+@pytest.mark.parametrize(
+    "kind,parser_name",
+    [
+        ("unbound_prefix", "unbound prefix"),
+        ("mismatched_tag", "mismatched tag"),
+        ("truncated", "unclosed token"),
+    ],
+    ids=["unbound_prefix", "mismatched_tag", "truncated"],
+)
+def test_the_unreadable_remediation_for_a_syntax_error_names_the_parsers_failure(
+    kind, parser_name
+):
+    """A syntax failure is remediated with the parser's own error name and
+    position, never with the entity advice that fixes none of them."""
+    from boomi_mcp.authoring.connector_resolution_snapshot import _parse_submitted_xml
+
+    source = _unreadable_variant(kind)
+    failure_kind, name, line, column = _parse_submitted_xml(source)
+    assert (failure_kind, name) == ("syntax", parser_name)
+    assert line >= 1 and column >= 1
+    expected = "The XML parser stops at line {0}, column {1}: {2}.".format(
+        line, column, parser_name
+    )
+    for text in _served_unreadable_text(source):
+        assert expected in text
+        assert "It declares an entity" not in text
 
 
 def test_the_submitted_parse_helper_has_exactly_the_exits_the_remediation_handles():
