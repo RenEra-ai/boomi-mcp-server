@@ -1738,7 +1738,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 624,
+      "evidence_line": 691,
       "form": "'Component' (unclassified Component-endpoint literal)",
       "path": "src/boomi_mcp/authoring/connector_resolution_snapshot.py",
       "row_id": "UR-22a47d49",
@@ -1747,7 +1747,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 1824,
+      "evidence_line": 1883,
       "form": "'Component' (unclassified Component-endpoint literal)",
       "path": "src/boomi_mcp/authoring/connector_resolution_snapshot.py",
       "row_id": "UR-7c713fe5",
@@ -4607,7 +4607,7 @@
     {
       "census": "unclassified_reference",
       "disposition": "residue: a watched name mentioned in a shape the census does not classify",
-      "evidence_line": 624,
+      "evidence_line": 691,
       "forms": [
         "'Component' (unclassified Component-endpoint literal)"
       ],
@@ -4620,7 +4620,7 @@
     {
       "census": "unclassified_reference",
       "disposition": "residue: a watched name mentioned in a shape the census does not classify",
-      "evidence_line": 1824,
+      "evidence_line": 1883,
       "forms": [
         "'Component' (unclassified Component-endpoint literal)"
       ],

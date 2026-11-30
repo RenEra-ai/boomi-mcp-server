@@ -1,4 +1,4 @@
-{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15401, "minimum_collected": 15401, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
+{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15407, "minimum_collected": 15407, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
 {"kind": "test", "id": "pytest-000001", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_get_returns_strict_schema_without_xml", "state": "active"}
 {"kind": "test", "id": "pytest-000002", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_list_includes_api_to_api_sync", "state": "active"}
 {"kind": "test", "id": "pytest-000003", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_schema_template_resolves", "state": "active"}
@@ -16388,3 +16388,9 @@
 {"kind": "test", "id": "pytest-016387", "node_id": "tests/test_process_ir_endpoint_admission.py::test_the_missing_verb_remediation_is_where_the_reader_reads_the_verb[soap_client]", "state": "active"}
 {"kind": "test", "id": "pytest-016388", "node_id": "tests/test_process_ir_endpoint_admission.py::test_the_missing_verb_remediation_is_where_the_reader_reads_the_verb[wss]", "state": "active"}
 {"kind": "test", "id": "pytest-016389", "node_id": "tests/test_process_ir_endpoint_admission.py::test_the_served_missing_verb_text_names_the_familys_own_location", "state": "active"}
+{"kind": "test", "id": "pytest-016390", "node_id": "tests/test_process_ir_endpoint_admission.py::test_the_unreadable_remediation_is_built_from_the_parsers_own_failure[entity-None]", "state": "active"}
+{"kind": "test", "id": "pytest-016391", "node_id": "tests/test_process_ir_endpoint_admission.py::test_the_unreadable_remediation_is_built_from_the_parsers_own_failure[unbound_prefix-unbound prefix]", "state": "active"}
+{"kind": "test", "id": "pytest-016392", "node_id": "tests/test_process_ir_endpoint_admission.py::test_the_unreadable_remediation_is_built_from_the_parsers_own_failure[mismatched_tag-mismatched tag]", "state": "active"}
+{"kind": "test", "id": "pytest-016393", "node_id": "tests/test_process_ir_endpoint_admission.py::test_the_unreadable_remediation_is_built_from_the_parsers_own_failure[truncated-None]", "state": "active"}
+{"kind": "test", "id": "pytest-016394", "node_id": "tests/test_process_ir_endpoint_admission.py::test_the_submitted_parse_helper_has_exactly_the_exits_the_remediation_handles", "state": "active"}
+{"kind": "test", "id": "pytest-016395", "node_id": "tests/test_process_ir_endpoint_admission.py::test_the_soap_missing_verb_location_takes_its_article_from_the_name", "state": "active"}
