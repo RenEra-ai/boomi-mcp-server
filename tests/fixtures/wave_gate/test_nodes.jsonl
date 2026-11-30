@@ -1,4 +1,4 @@
-{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15392, "minimum_collected": 15392, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
+{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15401, "minimum_collected": 15401, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
 {"kind": "test", "id": "pytest-000001", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_get_returns_strict_schema_without_xml", "state": "active"}
 {"kind": "test", "id": "pytest-000002", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_list_includes_api_to_api_sync", "state": "active"}
 {"kind": "test", "id": "pytest-000003", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_schema_template_resolves", "state": "active"}
@@ -16379,3 +16379,12 @@
 {"kind": "test", "id": "pytest-016378", "node_id": "tests/test_process_ir_endpoint_admission.py::test_a_storage_path_refusal_says_why_the_bytes_were_not_read[root_of_another_name-has no Component root in the Boomi namespace]", "state": "active"}
 {"kind": "test", "id": "pytest-016379", "node_id": "tests/test_process_ir_endpoint_admission.py::test_a_storage_path_refusal_says_why_the_bytes_were_not_read[operation_nested_below_its_location-names no operation type at the platform's storage path]", "state": "active"}
 {"kind": "test", "id": "pytest-016380", "node_id": "tests/test_process_ir_endpoint_admission.py::test_the_stored_readers_apply_the_namespace_rule_on_every_path_step", "state": "active"}
+{"kind": "test", "id": "pytest-016381", "node_id": "tests/test_process_ir_endpoint_admission.py::test_submitted_bytes_that_do_not_settle_the_declared_operation_are_refused[family_config_in_the_reserved_xml_namespace]", "state": "active"}
+{"kind": "test", "id": "pytest-016382", "node_id": "tests/test_process_ir_endpoint_admission.py::test_submitted_bytes_that_do_not_settle_the_declared_operation_are_refused[path_field_in_the_reserved_xml_namespace]", "state": "active"}
+{"kind": "test", "id": "pytest-016383", "node_id": "tests/test_process_ir_endpoint_admission.py::test_submitted_bytes_that_do_not_settle_the_declared_operation_are_refused[undeclared_component_prefix]", "state": "active"}
+{"kind": "test", "id": "pytest-016384", "node_id": "tests/test_process_ir_endpoint_admission.py::test_the_reserved_xml_prefix_is_resolved_by_the_parser_not_a_scope_map", "state": "active"}
+{"kind": "test", "id": "pytest-016385", "node_id": "tests/test_process_ir_endpoint_admission.py::test_the_missing_verb_remediation_is_where_the_reader_reads_the_verb[database]", "state": "active"}
+{"kind": "test", "id": "pytest-016386", "node_id": "tests/test_process_ir_endpoint_admission.py::test_the_missing_verb_remediation_is_where_the_reader_reads_the_verb[rest]", "state": "active"}
+{"kind": "test", "id": "pytest-016387", "node_id": "tests/test_process_ir_endpoint_admission.py::test_the_missing_verb_remediation_is_where_the_reader_reads_the_verb[soap_client]", "state": "active"}
+{"kind": "test", "id": "pytest-016388", "node_id": "tests/test_process_ir_endpoint_admission.py::test_the_missing_verb_remediation_is_where_the_reader_reads_the_verb[wss]", "state": "active"}
+{"kind": "test", "id": "pytest-016389", "node_id": "tests/test_process_ir_endpoint_admission.py::test_the_served_missing_verb_text_names_the_familys_own_location", "state": "active"}
