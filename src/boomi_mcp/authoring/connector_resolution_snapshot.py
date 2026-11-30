@@ -178,11 +178,13 @@ def _verb_location(family: str) -> str:
     elements = sorted(_CONFIG_ELEMENTS_BY_FAMILY[family])
     attribute = _VERB_ATTRIBUTE_BY_FAMILY.get(family)
     if attribute is not None:
-        return "a {0} attribute on {1}".format(attribute, " or ".join(elements))
+        return "{0} {1} attribute on {2}".format(
+            _article(attribute), attribute, " or ".join(elements)
+        )
     by_element = _VERB_BY_ELEMENT_BY_FAMILY[family]
     if len(by_element) == 1:
         (element,) = by_element
-        return "a {0} element (its presence is the verb)".format(element)
+        return "{0} {1} element (its presence is the verb)".format(_article(element), element)
     return "one of {0} (the element's name is the verb: {1})".format(
         ", ".join(sorted(by_element)),
         ", ".join(
@@ -190,6 +192,76 @@ def _verb_location(family: str) -> str:
             for element, verb in sorted(by_element.items())
         ),
     )
+
+
+def _article(word: str) -> str:
+    """The indefinite article for a table name (QA-189-r20: "a operationType")."""
+    return "an" if word[:1].casefold() in "aeiou" else "a"
+
+
+class _EntityDeclared(Exception):
+    """The submitted document declares an entity; refused before any expansion."""
+
+
+def _parse_submitted_xml(component_xml: str, start=None, end=None) -> Optional[Tuple[str, str, int, int]]:
+    """THE one parse of submitted connector XML; ``None`` when it parsed, else why not.
+
+    ``live_identity_from_component_xml`` parses ONLY through this, and the
+    unreadable refusal builds its remediation ONLY from what this returns
+    (L3C-189-r16-1). The refusal used to serve one hand-written hint — remove a
+    document-type or entity declaration — for every way the parser can stop, so
+    an undeclared prefix or a mismatched tag was told to fix something it did
+    not have. Three exits: ``("text", ...)`` when there is no text to parse,
+    ``("entity", ...)`` when the document declares an entity, and
+    ``("syntax", <expat's own error name>, line, column)`` for every other
+    failure the parser reports. Only the parser's error name and
+    position are reported, never the caller's bytes, which can hold a secret.
+    """
+    import xml.parsers.expat
+
+    if not isinstance(component_xml, str):
+        return ("text", "", 0, 0)
+
+    def _entity_declared(*_args, **_kwargs):
+        raise _EntityDeclared
+
+    parser = xml.parsers.expat.ParserCreate(namespace_separator="}")
+    parser.EntityDeclHandler = _entity_declared
+    if start is not None:
+        parser.StartElementHandler = start
+    if end is not None:
+        parser.EndElementHandler = end
+    try:
+        parser.Parse(component_xml, True)
+    except _EntityDeclared:
+        return ("entity", "", 0, 0)
+    except xml.parsers.expat.ExpatError as exc:
+        return (
+            "syntax",
+            xml.parsers.expat.ErrorString(exc.code),
+            int(exc.lineno or 0),
+            int(exc.offset or 0) + 1,
+        )
+    return None
+
+
+def _unreadable_remediation(failure: Optional[Tuple[str, str, int, int]]) -> str:
+    """The unreadable refusal's remediation, built from ``_parse_submitted_xml``'s answer."""
+    if failure is None:  # the parser read it; nothing positional to report
+        return "Correct the document; nothing about it can be checked until it parses."
+    kind, name, line, column = failure
+    if kind == "text":
+        return "Supply the component XML as text."
+    if kind == "entity":
+        return (
+            "It declares an entity, which is refused rather than expanded. Remove "
+            "the entity declarations: the platform discards them on write, so they "
+            "change nothing about the component and hide everything about it."
+        )
+    return (
+        "The XML parser stops at line {0}, column {1}: {2}. Correct the document "
+        "there; nothing about it can be checked until it parses."
+    ).format(line, column, name)
 
 
 #: CLOSED, as the plan specifies. These were open optional strings, which is a
@@ -574,16 +646,11 @@ def live_identity_from_component_xml(
     ``<!DOCTYPE``/``<!ENTITY`` before parsing. A fourth copy would be the
     hand-model this slice keeps finding, so this asks the PARSER instead: expat
     reports every entity declaration it reads, and a reader that never builds a
-    tree cannot hold an expanded one. A document carrying a DOCTYPE is simply
+    tree cannot hold an expanded one. A document declaring an entity is simply
     unreadable here, which is the answer this function already gives for
-    anything else it cannot read.
+    anything else it cannot read; ``_parse_submitted_xml`` is its only parse.
     """
-    import xml.parsers.expat
-
     from ..categories.components.builders.connector_builder import connector_family_of
-
-    class _EntityDeclared(Exception):
-        pass
 
     subtype = None
     component_type = None
@@ -737,21 +804,10 @@ def live_identity_from_component_xml(
         if trusted:
             trusted.pop()
 
-    def _entity_declared(*_args, **_kwargs):
-        raise _EntityDeclared
-
     unreadable = ResolvedConnectorComponentIdentityV1(
         component_key=component_key, source="live", document_parsed=False
     )
-    if not isinstance(component_xml, str):
-        return unreadable
-    parser = xml.parsers.expat.ParserCreate(namespace_separator="}")
-    parser.EntityDeclHandler = _entity_declared
-    parser.StartElementHandler = _start
-    parser.EndElementHandler = _end
-    try:
-        parser.Parse(component_xml, True)
-    except (_EntityDeclared, xml.parsers.expat.ExpatError):
+    if _parse_submitted_xml(component_xml, _start, _end) is not None:
         # UNREADABLE, and the caller above decides what that means. For the
         # account's bytes it means silence; for the caller's own it means
         # refusal. The distinction cannot be made here, which is why this
@@ -1038,11 +1094,14 @@ def build_connector_resolution_snapshot(
                         (
                             "component {0!r} supplies raw component XML that "
                             "cannot be read, so nothing can be checked about what "
-                            "it would install. Remove any document-type or entity "
-                            "declaration: the platform discards them on write, so "
-                            "they change nothing about the component and hide "
-                            "everything about it."
-                        ).format(key),
+                            "it would install. {1}"
+                        ).format(
+                            key,
+                            # Derived from the reader's own parse, never a fixed
+                            # hint (L3C-189-r16-1): parsing it again through the
+                            # same helper gives the same answer.
+                            _unreadable_remediation(_parse_submitted_xml(submitted)),
+                        ),
                         component_key=key,
                     )
                 )

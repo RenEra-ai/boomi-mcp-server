@@ -1142,3 +1142,103 @@ def test_the_served_missing_verb_text_names_the_familys_own_location():
         text = json.dumps(result)
         assert "the verb is a customOperationType attribute on GenericOperationConfig" in text
         assert "in the component's namespace" not in text
+
+
+# ---------------------------------------------------------------------------
+# L3C-189-r16-1 / QA-189-r20-01: the unreadable remediation is the parser's answer
+# ---------------------------------------------------------------------------
+
+
+def _unreadable_variant(kind):
+    """The caller's own bytes, unreadable in each way the parser can report."""
+    xml = _SUBMITTED_GET.read_text()
+    if kind == "entity":
+        body = xml.split("?>", 1)[1] if xml.lstrip().startswith("<?xml") else xml
+        return '<?xml version="1.0"?><!DOCTYPE d [<!ENTITY unused "x">]>' + body
+    if kind == "unbound_prefix":
+        return _unsettled_variant("undeclared_component_prefix")
+    if kind == "mismatched_tag":
+        assert xml.count("</GenericOperationConfig>") == 1
+        return xml.replace("</GenericOperationConfig>", "</GenericOperationConfigX>", 1)
+    if kind == "truncated":
+        return xml[: len(xml) // 2]
+    raise AssertionError(kind)
+
+
+def _unreadable_messages(node, found=None):
+    """The text of every served CONNECTOR_REPLAY_SUBMITTED_XML_UNREADABLE row."""
+    found = [] if found is None else found
+    if isinstance(node, dict):
+        if node.get("code") == "CONNECTOR_REPLAY_SUBMITTED_XML_UNREADABLE":
+            found.extend(v for k, v in node.items() if k in ("message", "detail") and isinstance(v, str))
+        for value in node.values():
+            _unreadable_messages(value, found)
+    elif isinstance(node, list):
+        for value in node:
+            _unreadable_messages(value, found)
+    return found
+
+
+@pytest.mark.parametrize("kind,parser_name", [
+    ("entity", None),
+    ("unbound_prefix", "unbound prefix"),
+    ("mismatched_tag", "mismatched tag"),
+    ("truncated", None),
+])
+def test_the_unreadable_remediation_is_built_from_the_parsers_own_failure(kind, parser_name):
+    """Every expat failure was told to remove a document-type or entity
+    declaration, which fixes none of them but the first. The remediation now
+    names the parser's own error and position, and the entity advice appears
+    only when an entity was declared."""
+    import json
+
+    from boomi_mcp.authoring.connector_resolution_snapshot import _parse_submitted_xml
+
+    source = _unreadable_variant(kind)
+    failure = _parse_submitted_xml(source)
+    assert failure is not None and failure[0] == ("entity" if kind == "entity" else "syntax")
+    planned, compiled = _plan_and_compile(_request_with_source_xml(source))
+    _assert_refused_envelopes(planned, compiled)
+    for result in (planned, compiled):
+        assert "CONNECTOR_REPLAY_SUBMITTED_XML_UNREADABLE" in _cause_codes(result)
+        messages = _unreadable_messages(result)
+        assert messages, result
+        text = json.dumps(messages)
+        assert "document-type" not in text
+        if kind == "entity":
+            assert "It declares an entity" in text
+            assert "The XML parser stops" not in text
+        else:
+            assert "It declares an entity" not in text
+            assert "The XML parser stops at line {0}, column {1}: {2}.".format(
+                failure[2], failure[3], failure[1]) in text
+            if parser_name is not None:
+                assert failure[1] == parser_name
+        # Only the parser's name and position: never the caller's bytes.
+        assert _SUBMITTED_ROUTE not in text
+
+
+def test_the_submitted_parse_helper_has_exactly_the_exits_the_remediation_handles():
+    """Coverage over the helper's full case set: parsed, not text, entity, syntax."""
+    from boomi_mcp.authoring.connector_resolution_snapshot import (
+        _parse_submitted_xml,
+        _unreadable_remediation,
+    )
+
+    assert _parse_submitted_xml(_SUBMITTED_GET.read_text()) is None
+    exits = {
+        _parse_submitted_xml(None)[0],
+        _parse_submitted_xml(_unreadable_variant("entity"))[0],
+        _parse_submitted_xml(_unreadable_variant("mismatched_tag"))[0],
+    }
+    assert exits == {"text", "entity", "syntax"}
+    texts = {kind: _unreadable_remediation((kind, "x", 1, 1)) for kind in exits}
+    assert len(set(texts.values())) == 3
+    assert "entity" in texts["entity"] and "entity" not in texts["syntax"] + texts["text"]
+
+
+def test_the_soap_missing_verb_location_takes_its_article_from_the_name():
+    from boomi_mcp.authoring.connector_resolution_snapshot import _verb_location
+
+    assert _verb_location("soap_client").startswith("an operationType attribute")
+    assert _verb_location("rest").startswith("a customOperationType attribute")
