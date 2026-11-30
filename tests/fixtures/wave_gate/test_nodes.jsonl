@@ -1,4 +1,4 @@
-{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15368, "minimum_collected": 15368, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
+{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15381, "minimum_collected": 15381, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
 {"kind": "test", "id": "pytest-000001", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_get_returns_strict_schema_without_xml", "state": "active"}
 {"kind": "test", "id": "pytest-000002", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_list_includes_api_to_api_sync", "state": "active"}
 {"kind": "test", "id": "pytest-000003", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_schema_template_resolves", "state": "active"}
@@ -16355,3 +16355,16 @@
 {"kind": "test", "id": "pytest-016354", "node_id": "tests/test_process_ir_endpoint_census.py::test_an_importer_that_rewrites_its_artifact_in_place_fails_the_grading[recipe_backed-base_url]", "state": "active"}
 {"kind": "test", "id": "pytest-016355", "node_id": "tests/test_process_ir_endpoint_census.py::test_a_target_wired_to_the_source_requirement_is_a_disagreement", "state": "active"}
 {"kind": "test", "id": "pytest-016356", "node_id": "tests/test_process_ir_endpoint_census.py::test_a_recipe_run_that_rewrites_its_input_in_place_fails_the_grading", "state": "active"}
+{"kind": "test", "id": "pytest-016357", "node_id": "tests/test_process_ir_endpoint_admission.py::test_submitted_bytes_that_do_not_settle_the_declared_operation_are_refused[foreign_namespace_root]", "state": "active"}
+{"kind": "test", "id": "pytest-016358", "node_id": "tests/test_process_ir_endpoint_admission.py::test_submitted_bytes_that_do_not_settle_the_declared_operation_are_refused[root_of_another_name]", "state": "active"}
+{"kind": "test", "id": "pytest-016359", "node_id": "tests/test_process_ir_endpoint_admission.py::test_submitted_bytes_that_do_not_settle_the_declared_operation_are_refused[operation_nested_below_its_location]", "state": "active"}
+{"kind": "test", "id": "pytest-016360", "node_id": "tests/test_process_ir_endpoint_admission.py::test_an_endpoint_reference_of_another_kind_is_refused_at_its_field[operation_kind_in_another_case]", "state": "active"}
+{"kind": "test", "id": "pytest-016361", "node_id": "tests/test_process_ir_endpoint_admission.py::test_an_endpoint_reference_of_another_kind_is_refused_at_its_field[connection_kind_in_another_case]", "state": "active"}
+{"kind": "test", "id": "pytest-016362", "node_id": "tests/test_process_ir_endpoint_admission.py::test_a_duplicate_component_type_cannot_redirect_the_create[connector-action-connector-settings]", "state": "active"}
+{"kind": "test", "id": "pytest-016363", "node_id": "tests/test_process_ir_endpoint_admission.py::test_a_duplicate_component_type_cannot_redirect_the_create[connector-settings-connector-action]", "state": "active"}
+{"kind": "test", "id": "pytest-016364", "node_id": "tests/test_process_ir_endpoint_census.py::test_a_dropped_process_unit_with_a_kept_constraint_is_a_graded_refusal", "state": "active"}
+{"kind": "test", "id": "pytest-016365", "node_id": "tests/test_process_ir_endpoint_census.py::test_a_target_wired_to_the_source_destination_is_a_disagreement_beside_an_equal_pair[both]", "state": "active"}
+{"kind": "test", "id": "pytest-016366", "node_id": "tests/test_process_ir_endpoint_census.py::test_a_target_wired_to_the_source_destination_is_a_disagreement_beside_an_equal_pair[connection]", "state": "active"}
+{"kind": "test", "id": "pytest-016367", "node_id": "tests/test_process_ir_endpoint_census.py::test_a_target_wired_to_the_source_destination_is_a_disagreement_beside_an_equal_pair[operation]", "state": "active"}
+{"kind": "test", "id": "pytest-016368", "node_id": "tests/test_process_ir_endpoint_census.py::test_a_listener_source_is_graded_by_its_operation_alone", "state": "active"}
+{"kind": "test", "id": "pytest-016369", "node_id": "tests/test_process_ir_endpoint_census.py::test_cited_evidence_must_belong_to_the_rows_own_pair", "state": "active"}
