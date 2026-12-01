@@ -28,6 +28,7 @@ from boomi_mcp.categories.components.builders.process_flow_builder import (
     WrapperSubprocessBuilder,
 )
 from boomi_mcp.errors import (
+    PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED,
     PROCESS_IR_CAPABILITY_UNSUPPORTED,
     PROCESS_IR_SCHEMA_INVALID,
 )
@@ -781,3 +782,39 @@ def test_context_deep_immutability_and_fallback_key_hygiene():
     with pytest.raises(TypeError):
         context.fallback_target.__init__({"shape_id": "shape-INJECTED"})
     assert dict(context.fallback_target) == before
+
+
+# ---------------------------------------------------------------------------
+# #197: the flat legacy shape gains no process operand
+# ---------------------------------------------------------------------------
+
+
+def _decision_of(config):
+    return next(step for step in config["flow_sequence"] if step["kind"] == "decision")
+
+
+def test_the_forward_codec_inherits_the_track_process_refusal():
+    """The converter forwards a track id verbatim into the model, so the model's
+    #197 refusal covers the flat spelling too, at the canonical field pointer."""
+    config = copy.deepcopy(CASES["decision_branch_map"]["config"])
+    _decision_of(config)["left"] = {"value_type": "track", "property_id": "process.K"}
+    with pytest.raises(ProcessIRValidationError) as excinfo:
+        legacy_flow_sequence_to_ir(config)
+    assert [(d.code, d.path) for d in excinfo.value.diagnostics] == [
+        (PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED, "/body/steps/2/left/property_id")
+    ]
+
+
+def test_the_reverse_codec_refuses_a_process_operand_as_unrepresentable():
+    config = copy.deepcopy(CASES["decision_branch_map"]["config"])
+    ir = legacy_flow_sequence_to_ir(config)
+    payload = json.loads(canonical_process_ir_json(ir))
+    decision_index = len(payload["body"]["steps"]) - 1
+    payload["body"]["steps"][decision_index]["left"] = {"value_type": "process", "name": "K"}
+    with pytest.raises(ProcessIRValidationError) as excinfo:
+        ir_to_legacy_flow_sequence(parse_process_ir_v1(payload), build_context(with_fallback=True))
+    assert [(d.code, d.path) for d in excinfo.value.diagnostics] == [
+        (PROCESS_IR_SCHEMA_INVALID, "/body/steps/{0}/left".format(decision_index))
+    ]
+    # Control: the unmodified document still round-trips.
+    roundtrip(copy.deepcopy(CASES["decision_branch_map"]["config"]), with_fallback=True)

@@ -676,8 +676,16 @@ class _StaticOperandSemanticV1(_CompilerModel):
     static_value: str
 
 
+class _ProcessOperandSemanticV1(_CompilerModel):
+    """#197: a Decision read of a dynamic process property, by its BARE name."""
+
+    value_type: Literal["process"] = "process"
+    name: str
+    default_value: Optional[str] = None
+
+
 DecisionOperandSemanticV1 = Annotated[
-    Union[_TrackOperandSemanticV1, _StaticOperandSemanticV1],
+    Union[_TrackOperandSemanticV1, _StaticOperandSemanticV1, _ProcessOperandSemanticV1],
     Field(discriminator="value_type"),
 ]
 

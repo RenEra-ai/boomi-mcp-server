@@ -1392,10 +1392,17 @@ def test_the_unstated_consumer_rule_is_load_bearing(monkeypatch):
 # #186: the forwarding cases of the new requirement fields, added here so no earlier line moves
 # ---------------------------------------------------------------------------
 def _decides_on(property_id):
-    """A child whose first leg ends in a Decision on ``property_id`` with no default."""
+    """A child whose first leg ends in a Decision on ``property_id`` with no default.
+
+    #197: a ``process.<name>`` id is read through the ``process`` operand — the
+    ``track`` spelling of a process property never resolves at runtime and is refused.
+    """
+    scope, name = property_id.split(".", 1)
+    left = ({"value_type": "process", "name": name} if scope == "process"
+            else {"value_type": "track", "property_id": property_id, "property_name": name})
     return _legs({"steps": [_MSG], "terminal": {
         "kind": "decision", "comparison": "equals",
-        "left": {"value_type": "track", "property_id": property_id, "property_name": property_id.split(".", 1)[1]},
+        "left": left,
         "right": {"value_type": "static", "static_value": "a"},
         "true_arm": {"steps": [_MSG], "terminal": _STOP}, "false_arm": {"steps": [], "terminal": _STOP}}},
         {"steps": [_MSG], "terminal": _STOP})

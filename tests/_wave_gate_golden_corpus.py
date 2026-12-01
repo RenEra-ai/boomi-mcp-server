@@ -1907,6 +1907,29 @@ def issue184_symbols():
     )
 
 
+def _issue197_case(name):
+    """#197 canonical case: a Decision on a dynamic process property.
+
+    Connector-free, so it resolves through an empty symbol table. The expected
+    bytes were frozen at the step-0 baseline from the canonical render with the
+    then-only ``track`` spelling, the operand element spliced in verbatim from the
+    UI capture (``tests/fixtures/process_ir/issue197/PROVENANCE.md``).
+    """
+    def render():
+        from boomi_mcp.compiler.process_ir.contracts import SymbolTableV1
+        from boomi_mcp.compiler.process_ir.emitter_registry import emit_process
+
+        doc = json.loads(
+            (_HERE / "fixtures" / "process_ir" / "issue197" / (name + ".json"))
+            .read_text(encoding="utf-8")
+        )
+        symbols = SymbolTableV1()
+        _cfg, plan = error_compile(doc, symbols)
+        return emit_process(plan, symbols).process_xml
+
+    return render
+
+
 def _issue184_case(name, symbols_factory=None):
     """#184 canonical cases, rendered exactly as the #155 ones are.
 
@@ -2783,6 +2806,8 @@ def _build_registry():
         "issue184:catch_exception_without_cache_put": (
             "process-xml-v1", _issue184_case("catch_exception_without_cache_put", symbols_factory=error_symbols)
         ),
+        # #197 — a Decision reading a dynamic process property (capture-spliced golden)
+        "issue197:process_decision": ("process-xml-v1", _issue197_case("process_decision")),
         "issue155:target_dynamic_path_profile": ("process-xml-v1", _issue155_case("target_dynamic_path_profile")),
         "issue155:target_dynamic_path_ddp": ("process-xml-v1", _issue155_case("target_dynamic_path_ddp")),
         # H3 — #180 the effect-declaration channel, through the PUBLIC chain

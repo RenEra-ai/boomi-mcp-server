@@ -825,10 +825,13 @@ def test_no_node_can_produce_both_an_authored_and_a_declared_read():
 
 
 def _async_decision_doc(wait):
-    """A non-strict Decision `track` operand in leg 0, a subprocess in leg 1."""
+    """A non-strict Decision `process` operand in leg 0, a subprocess in leg 1.
+
+    #197: the process operand — ``track process.P`` never resolves and is refused.
+    """
     decision = {
         "kind": "decision", "comparison": "equals",
-        "left": {"value_type": "track", "property_id": "process.P"},
+        "left": {"value_type": "process", "name": "P"},
         "right": {"value_type": "static", "static_value": "x"},
         "true_arm": {"steps": [{"kind": "message", "text": "t"}],
                      "terminal": {"kind": "stop"}},

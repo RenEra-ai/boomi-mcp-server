@@ -42,8 +42,31 @@ CAUGHT_ERROR_PROPERTY_NAME = "Base - Try/Catch Message"
 #: instead of spelling the set twice.
 NOTIFY_LEVELS = ("INFO", "WARNING", "ERROR")
 
+#: The wire prefix of a dynamic PROCESS property's id (``process.<name>``).
+#:
+#: #197: the prefix was hand-copied in the bare-name rule, lowering, the emitter
+#: registry and lineage, and the Decision refusal needs it again. The platform
+#: writes a process property under this id, but a Decision reads it only through
+#: the process-parameter form — a ``track`` operand carrying this prefix never
+#: resolves at runtime. One spelling, imported by every reader.
+DPP_PROPERTY_PREFIX = "process."
+
+
+def is_decision_track_process_id(property_id: str) -> bool:
+    """Whether a Decision ``track`` operand id names a dynamic process property.
+
+    Such an operand is refused (#197): the runtime does not resolve a
+    ``process.``-prefixed tracked read, so the Decision silently takes its false
+    arm. The id is normalized the way lowering normalizes it (``strip()``), so a
+    padded spelling is refused too.
+    """
+    return str(property_id or "").strip().startswith(DPP_PROPERTY_PREFIX)
+
+
 __all__ = (
     "CAUGHT_ERROR_PROPERTY_ID",
     "CAUGHT_ERROR_PROPERTY_NAME",
+    "DPP_PROPERTY_PREFIX",
     "NOTIFY_LEVELS",
+    "is_decision_track_process_id",
 )

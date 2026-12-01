@@ -82,7 +82,7 @@ Root sequence (`SequenceNodeV1.steps`, discriminated on `kind`):
 | `set_ddp` / `set_dpp` | `SetDdpNodeV1` / `SetDppNodeV1` | bare `name` (no wire prefix, no whitespace), ordered `source_values` (static/current/profile/ddp/dpp); DPP adds `persist=False` |
 | `process_call` | `ProcessCallNodeV1` | `process_ref`, `wait=True`, `abort_on_error=False`, optional `label` (wrapper parity). **TERMINAL** (#175): the call ends its path — see §3b |
 | `branch` | `BranchNodeV1` | 2–25 `BranchLegV1` legs; **#141** rich bodies — see §3b |
-| `decision` | `DecisionNodeV1` | 7 comparisons; `track`/`static` operands; typed `true_arm`/`false_arm`; **#141** rich bodies incl. nested decision — see §3b |
+| `decision` | `DecisionNodeV1` | 7 comparisons; `track`/`static`/`process` (**#197**) operands; typed `true_arm`/`false_arm`; **#141** rich bodies incl. nested decision — see §3b |
 | `exception` | `ExceptionNodeV1` | `message_template` (needs `{1}` unless `parameter_source="none"`), optional `title`, `stop_single_document=False`, `parameter_source="caught_error"`; **no `label`** (legacy parity) |
 | `stop` | `StopNodeV1` | no fields (continue semantics are emitter-owned) |
 | `return_documents` | `ReturnDocumentsNodeV1` | optional `label` |
@@ -238,6 +238,38 @@ and a leg reaching no terminal with `PROCESS_IR_SEMANTIC_UNTERMINATED_PATH`. The
 the KB documents no merge step for integration processes — so the diagnostics say only that
 ProcessIR v1 **does not emit** these, never that Boomi would reject them. Examples in this document
 must not visually imply convergence.
+
+**Decision operands (#197).** Each side of a Decision is one operand:
+
+| `value_type` | Fields | Reads | Emitted as |
+|---|---|---|---|
+| `static` | `static_value` (may be empty) | a literal | `<decisionvalue valueType="static"><staticparameter staticproperty="…"/></decisionvalue>` |
+| `track` | `property_id`, optional `property_name`, `default_value` | a tracked or dynamic document property by its full id (`dynamicdocument.NAME`, a platform tracked id) | `<decisionvalue valueType="track"><trackparameter defaultValue="…" propertyId="…" propertyName="…"/></decisionvalue>` |
+| `process` | `name` (bare, the `set_dpp` name rule), optional `default_value` | a dynamic process property | `<decisionvalue valueType="process"><processparameter processproperty="NAME" processpropertydefaultvalue="…"/></decisionvalue>` |
+
+The `process` form is byte-exact against the two UI-built captures
+(`tests/fixtures/live_xml/m11/process_dpp_profile_decision_flow.xml`,
+`process_doccacheretrieve_loadalldoc_variant.xml`); an omitted `default_value` emits the empty
+default, and both attributes are XML-escaped. It shares its `<processparameter/>` fragment with the
+`set_dpp`/`set_ddp` `dpp` property source.
+
+**The refused spelling.** A `track` operand whose `property_id.strip()` starts with `process.` is
+refused with `PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED` at
+`…/left/property_id` or `…/right/property_id`. Measured on the live account before #197: that form
+compiled clean and the runtime then always took the FALSE arm — its decision log recorded an empty
+first value — because a `process.`-prefixed tracked read does not resolve. The refusal is raised by
+the parser; direct compilation re-parses (#178), so it serves the same code, pointer, message and
+remediation. It never rewrites the operand. Only the Decision `track` operand is affected: the
+`process.NAME` id of a `set_dpp` write target is unchanged. The prefix is one constant,
+`models.process_ir_tokens.DPP_PROPERTY_PREFIX`. The flat legacy `flow_sequence` shape gains no
+`process` operand: its converter forwards a `track` id into the model, so the same refusal covers it,
+and the reverse codec refuses a `process` operand as unrepresentable.
+
+**Lineage.** A `process` operand is a NON-STRICT `(DPP, name)` read, the same read the refused
+`track process.NAME` spelling registered: a property nothing writes compares as its default, while a
+writer that exists but can never be seen (a later Branch leg, a caller or called child the read cannot
+observe) is refused when the operand has no `default_value`, with the code and pointer the `track`
+form produced in the same cell.
 
 ### 3c. Scoped error handling — the #142 Try/Catch node
 
@@ -523,6 +555,7 @@ sorted by `(path, code)`:
 | `PROCESS_IR_SEMANTIC_JOIN_UNSUPPORTED` | **#141** — two paths converge on one node |
 | `PROCESS_IR_SEMANTIC_UNTERMINATED_PATH` | **#141** — a leg/outcome reaches no terminal |
 | `PROCESS_IR_COMPILE_CONTROL_WIRING_INVALID` | **#141** — compiler-derived control wiring is wrong (a compiler defect) |
+| `PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED` | **#197** — a Decision `track` operand names a dynamic process property (`process.NAME`); use the `process` operand |
 
 All seven are **new distinct codes**, not aliases. #140 set that precedent one slice earlier by
 registering `PROCESS_IR_SEMANTIC_CARDINALITY_MISMATCH` alongside the older
@@ -556,6 +589,7 @@ Published as the immutable `PROCESS_IR_V1_CAPABILITIES` manifest (not an authore
 | `process_call_return_path_binding` — binding a RETURNING child's return-document shapes so a call may hand control onward | gated | #176 — needs the child's compiled shapes (a cross-component late binding) |
 | `connector_call_in_control_body` — a `connector_call` inside a Branch leg or Decision arm | **supported** | #141 (shipped) |
 | `rich_branch_decision_bodies` — the §3b body matrix, nested Decision, bare false Stop | **supported** | #141 (shipped) |
+| `decision_process_operand` — a Decision reading a dynamic process property through the `process` operand (§3b) | **supported** | #197 |
 | `continuation_after_branch_or_decision` | gated | #141 — terminal fan-out only |
 | `scoped_try_catch` — the §3c `try_catch` node, both verified scopes | **supported** | #142 (shipped) |
 | `bounded_retry` — `retry.count` 0–5 | **supported** | #142 (shipped) |

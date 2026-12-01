@@ -25,6 +25,7 @@ from ...errors import (
 )
 from ...models.process_ir import ProcessIRV1
 from ...models.process_ir_document_semantics import ZERO_EMISSION_KINDS
+from ...models.process_ir_tokens import DPP_PROPERTY_PREFIX
 from .connector_capabilities import canonicalize_connector_metadata
 from .contracts import (
     CATCH_DRAGPOINT_Y,
@@ -104,7 +105,7 @@ from .entry_policy import (
 _DEFAULT_PROFILE_TYPE = "profile.json"
 
 _DDP_PROPERTY_PREFIX = "dynamicdocument."
-_DPP_PROPERTY_PREFIX = "process."
+_DPP_PROPERTY_PREFIX = DPP_PROPERTY_PREFIX
 _DDP_DISPLAY_PREFIX = "Dynamic Document Property - "
 _DPP_DISPLAY_PREFIX = "Dynamic Process Property - "
 
@@ -478,9 +479,17 @@ def _property_source_semantic(source: Any) -> Any:
 
 
 def _operand_semantic(operand: Any) -> Any:
-    from .contracts import _StaticOperandSemanticV1, _TrackOperandSemanticV1
+    from .contracts import (
+        _ProcessOperandSemanticV1,
+        _StaticOperandSemanticV1,
+        _TrackOperandSemanticV1,
+    )
 
-    if operand.value_type == "track":
+    # Exhaustive (#197): an operand kind this function does not know raises rather
+    # than falling through to a static comparison, which would emit a constant
+    # Decision the author never wrote.
+    value_type = operand.value_type
+    if value_type == "track":
         return _TrackOperandSemanticV1(
             # ``property_id`` is stripped on the wire (builder :4447);
             # ``property_name`` and ``default_value`` deliberately are NOT.
@@ -488,7 +497,16 @@ def _operand_semantic(operand: Any) -> Any:
             property_name=operand.property_name,
             default_value=operand.default_value,
         )
-    return _StaticOperandSemanticV1(static_value=operand.static_value)
+    if value_type == "static":
+        return _StaticOperandSemanticV1(static_value=operand.static_value)
+    if value_type == "process":
+        # The bare-name rule admits surrounding whitespace; the wire form and the
+        # lineage key both use the stripped name, so they cannot disagree.
+        return _ProcessOperandSemanticV1(
+            name=operand.name.strip(),
+            default_value=operand.default_value,
+        )
+    raise ValueError(f"unknown Decision operand value_type {value_type!r}")
 
 
 def _sequential_edge_kind(builder: _CfgBuilder, target_node_id: str) -> str:

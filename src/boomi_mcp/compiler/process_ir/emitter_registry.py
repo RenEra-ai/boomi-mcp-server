@@ -32,7 +32,7 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Callable, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from pydantic import BaseModel, TypeAdapter
 
@@ -57,7 +57,12 @@ from ...errors import (
 )
 from ...models.process_ir import template_defeats_caught_error_binding
 from ...models.process_ir_document_semantics import ZERO_EMISSION_EMITTER_KINDS
-from ...models.process_ir_tokens import CAUGHT_ERROR_PROPERTY_ID, NOTIFY_LEVELS
+from ...models.process_ir_tokens import (
+    CAUGHT_ERROR_PROPERTY_ID,
+    DPP_PROPERTY_PREFIX,
+    NOTIFY_LEVELS,
+    is_decision_track_process_id,
+)
 from .contracts import (
     BranchInputV1,
     CatchErrorsInputV1,
@@ -95,7 +100,7 @@ CAPABILITY_PROCESS_IR_V1: CapabilityLevel = "process_ir_v1"
 # and the legacy builder). Used to recover the bare property name from the
 # fully-resolved typed ``property_id`` so the shared renderer reproduces it.
 _DDP_PROPERTY_PREFIX = "dynamicdocument."
-_DPP_PROPERTY_PREFIX = "process."
+_DPP_PROPERTY_PREFIX = DPP_PROPERTY_PREFIX
 
 # Boomi component types the resolved symbols must carry for each reference slot.
 _CONNECTOR_SETTINGS_TYPES = ("connector-settings",)
@@ -277,14 +282,25 @@ def _render_step(step: BaseModel) -> RenderDataProcessStep:
 
 
 def _render_operand(operand: BaseModel) -> RenderDecisionValue:
-    if operand.value_type == "track":
+    # Exhaustive (#197): an unknown operand kind raises instead of rendering as a
+    # static comparison.
+    value_type = operand.value_type
+    if value_type == "track":
         return RenderDecisionValue(
             value_type="track",
             property_id=operand.property_id,
             property_name=operand.property_name or "",
             default_value=operand.default_value or "",
         )
-    return RenderDecisionValue(value_type="static", static_value=operand.static_value)
+    if value_type == "static":
+        return RenderDecisionValue(value_type="static", static_value=operand.static_value)
+    if value_type == "process":
+        return RenderDecisionValue(
+            value_type="process",
+            process_property=operand.name,
+            default_value=operand.default_value or "",
+        )
+    raise ValueError(f"unknown Decision operand value_type {value_type!r}")
 
 
 def _render_property_source(source: BaseModel) -> RenderPropertySource:
@@ -646,12 +662,37 @@ def _pre_dataprocess(inp) -> Optional[str]:
     return None
 
 
+def _is_bare_property_name(name: Any) -> bool:
+    """The authoring model's own bare-name rule, applied to a hand-built plan."""
+    from ...models.process_ir import _validate_bare_property_name
+
+    if not isinstance(name, str):
+        return False
+    try:
+        _validate_bare_property_name(name)
+    except Exception:  # noqa: BLE001 - any refusal of the rule is "not bare"
+        return False
+    return True
+
+
 def _pre_decision(inp) -> Optional[str]:
     # The legacy decision emitter raises on a track operand with a blank
-    # property_id (it would emit ``propertyId=""``).
+    # property_id (it would emit ``propertyId=""``). #197: a hand-built plan that
+    # never passed the parser is held to the same operand rules here, the last
+    # gate before bytes — a ``process.`` track id never resolves at runtime, and a
+    # process operand needs a bare, whitespace-free name.
     for operand in (inp.left, inp.right):
-        if operand.value_type == "track" and not str(operand.property_id or "").strip():
-            return "decision track operand requires a property id"
+        value_type = getattr(operand, "value_type", None)
+        if value_type == "track":
+            if not str(operand.property_id or "").strip():
+                return "decision track operand requires a property id"
+            if is_decision_track_process_id(operand.property_id):
+                return "decision track operand cannot read a process property"
+        elif value_type == "process":
+            if not _is_bare_property_name(getattr(operand, "name", None)):
+                return "decision process operand requires a bare property name"
+        elif value_type != "static":
+            return "decision operand has an unknown value_type"
     return None
 
 

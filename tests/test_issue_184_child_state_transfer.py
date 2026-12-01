@@ -2072,7 +2072,7 @@ _WRITES_K_AFTER_AN_UNINSPECTABLE_STEP = _doc(_GET, _SCRIPT, _SET_K, _STOP)
 #: empty string on the wire), but not a writer it can never see.
 _TRACKS_K = {"steps": [], "terminal": {
     "kind": "decision", "comparison": "equals",
-    "left": {"value_type": "track", "property_id": "process.K"},
+    "left": {"value_type": "process", "name": "K"},  # #197: ``track process.K`` is refused
     "right": {"value_type": "static", "static_value": "x"},
     "true_arm": {"steps": [_MSG], "terminal": _STOP},
     "false_arm": {"steps": [], "terminal": _STOP}}}
@@ -2144,7 +2144,7 @@ _CACHE_CARRYING = ("gated", "several_documents")
 
 def _c187_on_k(true_arm, false_arm):
     return {"kind": "decision", "comparison": "equals",
-            "left": {"value_type": "track", "property_id": "process.K"},
+            "left": {"value_type": "process", "name": "K"},  # #197
             "right": {"value_type": "static", "static_value": "x"},
             "true_arm": true_arm, "false_arm": false_arm}
 
@@ -10312,9 +10312,9 @@ _NON_DEFAULT["nonstrict_cached_reads"] = (
 # 3. JUSTIFIED — a non-strict DPP read: the twin's refusal is `BRANCH_ORDER_INVALID`, the
 #    execution-scope later-leg rule, not the document writer-existence predicate. Pinned below.
 
-def _b30s_decision(property_id):
-    return dict(_b30_decision(), left={"value_type": "track", "property_id": property_id,
-                                       "property_name": property_id.split(".", 1)[1]})
+def _b30s_decision(property_id):  # #197: a ``process.<name>`` id reads through the process operand
+    scope, name = property_id.split(".", 1)
+    return dict(_b30_decision(), left={"value_type": "process", "name": name} if scope == "process" else {"value_type": "track", "property_id": property_id, "property_name": name})
 
 
 _B30S_STAGE = {"steps": [_GET], "terminal": _PUT2}

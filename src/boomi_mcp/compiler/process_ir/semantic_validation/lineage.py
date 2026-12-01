@@ -64,6 +64,7 @@ from ..connector_resolution import (
     resolve_connector_call_bindings,
 )
 from ....models.process_ir import process_call_prefix_admitted
+from ....models.process_ir_tokens import DPP_PROPERTY_PREFIX
 from ....models.process_ir_document_semantics import (
     TRIGGERED_REPLACEMENT_SEMANTIC_KINDS,
     ZERO_EMISSION_SEMANTIC_KINDS,
@@ -800,7 +801,7 @@ class _State:
 #: would misclassify every ``dynamicdocument.*`` operand and produce confident,
 #: wrong DDP diagnostics.
 _DDP_PROPERTY_PREFIX = "dynamicdocument."
-_DPP_PROPERTY_PREFIX = "process."
+_DPP_PROPERTY_PREFIX = DPP_PROPERTY_PREFIX
 
 
 def _tracked_property_key(property_id: str, fallback_name) -> StateKey:
@@ -846,13 +847,25 @@ def _reads_of(semantic) -> Tuple[Tuple[StateKey, bool, bool], ...]:
                 )
     elif kind == "decision":
         for operand in (semantic.left, semantic.right):
-            if getattr(operand, "value_type", None) == "track":
+            value_type = getattr(operand, "value_type", None)
+            if value_type == "track":
                 key = _tracked_property_key(
                     operand.property_id, getattr(operand, "property_name", None)
                 )
                 reads.append(
                     (key, getattr(operand, "default_value", None) is not None, False)
                 )
+            elif value_type == "process":
+                # #197: the process operand reads a DPP by its bare name — the same
+                # non-strict Decision read the ``track process.K`` spelling
+                # registered before it was refused. Without this branch the
+                # operand would register NO read, and an invisible writer would
+                # pass vacuously.
+                reads.append(
+                    ((DPP, operand.name), operand.default_value is not None, False)
+                )
+            elif value_type != "static":
+                raise ValueError(f"unknown Decision operand value_type {value_type!r}")
     elif kind in ("cache_get", "document_cache_retrieve"):
         reads.append(((CACHE, semantic.cache_ref), False, True))
 

@@ -1322,6 +1322,22 @@ per §5 of PROCESS_IR_V1): the diff adds and removes no `$defs`, touching only `
 `process_ir_v1.json` are byte-identical, which is the backward-compatibility signal.
 
 
+## #197 M12.27 ledger — the Decision `process` operand is DIRECT-IR ONLY
+
+| Construct | Direct ProcessIR (#197) | Legacy `flow_sequence` |
+|---|---|---|
+| Decision `process` operand (`value_type: "process"`, bare `name`, optional `default_value`) | accepted; emitted as `<decisionvalue valueType="process"><processparameter …/></decisionvalue>`, byte-exact against the UI captures | not expressible; the reverse codec refuses it as unrepresentable (`PROCESS_IR_SCHEMA_INVALID` at the operand) |
+| Decision `track` operand with a `process.`-prefixed `property_id` | refused, `PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED` at `…/property_id` (parser and direct compilation alike) | refused with the same code: the converter forwards the id into the model |
+
+No legacy surface gains the operand; #160 deletes the flat shape. The new canonical golden
+`golden-000090` (`issue197_process_decision.xml`, provenance in
+`tests/fixtures/process_ir/issue197/PROVENANCE.md`) splices the UI capture's operand element into a
+step-0-baseline render. Every earlier active golden is byte-identical, including the five whose
+`set_dpp` write targets carry `propertyId="process.…"` and the three Decision `track` operands on
+`dynamicdocument.*` ids. The served revision-oracle inputs `track_dpp` (`lineage_reads`) and
+`the_property_non_strictly` (`child_call_state`) moved to the `process` operand with unchanged
+verdicts.
+
 ## #142 M12.7 ledger — scoped Try/Catch is DIRECT-IR ONLY
 
 Scoped error handling extends the **new IR surface only**. The legacy `flow_sequence` dialect and
@@ -1422,7 +1438,8 @@ Decisions come from a closed set: `port-unchanged`, `refine-with-typed-facts`, `
 | `src/boomi_mcp/models/process_ir.py:CustomScriptingOpV1._script_non_blank` | Script source nonblank. | `PROCESS_IR_SCHEMA_INVALID_CARDINALITY` | Local only; no effect claim. | port-unchanged | New `tests/test_process_ir_semantic_validation.py::test_model_validator_parity_for_blank_script` | None. |
 | `src/boomi_mcp/models/process_ir.py:SplitDocumentsOpV1._non_blank` | Split link identifiers nonblank. | `PROCESS_IR_SCHEMA_INVALID_CARDINALITY` | Complete locally; dedicated negative missing. | port-unchanged | New `tests/test_process_ir_semantic_validation.py::test_model_validator_parity_for_blank_split_identifier` | None. |
 | `src/boomi_mcp/models/process_ir.py:CombineDocumentsOpV1._non_blank` | Combine link identifiers/target nonblank. | `PROCESS_IR_SCHEMA_INVALID_CARDINALITY` | Complete locally. | port-unchanged | `tests/test_process_ir_models.py::test_whitespace_only_dataprocess_identifiers_rejected` | None. |
-| `src/boomi_mcp/models/process_ir.py:TrackOperandV1._property_id_non_blank` | Decision property ID nonblank. | `PROCESS_IR_SCHEMA_INVALID_CARDINALITY` | Local only; lineage later. | port-unchanged | New `tests/test_process_ir_semantic_validation.py::test_model_validator_parity_for_blank_track_id` | None. |
+| `src/boomi_mcp/models/process_ir.py:TrackOperandV1._property_id_non_blank` | Decision property ID nonblank; **#197**: a `process.`-prefixed id (after `strip()`) is refused. | `PROCESS_IR_SCHEMA_INVALID_CARDINALITY`, `PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED` | Local only; the #197 refusal is parser-owned and reached by direct compilation through the #178 re-parse. | port-unchanged | New `tests/test_process_ir_semantic_validation.py::test_model_validator_parity_for_blank_track_id`; `tests/test_issue_197_process_decision.py::test_direct_compilation_serves_the_parser_identity` | None. |
+| `src/boomi_mcp/models/process_ir.py:ProcessOperandV1._name_rules` | **#197** Decision `process` operand name: the bare-name rule shared with `set_dpp`. | `PROCESS_IR_SCHEMA_INVALID_CARDINALITY`, `PROCESS_IR_CAPABILITY_UNSUPPORTED` | Sound local boundary. | new | `tests/test_issue_197_process_decision.py::test_a_process_operand_name_must_be_bare` | None. |
 | `src/boomi_mcp/models/process_ir.py:ConnectorCallNodeV1._action_non_blank` | Optional action assertion nonblank. | `PROCESS_IR_SCHEMA_INVALID_CARDINALITY` | Complete locally. | port-unchanged | `tests/test_process_ir_models.py::test_connector_call_blank_action_is_rejected` | None. |
 | `src/boomi_mcp/models/process_ir.py:SetDdpNodeV1._name_rules` | Bare DDP name syntax/prefix ownership. | `PROCESS_IR_SCHEMA_INVALID_CARDINALITY`, `PROCESS_IR_CAPABILITY_UNSUPPORTED` | Sound local boundary. | port-unchanged | `tests/test_process_ir_models.py::test_property_name_rules` | None. |
 | `src/boomi_mcp/models/process_ir.py:SetDppNodeV1._name_rules` | Bare DPP name syntax/prefix ownership. | Same two codes | Sound locally; dedicated negative missing. | port-unchanged | New `tests/test_process_ir_semantic_validation.py::test_model_validator_parity_for_set_dpp_name` | None. |

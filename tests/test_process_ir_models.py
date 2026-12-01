@@ -341,6 +341,7 @@ ALL_MODEL_CLASSES = [
     models.DppPropertySourceV1,
     models.TrackOperandV1,
     models.StaticOperandV1,
+    models.ProcessOperandV1,
     models.ProcessIRDiagnostic,
 ]
 
@@ -1460,7 +1461,7 @@ def test_canonical_schema_golden_pin():
 def test_package_exports_pinned():
     for name in (
         "ProcessIRV1", "SequenceNodeV1", "ProcessNodeV1", "LinearNodeV1", "ComponentRefV1",
-        "PropertySourceV1", "DataProcessOperationV1", "DecisionOperandV1",
+        "PropertySourceV1", "DataProcessOperationV1", "DecisionOperandV1", "ProcessOperandV1",
         "ProcessIRDiagnostic", "ProcessIRValidationError", "parse_process_ir_v1",
         "canonical_process_ir_json", "canonical_process_ir_schema_json",
         "process_ir_v1_json_schema", "PROCESS_IR_V1_CAPABILITIES", "PROCESS_IR_VERSION",
@@ -1562,6 +1563,8 @@ def test_capability_manifest_immutable_and_complete():
         # when that path fails.
         "catch_notify",
         "connector_call_in_control_body",
+        # #197: a Decision reads a process property through the process operand.
+        "decision_process_operand",
         "dynamic_path",
         "generalized_connector_call",
         # #158: the operation-only inbound entry, fused with the process Start.
@@ -1595,8 +1598,9 @@ def test_every_process_ir_def_has_a_non_empty_description():
     """
     defs = process_ir_v1_json_schema()["$defs"]
     # #156 added NotifyNodeV1 and ContinueNodeV1; #158 added ListenerEntryNodeV1
-    # and InboundValidationV1; #184 added PassthroughEntryNodeV1.
-    assert len(defs) == 45
+    # and InboundValidationV1; #184 added PassthroughEntryNodeV1; #197 added
+    # ProcessOperandV1.
+    assert len(defs) == 46
     undescribed = sorted(name for name, body in defs.items() if not body.get("description"))
     assert undescribed == []
 

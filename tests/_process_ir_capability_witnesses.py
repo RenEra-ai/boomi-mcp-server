@@ -1426,6 +1426,58 @@ def _w_verified_write_replay_safety():
     )
 
 
+#: #197. The UI-built captures carry a Decision reading a process property in the
+#: platform's process-parameter form; they are the byte authority for the operand.
+_PROCESS_OPERAND_UI_CAPTURE = (
+    _ROOT / "tests" / "fixtures" / "live_xml" / "m11"
+    / "process_dpp_profile_decision_flow.xml"
+)
+
+
+def _w_decision_process_operand():
+    # Inline: #197 introduces the operand, so no frozen canonical fixture exists. The
+    # OBSERVED bytes are compared with the UI capture, which predates the slice.
+    doc = _doc(
+        [
+            {
+                "kind": "decision",
+                "comparison": "equals",
+                "left": {"value_type": "process", "name": "DPP_QUERY_MORE"},
+                "right": {"value_type": "static", "static_value": "true"},
+                "true_arm": {"steps": [{"kind": "message", "text": "t"}], "terminal": {"kind": "stop"}},
+                "false_arm": {"steps": [{"kind": "message", "text": "f"}], "terminal": {"kind": "stop"}},
+            }
+        ]
+    )
+
+    def run():
+        from boomi_mcp.compiler.process_ir.contracts import SymbolTableV1
+        from boomi_mcp.compiler.process_ir.emitter_registry import emit_process
+
+        symbols = SymbolTableV1()
+        cfg, plan = _compiles(doc, symbols)
+        return cfg, plan, emit_process(plan, symbols).process_xml
+
+    def observe(result):
+        cfg, plan, xml = result
+        decision = next(
+            node for node in cfg.nodes if type(node.semantic).__name__ == "DecisionSemanticV1"
+        )
+        assert decision.semantic.left.value_type == "process", decision.semantic.left
+        assert "decision" in _emitter_kinds(plan), _emitter_kinds(plan)
+        element = (
+            '<decisionvalue valueType="process"><processparameter '
+            'processproperty="DPP_QUERY_MORE" processpropertydefaultvalue=""/></decisionvalue>'
+        )
+        assert element in _PROCESS_OPERAND_UI_CAPTURE.read_text(encoding="utf-8")
+        assert element in xml, "the process operand drifted from the UI capture's form"
+        assert "trackparameter" not in xml, xml
+
+    return CapabilityWitness(
+        "decision_process_operand", "admits", PROVENANCE_INLINE_ADMISSION, run, observe
+    )
+
+
 def _w_dynamic_path():
     # A profile-composed request path, bound on the call that consumes the documents
     # the writer reads from. No frozen fixture exists for the canonical form — #155
@@ -1641,6 +1693,7 @@ _ENTRIES: Tuple[object, ...] = (
     _w_definedparameter_property_source(),
     _w_verified_write_replay_safety(),
     _w_dynamic_path(),
+    _w_decision_process_operand(),
     _w_source_replay_policy(),
     _cfg_gated("joins", _join_cfg, "PROCESS_IR_SEMANTIC_JOIN_UNSUPPORTED"),
     # MEASURED, not assumed: a two-node cycle is refused as AMBIGUOUS_FLOW — flow past

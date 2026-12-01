@@ -708,3 +708,60 @@ def test_an_endpoint_the_capability_table_does_not_admit_is_refused_with_a_resol
     blob = json.dumps(result)
     for artifact in _UNSERVED_ARTIFACTS:
         assert artifact not in blob, artifact
+
+
+def test_a_track_process_operand_is_refused_with_a_repair_to_the_process_operand():
+    """#197. A Decision ``track`` operand on ``process.K`` compiled clean and then always
+    took the false arm at runtime. Through the public plan it is now refused at the
+    operand's property_id; the citations and the remediation's own entry resolve
+    through the public selector; and the repair the remediation names — the
+    ``process`` operand — plans and compiles clean."""
+    request = json.loads(json.dumps(_load("decision_route_connector_map.json")["request"]))
+
+    def with_left(operand):
+        request["intent"]["units"][0]["process_ir"]["body"] = {
+            "kind": "sequence",
+            "steps": [{
+                "kind": "decision", "comparison": "equals",
+                "left": operand,
+                "right": {"value_type": "static", "static_value": "true"},
+                "true_arm": {"steps": [{"kind": "message", "text": "t"}], "terminal": {"kind": "stop"}},
+                "false_arm": {"steps": [{"kind": "message", "text": "f"}], "terminal": {"kind": "stop"}},
+            }],
+        }
+        return request
+
+    code = "PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED"
+    result = build("plan", {"authoring_request": with_left(
+        {"value_type": "track", "property_id": "process.K"})})
+    assert result["_success"] is False and result["mutation_performed"] is False, result
+    (diagnostic,) = [d for d in result["authoring_diagnostics"] if d["code"] == code]
+    assert diagnostic["path"] == "/intent/units/0/process_ir/body/steps/0/left/property_id"
+    # The remediation names the repair and an entry that resolves.
+    assert "value_type='process'" in diagnostic["remediation"]
+    assert "authoring_entry_id='capability.decision_process_operand'" in diagnostic["remediation"]
+    (capability,) = resolve_entry("capability.decision_process_operand")
+    assert capability["source_state"] == "supported", capability
+    # Non-vacuous: the diagnostic's own page must be cited, and every citation resolves.
+    cited = diagnostic["authoring_contract_entry_ids"]
+    assert "diagnostic.process_ir_capability_decision_track_process_unsupported" in cited, cited
+    for entry_id in cited:
+        assert resolve_entry(entry_id), entry_id
+    blob = json.dumps(result)
+    for artifact in _UNSERVED_ARTIFACTS:
+        assert artifact not in blob, artifact
+
+    compiled = build("compile", {"authoring_request": request})
+    assert compiled["_success"] is False
+    assert code in json.dumps(compiled)
+
+    (node,) = resolve_entry("node.decision")
+    assert "capability.decision_process_operand" in node["related_entry_ids"], node
+    assert any("process operand" in fact for fact in node["ordering_facts"]), node
+
+    repaired = build("compile", {"authoring_request": with_left(
+        {"value_type": "process", "name": "K"})})
+    assert repaired["_success"] is True, (
+        repaired.get("error"),
+        [d.get("code") for d in (repaired.get("authoring_diagnostics") or [])],
+    )

@@ -198,6 +198,8 @@ class RenderDecisionValue:
     default_value: str = ""
     property_name: str = ""
     static_value: str = ""
+    #: #197: the BARE process-property name a ``process`` operand reads.
+    process_property: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -710,12 +712,26 @@ def render_property_source_value(key: int, source: RenderPropertySource) -> str:
             '</parametervalue>'
         )
     # dpp
-    name = _escape_xml(str(source.property_name or "").strip())
-    default = _escape_xml(source.default_value or "")
     return (
         f'<parametervalue key="{key}" usesEncryption="false" valueType="process">'
-        f'<processparameter processproperty="{name}" processpropertydefaultvalue="{default}"/>'
+        f'{_render_process_parameter(source.property_name, source.default_value)}'
         '</parametervalue>'
+    )
+
+
+def _render_process_parameter(name: Optional[str], default_value: Optional[str]) -> str:
+    """The platform's process-parameter fragment, shared by every reader of a DPP.
+
+    One spelling for both wrappers (#197): a property-source ``<parametervalue>``
+    and a Decision ``<decisionvalue>`` read a process property through the same
+    element, so they cannot drift. The name is stripped and both attributes are
+    XML-escaped; an omitted default is the empty default.
+    """
+    escaped_name = _escape_xml(str(name or "").strip())
+    escaped_default = _escape_xml(default_value or "")
+    return (
+        f'<processparameter processproperty="{escaped_name}" '
+        f'processpropertydefaultvalue="{escaped_default}"/>'
     )
 
 
@@ -791,12 +807,21 @@ def render_decisionvalue(operand: RenderDecisionValue) -> str:
             f'propertyName="{property_name}"/>'
             '</decisionvalue>'
         )
-    # static
-    return (
-        '<decisionvalue valueType="static">'
-        f'<staticparameter staticproperty="{_escape_xml(operand.static_value)}"/>'
-        '</decisionvalue>'
-    )
+    if operand.value_type == "static":
+        return (
+            '<decisionvalue valueType="static">'
+            f'<staticparameter staticproperty="{_escape_xml(operand.static_value)}"/>'
+            '</decisionvalue>'
+        )
+    if operand.value_type == "process":
+        # #197: the form the platform resolves a process property under — the
+        # UI capture's ``<decisionvalue valueType="process">``.
+        return (
+            '<decisionvalue valueType="process">'
+            f'{_render_process_parameter(operand.process_property, operand.default_value)}'
+            '</decisionvalue>'
+        )
+    raise ValueError(f"unknown Decision operand value_type {operand.value_type!r}")
 
 
 def render_decision(

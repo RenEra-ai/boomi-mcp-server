@@ -2937,12 +2937,20 @@ def _child_call_state_oracle():
         return {"kind": "set_dpp", "name": "OUT_" + name, "source_values": [
             {"value_type": "ddp", "property_name": name}]}
 
-    def tracked(property_id):
+    def decides_on(operand):
         return {"kind": "decision", "comparison": "equals",
-                "left": {"value_type": "track", "property_id": property_id},
+                "left": operand,
                 "right": {"value_type": "static", "static_value": "x"},
                 "true_arm": {"steps": [message], "terminal": stop},
                 "false_arm": {"steps": [], "terminal": stop}}
+
+    def tracked(property_id):
+        return decides_on({"value_type": "track", "property_id": property_id})
+
+    def process_read(name):
+        # #197: a Decision reads a process property through the process operand —
+        # the ``track process.K`` spelling never resolves at runtime and is refused.
+        return decides_on({"value_type": "process", "name": name})
 
     def arms(true_steps, false_steps):
         return {"kind": "decision", "comparison": "equals",
@@ -3086,7 +3094,7 @@ def _child_call_state_oracle():
     #: can never see) ask different questions of the same write.
     reads = {
         "the_property": ([reads_property("K")], stop),
-        "the_property_non_strictly": ([], tracked("process.K")),
+        "the_property_non_strictly": ([], process_read("K")),
         "the_cache": ([read_cache(), message], stop),
     }
 
@@ -3455,12 +3463,20 @@ def _lineage_read_behaviour_oracle():
     message = {"kind": "message", "text": "m"}
     get = {"kind": "connector_call", "operation_ref": "$ref:GET"}
 
-    def tracked(property_id):
+    def decides_on(operand):
         return {"kind": "decision", "comparison": "equals",
-                "left": {"value_type": "track", "property_id": property_id},
+                "left": operand,
                 "right": {"value_type": "static", "static_value": "x"},
                 "true_arm": {"steps": [message], "terminal": stop},
                 "false_arm": {"steps": [], "terminal": stop}}
+
+    def tracked(property_id):
+        return decides_on({"value_type": "track", "property_id": property_id})
+
+    def process_read(name):
+        # #197: a Decision reads a process property through the process operand —
+        # the ``track process.K`` spelling never resolves at runtime and is refused.
+        return decides_on({"value_type": "process", "name": name})
 
     def read(scope, name, **extra):
         return {"kind": "set_dpp", "name": "OUT", "source_values": [
@@ -3475,7 +3491,7 @@ def _lineage_read_behaviour_oracle():
         "strict_ddp": ("ddp", [read("ddp", "D")], stop),
         "strict_dpp": ("dpp", [read("dpp", "K")], stop),
         "track_ddp": ("ddp", [], tracked("dynamicdocument.D")),
-        "track_dpp": ("dpp", [], tracked("process.K")),
+        "track_dpp": ("dpp", [], process_read("K")),
     }
 
     def branch(*legs):

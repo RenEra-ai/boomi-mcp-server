@@ -83,6 +83,7 @@ from pydantic_core import PydanticCustomError
 from typing_extensions import Annotated
 
 from ..errors import (
+    PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED,
     PROCESS_IR_CAPABILITY_ERROR_SCOPE_UNSUPPORTED,
     PROCESS_IR_CAPABILITY_LISTENER_COMPOSITION_UNSUPPORTED,
     PROCESS_IR_CAPABILITY_NODE_NOT_ALLOWED_IN_BODY,
@@ -109,7 +110,12 @@ from .process_ir_document_semantics import (
     TRIGGERED_REPLACEMENT_KINDS,
     ZERO_EMISSION_KINDS,
 )
-from .process_ir_tokens import CAUGHT_ERROR_PROPERTY_ID, NOTIFY_LEVELS
+from .process_ir_tokens import (
+    CAUGHT_ERROR_PROPERTY_ID,
+    DPP_PROPERTY_PREFIX,
+    NOTIFY_LEVELS,
+    is_decision_track_process_id,
+)
 
 PROCESS_IR_VERSION = "1"
 
@@ -804,6 +810,19 @@ def _capability_error(message: str, *, at: Tuple[Any, ...] = ()) -> PydanticCust
     )
 
 
+def _decision_track_process_error() -> PydanticCustomError:
+    """#197: a Decision ``track`` operand naming a dynamic process property.
+
+    Pointed at the operand's ``property_id``: the id is what the author must
+    replace, and the remediation names the operand that reads it correctly.
+    """
+    return PydanticCustomError(  # noqa: EM101
+        "process_ir_capability_decision_track_process_unsupported",
+        _MESSAGES_DECISION_TRACK_PROCESS,
+        {"offending_path": ("property_id",)},
+    )
+
+
 def _continuation_error(message: str) -> PydanticCustomError:
     """#141: a node authored after a Branch/Decision."""
     return PydanticCustomError(  # noqa: EM101
@@ -1210,7 +1229,35 @@ class TrackOperandV1(_ProcessIRBase):
     def _property_id_non_blank(self) -> "TrackOperandV1":
         if not self.property_id.strip():
             raise _cardinality_error("property_id must be a non-blank string")
+        # #197: a ``process.``-prefixed id is a dynamic PROCESS property, which the
+        # runtime does not resolve through a tracked read — the Decision would
+        # silently take its false arm. Refused, never rewritten: the author must
+        # say ``process`` operand, which emits the form the platform resolves.
+        if is_decision_track_process_id(self.property_id):
+            raise _decision_track_process_error()
         return self
+
+
+class ProcessOperandV1(_ProcessIRBase):
+    """A Decision operand read from a dynamic PROCESS property (#197).
+
+    ``name`` is the BARE property name — the same rule as ``set_dpp.name``: no
+    wire prefix, no whitespace. It is emitted as the platform's process-parameter
+    form, the only form under which a Decision resolves a process property.
+    ``default_value`` is the value compared when the property is unset; when it
+    is omitted the empty default is emitted. Like every Decision operand the read
+    is non-strict: a property nothing writes compares as its default.
+    """
+
+    value_type: Literal["process"]
+    name: str = Field(..., min_length=1)
+    default_value: Optional[str] = None
+
+    @field_validator("name")
+    @classmethod
+    def _name_rules(cls, name: str) -> str:
+        _validate_bare_property_name(name)
+        return name
 
 
 class StaticOperandV1(_ProcessIRBase):
@@ -1227,7 +1274,7 @@ class StaticOperandV1(_ProcessIRBase):
 
 
 DecisionOperandV1 = Annotated[
-    Union[TrackOperandV1, StaticOperandV1],
+    Union[TrackOperandV1, StaticOperandV1, ProcessOperandV1],
     Field(discriminator="value_type"),
 ]
 
@@ -1621,7 +1668,7 @@ class CacheRemoveNodeV1(_ProcessIRBase):
 
 _PROPERTY_NAME_FORBIDDEN_PREFIXES = (
     "dynamicdocument.",
-    "process.",
+    DPP_PROPERTY_PREFIX,
     "document.dynamic.userdefined.",
 )
 
@@ -3982,6 +4029,11 @@ PROCESS_IR_V1_CAPABILITIES: Mapping[str, str] = MappingProxyType(
         # is now enforced against the terminal as well as the steps.
         "process_call_connector_mixing": "gated",  # process_call x connector
         "connector_call_in_control_body": "supported",  # #141
+        # #197 M12.27. A Decision reads a dynamic process property through the
+        # ``process`` operand, emitted as the platform's process-parameter form;
+        # a ``track`` operand spelling ``process.<name>`` never resolves and is
+        # refused with PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED.
+        "decision_process_operand": "supported",  # #197
         # #175 M12 defect slice. A process call ends its path: the platform
         # projects a call's outbound connection from the CALLED process's
         # return-document shapes, so a call whose child returns nothing has no
@@ -4180,10 +4232,18 @@ _DISCRIMINATOR_TAGS = frozenset(
         "ddp",
         "dpp",
         "track",
+        "process",
         "custom_scripting",
         "split_documents",
         "combine_documents",
     }
+)
+
+#: #197: the one message the Decision track-process refusal serves. Static, so the
+#: custom error and the table cannot drift.
+_MESSAGES_DECISION_TRACK_PROCESS = (
+    "a Decision track operand cannot read a dynamic process property through its "
+    "property_id"
 )
 
 #: The one message a process-call placement refusal serves from this table: every prefix
@@ -4405,6 +4465,13 @@ _REMEDIATION = {
         "get_schema_template(schema_name='process_ir_authoring', "
         "node_kind='listener')."
     ),
+    PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED: (
+        "Replace this track operand with a process operand "
+        "(value_type='process'): set name to the bare process property name "
+        "and carry over default_value if one was supplied. See "
+        "get_schema_template(schema_name='process_ir_authoring', "
+        "authoring_entry_id='capability.decision_process_operand')."
+    ),
 }
 
 _CUSTOM_ERROR_CODES = {
@@ -4446,6 +4513,10 @@ _CUSTOM_ERROR_CODES = {
     "process_ir_capability_listener_composition_unsupported": (
         PROCESS_IR_CAPABILITY_LISTENER_COMPOSITION_UNSUPPORTED
     ),
+    # #197
+    "process_ir_capability_decision_track_process_unsupported": (
+        PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED
+    ),
 }
 
 _MESSAGES = {
@@ -4483,6 +4554,7 @@ _MESSAGES = {
     PROCESS_IR_CAPABILITY_LISTENER_COMPOSITION_UNSUPPORTED: (
         "this construct is not admitted in a listener flow"
     ),
+    PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED: _MESSAGES_DECISION_TRACK_PROCESS,
 }
 
 

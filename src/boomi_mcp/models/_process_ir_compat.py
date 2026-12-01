@@ -953,15 +953,30 @@ def _property_source_to_legacy(source: Any) -> Dict[str, Any]:
     return out
 
 
-def _operand_to_legacy(operand: Any) -> Dict[str, Any]:
-    if operand.value_type == "track":
+def _operand_to_legacy(operand: Any, path: str) -> Dict[str, Any]:
+    # Exhaustive (#197): the flat legacy shape has track and static operands only.
+    # A process operand has no legacy spelling and gains none (#160 deletes the
+    # flat surface), so it is refused as unrepresentable rather than degraded to
+    # a static comparison.
+    value_type = operand.value_type
+    if value_type == "track":
         out: Dict[str, Any] = {"value_type": "track", "property_id": operand.property_id}
         if operand.property_name is not None:
             out["property_name"] = operand.property_name
         if operand.default_value is not None:
             out["default_value"] = operand.default_value
         return out
-    return {"value_type": "static", "static_value": operand.static_value}
+    if value_type == "static":
+        return {"value_type": "static", "static_value": operand.static_value}
+    if value_type == "process":
+        raise _reject(
+            PROCESS_IR_SCHEMA_INVALID, path,
+            "a process Decision operand has no legacy flow_sequence form",
+        )
+    raise _reject(
+        PROCESS_IR_SCHEMA_INVALID, path,
+        "a Decision operand of this kind has no legacy flow_sequence form",
+    )
 
 
 def _dataprocess_op_to_legacy(op: Any) -> Dict[str, Any]:
@@ -1181,8 +1196,8 @@ def ir_to_legacy_flow_sequence(
             decision_step: Dict[str, Any] = {
                 "kind": "decision",
                 "comparison": terminal.comparison,
-                "left": _operand_to_legacy(terminal.left),
-                "right": _operand_to_legacy(terminal.right),
+                "left": _operand_to_legacy(terminal.left, f"/body/steps/{len(steps) - 1}/left"),
+                "right": _operand_to_legacy(terminal.right, f"/body/steps/{len(steps) - 1}/right"),
                 "true_steps": true_steps,
                 "false_steps": false_steps,
             }

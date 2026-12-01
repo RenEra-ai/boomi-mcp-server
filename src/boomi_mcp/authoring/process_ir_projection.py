@@ -882,11 +882,23 @@ _NODE_FACTS: Mapping[str, Mapping[str, Any]] = {
             "Where the arms would converge, only state written on BOTH is established.",
             "Nesting is bounded at two control levels — a bound of this contract, "
             "not a Boomi platform limit.",
+            "Each side is an operand: static (a literal), track (a tracked or "
+            "dynamic document property by its full property_id, such as "
+            "'dynamicdocument.NAME'), or process (a dynamic process property by its "
+            "bare name, with an optional default_value compared when the property "
+            "is unset). A track operand whose property_id starts with 'process.' is "
+            "refused: the runtime does not resolve that read, so read a process "
+            "property with the process operand.",
+            "An operand read is non-strict: a property nothing writes compares as "
+            "its default (empty when none is given), but a write the Decision can "
+            "never see, such as one on a parallel path that runs only after it, is "
+            "refused when the operand has no default_value.",
         ),
         _CAPS: (
             "rich_branch_decision_bodies",
             "continuation_after_branch_or_decision",
             "joins",
+            "decision_process_operand",
         ),
         _RELATED: (
             "placement.decision_true_arm.step",

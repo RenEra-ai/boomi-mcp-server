@@ -255,6 +255,16 @@ PROCESS_IR_SEMANTIC_LISTENER_INBOUND_CONTRACT_UNSATISFIED = (
     "PROCESS_IR_SEMANTIC_LISTENER_INBOUND_CONTRACT_UNSATISFIED"
 )
 
+# #197 M12.27 — a Decision ``track`` operand whose id names a dynamic PROCESS
+# property (``process.K``). The runtime does not resolve that tracked read, so the
+# Decision silently takes its false arm; the platform reads a process property
+# only through the process-parameter form, which the ``process`` operand emits.
+# Refused at the parser, so direct compilation (which re-parses, #178) serves the
+# same code and pointer. Joins the existing CAPABILITY_* family.
+PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED = (
+    "PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED"
+)
+
 # --- ProcessIR unified semantic validation (M12.8 / issue #143; ADR-001 §7) ---
 # #143 ADDS to four families it is a declared introducer for — REFERENCE_*,
 # CAPABILITY_*, SEMANTIC_* and the LEGACY_ADAPTER_EXEMPTION_* subfamily. It is
@@ -1657,6 +1667,19 @@ ERROR_TAXONOMY: Dict[str, ErrorCodeSpec] = {
                 "request profile."
             ),
             owner="#158",
+        ),
+        # --- #197 M12.27: Decision process-property operand -----------------
+        ErrorCodeSpec(
+            code=PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED,
+            category="process_ir",
+            retryable=False,
+            summary=(
+                "A Decision track operand names a dynamic process property "
+                "(property_id 'process.<name>'). The runtime does not resolve that "
+                "tracked read, so the Decision would always take its false arm; "
+                "author a process operand (value_type 'process') instead."
+            ),
+            owner="#197",
         ),
         # --- #143 M12.8: unified semantic validation ----------------------
         ErrorCodeSpec(

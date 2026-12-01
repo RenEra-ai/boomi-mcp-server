@@ -1365,6 +1365,7 @@ def test_models_package_exports_are_pinned():
         "ProcessIRV1",
         "ProcessIRValidationError",
         "ProcessNodeV1",
+        "ProcessOperandV1",
         "ProfilePropertySourceV1",
         "PropertySourceV1",
         "RetryPolicyV1",

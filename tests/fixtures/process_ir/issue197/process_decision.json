@@ -1,0 +1,17 @@
+{
+  "version": "1",
+  "body": {
+    "kind": "sequence",
+    "steps": [
+      {
+        "kind": "decision",
+        "comparison": "equals",
+        "label": "If DPP_QUERY_MORE == true",
+        "left": {"value_type": "process", "name": "DPP_QUERY_MORE"},
+        "right": {"value_type": "static", "static_value": "true"},
+        "true_arm": {"steps": [{"kind": "message", "text": "true"}], "terminal": {"kind": "stop"}},
+        "false_arm": {"steps": [{"kind": "message", "text": "false"}], "terminal": {"kind": "stop"}}
+      }
+    ]
+  }
+}
