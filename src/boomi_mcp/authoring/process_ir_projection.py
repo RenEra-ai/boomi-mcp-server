@@ -43,6 +43,7 @@ from typing import (
 
 from pydantic import ValidationError as PydanticValidationError
 
+from ..models.process_ir_tokens import decision_track_refused_spellings
 from ..models.process_ir_authoring import (
     DIAGNOSTIC_LABEL_LEGEND,
     PROCESS_IR_AUTHORING_BYTE_BUDGET,
@@ -299,6 +300,19 @@ _A_REPLAYED_CALL = (
     "a call with wait=true and abort_on_error=true into a child submitted in the same request that is not "
     "part of a call cycle and calls into none, directly or through other children, with no cache write still "
     "in flight"
+)
+
+
+#: #197: the Decision operand vocabulary, the refused spellings generated from the
+#: closed contract in ``process_ir_tokens`` so the served text cannot drift from it.
+_DECISION_OPERAND_FACT = (
+    "Each side is an operand: static (a literal), track (a tracked or dynamic "
+    "document property by its full property_id, such as 'dynamicdocument.NAME'), or "
+    "process (a dynamic process property by its bare name, with an optional "
+    "default_value compared when the property is unset). A track operand whose "
+    "property_id is in the " + decision_track_refused_spellings() + " namespace, in "
+    "any letter case, is refused: the runtime does not resolve that read, so read a "
+    "process property with the process operand."
 )
 
 
@@ -882,13 +896,7 @@ _NODE_FACTS: Mapping[str, Mapping[str, Any]] = {
             "Where the arms would converge, only state written on BOTH is established.",
             "Nesting is bounded at two control levels — a bound of this contract, "
             "not a Boomi platform limit.",
-            "Each side is an operand: static (a literal), track (a tracked or "
-            "dynamic document property by its full property_id, such as "
-            "'dynamicdocument.NAME'), or process (a dynamic process property by its "
-            "bare name, with an optional default_value compared when the property "
-            "is unset). A track operand whose property_id starts with 'process.' is "
-            "refused: the runtime does not resolve that read, so read a process "
-            "property with the process operand.",
+            _DECISION_OPERAND_FACT,
             "An operand read is non-strict: a property nothing writes compares as "
             "its default (empty when none is given), but a write the Decision can "
             "never see, such as one on a parallel path that runs only after it, is "
@@ -1575,6 +1583,28 @@ def _node_entries(
     return entries
 
 
+#: #197: the one capability whose entry a served remediation sends callers to, so
+#: its summary states the construct instead of only the generic state legend.
+_CAPABILITY_SUMMARIES: Mapping[str, str] = {
+    "decision_process_operand": (
+        "A Decision reads a dynamic process property through the process operand: "
+        "{'value_type': 'process', 'name': NAME, 'default_value': optional}. name is "
+        "the bare property name, the set_dpp name rule; default_value is compared "
+        "when the property is unset, and the empty default is used when it is "
+        "omitted. A track operand cannot read a process property: a property_id in "
+        "the " + decision_track_refused_spellings() + " namespace, in any letter "
+        "case, is refused, because it never resolves at runtime and the Decision "
+        "would always take its false arm."
+    ),
+}
+
+_GENERIC_CAPABILITY_SUMMARY = (
+    "Published state for this construct. 'gated' means not yet "
+    "authorable through this contract; 'unsupported' means never "
+    "— a different design is required."
+)
+
+
 def _capability_entries(
     sources: ProjectionSourcesV1,
 ) -> List[ProcessIRAuthoringContractEntryV1]:
@@ -1588,11 +1618,7 @@ def _capability_entries(
                 category="capability",
                 subject=name,
                 title=name.replace("_", " ").strip().capitalize(),
-                summary=(
-                    "Published state for this construct. 'gated' means not yet "
-                    "authorable through this contract; 'unsupported' means never "
-                    "— a different design is required."
-                ),
+                summary=_CAPABILITY_SUMMARIES.get(name, _GENERIC_CAPABILITY_SUMMARY),
                 capability_id=name,
                 canonical_state=canonical,
                 source_state=state,

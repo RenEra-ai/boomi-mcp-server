@@ -52,21 +52,59 @@ NOTIFY_LEVELS = ("INFO", "WARNING", "ERROR")
 DPP_PROPERTY_PREFIX = "process."
 
 
+#: The property-id NAMESPACES a Decision ``track`` operand may not read (#197). A
+#: CLOSED contract, pinned in both directions by
+#: ``tests/test_issue_197_process_decision.py``, and every member is a live
+#: measurement on the demo account (outside test mode, with a DDP-mirror control
+#: taking its true arm in the same session), never an assumption:
+#:
+#: * ``process`` — the id the platform WRITES a dynamic process property under.
+#:   Read back through a ``track`` operand it resolves to the empty value: the
+#:   owner's measurement that opened #197, re-run by QA r1 (cell 4's twin).
+#: * ``dynamicprocess`` — measured by #197 QA r1 cell 5: admitted at the time,
+#:   always took the false arm with an empty first value.
+#:
+#: Matched on the text before the first ``.`` after ``strip()``, CASE-INSENSITIVELY:
+#: QA r1 measured ``PROCESS.K`` taking the false arm too, so a letter-case variant
+#: is the same unresolvable read, not a different id. A dynamic process property is
+#: read through the ``process`` operand instead.
+#:
+#: Deliberately NOT an allowlist of the families that do resolve: the tree has
+#: evidence for ``dynamicdocument.`` and ``meta.base.`` Decision reads only, and
+#: treating every unmeasured family as unresolvable would refuse on assumption.
+DECISION_TRACK_REFUSED_NAMESPACES = ("process", "dynamicprocess")
+
+
+def decision_track_namespace(property_id: str) -> str:
+    """The casefolded namespace of a ``track`` id: the text before its first ``.``,
+    or ``""`` for an id with no namespace."""
+    stripped = str(property_id or "").strip()
+    head, dot, _rest = stripped.partition(".")
+    return head.casefold() if dot else ""
+
+
 def is_decision_track_process_id(property_id: str) -> bool:
     """Whether a Decision ``track`` operand id names a dynamic process property.
 
-    Such an operand is refused (#197): the runtime does not resolve a
-    ``process.``-prefixed tracked read, so the Decision silently takes its false
-    arm. The id is normalized the way lowering normalizes it (``strip()``), so a
-    padded spelling is refused too.
+    Such an operand is refused (#197): the runtime does not resolve it, so the
+    Decision silently takes its false arm. See
+    :data:`DECISION_TRACK_REFUSED_NAMESPACES` for the measured members.
     """
-    return str(property_id or "").strip().startswith(DPP_PROPERTY_PREFIX)
+    return decision_track_namespace(property_id) in DECISION_TRACK_REFUSED_NAMESPACES
+
+
+def decision_track_refused_spellings() -> str:
+    """The refused namespaces as served text: ``'process.' or 'dynamicprocess.'``."""
+    return " or ".join("'{0}.'".format(name) for name in DECISION_TRACK_REFUSED_NAMESPACES)
 
 
 __all__ = (
     "CAUGHT_ERROR_PROPERTY_ID",
     "CAUGHT_ERROR_PROPERTY_NAME",
+    "DECISION_TRACK_REFUSED_NAMESPACES",
     "DPP_PROPERTY_PREFIX",
     "NOTIFY_LEVELS",
+    "decision_track_namespace",
+    "decision_track_refused_spellings",
     "is_decision_track_process_id",
 )

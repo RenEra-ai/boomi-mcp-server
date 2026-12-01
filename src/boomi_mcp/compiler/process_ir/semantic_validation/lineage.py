@@ -804,12 +804,23 @@ _DDP_PROPERTY_PREFIX = "dynamicdocument."
 _DPP_PROPERTY_PREFIX = DPP_PROPERTY_PREFIX
 
 
-def _tracked_property_key(property_id: str, fallback_name) -> StateKey:
+def _tracked_property_key(property_id: str, fallback_name) -> Optional[StateKey]:
+    """The authored state a Decision ``track`` operand reads, or ``None``.
+
+    #197: only a ``dynamicdocument.`` id reads authored state the walk models. A
+    ``track`` operand never reads a dynamic PROCESS property at runtime — the
+    ``process.`` spelling is refused at the parser, and the branch below is kept
+    only for a caller that bypasses it — so any OTHER id (a platform tracked
+    property such as ``meta.base.*``, or an unprefixed id) is no read of authored
+    state. Before #197 such an id was keyed as a read of the DPP named by its
+    ``property_name`` (or the whole id), so a writer of that DPP on a later Branch
+    leg refused a Decision that never reads it.
+    """
     if property_id.startswith(_DDP_PROPERTY_PREFIX):
         return (DDP, property_id[len(_DDP_PROPERTY_PREFIX) :])
     if property_id.startswith(_DPP_PROPERTY_PREFIX):
         return (DPP, property_id[len(_DPP_PROPERTY_PREFIX) :])
-    return (DPP, fallback_name or property_id)
+    return None
 
 
 def _reads_of(semantic) -> Tuple[Tuple[StateKey, bool, bool], ...]:
@@ -852,9 +863,10 @@ def _reads_of(semantic) -> Tuple[Tuple[StateKey, bool, bool], ...]:
                 key = _tracked_property_key(
                     operand.property_id, getattr(operand, "property_name", None)
                 )
-                reads.append(
-                    (key, getattr(operand, "default_value", None) is not None, False)
-                )
+                if key is not None:
+                    reads.append(
+                        (key, getattr(operand, "default_value", None) is not None, False)
+                    )
             elif value_type == "process":
                 # #197: the process operand reads a DPP by its bare name — the same
                 # non-strict Decision read the ``track process.K`` spelling

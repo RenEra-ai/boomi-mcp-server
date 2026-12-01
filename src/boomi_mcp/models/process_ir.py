@@ -114,6 +114,7 @@ from .process_ir_tokens import (
     CAUGHT_ERROR_PROPERTY_ID,
     DPP_PROPERTY_PREFIX,
     NOTIFY_LEVELS,
+    decision_track_refused_spellings,
     is_decision_track_process_id,
 )
 
@@ -1229,10 +1230,11 @@ class TrackOperandV1(_ProcessIRBase):
     def _property_id_non_blank(self) -> "TrackOperandV1":
         if not self.property_id.strip():
             raise _cardinality_error("property_id must be a non-blank string")
-        # #197: a ``process.``-prefixed id is a dynamic PROCESS property, which the
-        # runtime does not resolve through a tracked read — the Decision would
-        # silently take its false arm. Refused, never rewritten: the author must
-        # say ``process`` operand, which emits the form the platform resolves.
+        # #197: an id in a dynamic PROCESS property namespace (``process.``,
+        # ``dynamicprocess.``, any letter case — the measured, closed set in
+        # ``process_ir_tokens``) never resolves through a tracked read — the
+        # Decision would silently take its false arm. Refused, never rewritten:
+        # the author must say ``process`` operand, which the platform resolves.
         if is_decision_track_process_id(self.property_id):
             raise _decision_track_process_error()
         return self
@@ -4246,6 +4248,18 @@ _MESSAGES_DECISION_TRACK_PROCESS = (
     "property_id"
 )
 
+#: The served remediation, generated from the refused-namespace contract so the two
+#: cannot drift.
+_REMEDIATION_DECISION_TRACK_PROCESS = (
+    "Replace this track operand with a process operand (value_type='process'): set "
+    "name to the bare process property name and carry over default_value if one was "
+    "supplied. A track property_id in the "
+    + decision_track_refused_spellings()
+    + " namespace, in any letter case, never resolves at runtime. See "
+    "get_schema_template(schema_name='process_ir_authoring', "
+    "authoring_entry_id='capability.decision_process_operand')."
+)
+
 #: The one message a process-call placement refusal serves from this table: every prefix
 #: and root verdict supplies a message naming its own rule, so only lineage's hand-off check
 #: at a call (which passes none) serves this one. The remediation quotes it to key its
@@ -4465,13 +4479,7 @@ _REMEDIATION = {
         "get_schema_template(schema_name='process_ir_authoring', "
         "node_kind='listener')."
     ),
-    PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED: (
-        "Replace this track operand with a process operand "
-        "(value_type='process'): set name to the bare process property name "
-        "and carry over default_value if one was supplied. See "
-        "get_schema_template(schema_name='process_ir_authoring', "
-        "authoring_entry_id='capability.decision_process_operand')."
-    ),
+    PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED: _REMEDIATION_DECISION_TRACK_PROCESS,
 }
 
 _CUSTOM_ERROR_CODES = {

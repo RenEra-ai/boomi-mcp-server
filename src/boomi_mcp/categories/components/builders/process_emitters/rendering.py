@@ -46,6 +46,7 @@ from .....models.process_ir_document_semantics import (
 )
 from .....models.process_ir_tokens import (
     CAUGHT_ERROR_PROPERTY_ID as _CAUGHT_ERROR_PROPERTY_ID,
+    DPP_PROPERTY_PREFIX,
 )
 from ..connector_builder import WSS_SUBTYPE, _escape_xml
 
@@ -746,7 +747,7 @@ def render_documentproperty_assignment(
         persist_text = "false"
     else:
         display = f"Dynamic Process Property - {esc}"
-        property_id = f"process.{esc}"
+        property_id = f"{DPP_PROPERTY_PREFIX}{esc}"
         persist_text = "true" if persist else "false"
     return (
         '<documentproperty defaultValue="" isDynamicCredential="false" '

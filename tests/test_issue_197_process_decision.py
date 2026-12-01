@@ -49,7 +49,9 @@ from boomi_mcp.models.process_ir import (  # noqa: E402
     parse_process_ir_v1,
 )
 from boomi_mcp.models.process_ir_tokens import (  # noqa: E402
+    DECISION_TRACK_REFUSED_NAMESPACES,
     DPP_PROPERTY_PREFIX,
+    decision_track_namespace,
     is_decision_track_process_id,
 )
 
@@ -214,7 +216,30 @@ def test_a_process_operand_requires_a_name_and_forbids_extras():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("property_id", ["process.K", "  process.K", "process.K  "])
+#: Every measured spelling of a process-property namespace, in the letter cases QA r1
+#: measured and the padded form lowering strips. Generated from the closed contract.
+_REFUSED_IDS = [
+    variant
+    for namespace in DECISION_TRACK_REFUSED_NAMESPACES
+    for variant in (
+        namespace + ".K",
+        "  " + namespace + ".K  ",
+        namespace.upper() + ".K",
+        namespace.capitalize() + ".K",
+    )
+]
+
+
+def test_the_refused_namespaces_are_the_measured_closed_set():
+    """Pinned in BOTH directions: exactly the namespaces live QA measured taking the
+    false arm (``process`` — the owner's measurement and QA r1 cell 4; ``dynamicprocess``
+    — QA r1 cell 5, execution recorded in the slice record). Adding a member needs a
+    measurement; removing one reopens a silent wrong-arm read."""
+    assert DECISION_TRACK_REFUSED_NAMESPACES == ("process", "dynamicprocess")
+    assert DPP_PROPERTY_PREFIX == DECISION_TRACK_REFUSED_NAMESPACES[0] + "."
+
+
+@pytest.mark.parametrize("property_id", _REFUSED_IDS)
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_a_track_process_id_is_refused_at_the_parser(property_id, side):
     operand = {"value_type": "track", "property_id": property_id}
@@ -235,8 +260,32 @@ def test_the_refusal_remediation_names_the_process_operand():
     with pytest.raises(ProcessIRValidationError) as excinfo:
         parse_process_ir_v1(_doc(_decision({"value_type": "track", "property_id": "process.K"})))
     (diag,) = excinfo.value.diagnostics
-    assert "value_type='process'" in diag.remediation
-    assert "capability.decision_process_operand" in diag.remediation
+    assert diag.remediation == (
+        "Replace this track operand with a process operand (value_type='process'): set "
+        "name to the bare process property name and carry over default_value if one was "
+        "supplied. A track property_id in the 'process.' or 'dynamicprocess.' namespace, "
+        "in any letter case, never resolves at runtime. See "
+        "get_schema_template(schema_name='process_ir_authoring', "
+        "authoring_entry_id='capability.decision_process_operand')."
+    )
+    for namespace in DECISION_TRACK_REFUSED_NAMESPACES:
+        assert "'{0}.'".format(namespace) in diag.remediation
+
+
+def test_the_served_text_guard_fails_without_the_refusal_registration(monkeypatch):
+    """The #177 guard covers the new code: with its parser message and remediation
+    removed, the served-text invariant goes red naming it."""
+    import test_process_ir_served_text_enforcement as guard
+    from boomi_mcp.models import process_ir as model
+
+    code = PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED
+    monkeypatch.setattr(model, "_MESSAGES", {k: v for k, v in model._MESSAGES.items() if k != code})
+    monkeypatch.setattr(
+        model, "_REMEDIATION", {k: v for k, v in model._REMEDIATION.items() if k != code}
+    )
+    with pytest.raises(AssertionError) as caught:
+        guard.test_every_emittable_process_ir_code_has_complete_served_text()
+    assert code in str(caught.value)
 
 
 def test_a_nested_track_process_id_is_refused_at_its_own_pointer():
@@ -259,7 +308,18 @@ def test_a_nested_track_process_id_is_refused_at_its_own_pointer():
 
 
 @pytest.mark.parametrize(
-    "property_id", ["dynamicdocument.F", "meta.base.catcherrorsmessage", "processX.K", "Process.K"]
+    "property_id",
+    [
+        "dynamicdocument.F",
+        "meta.base.catcherrorsmessage",
+        # near misses: the namespace is the whole text before the first dot
+        "processX.K",
+        "dynamicprocessX.K",
+        "xprocess.K",
+        "process",
+        "K",
+        "dynamicdocument.process.K",
+    ],
 )
 def test_other_track_ids_are_admitted(property_id):
     parse_process_ir_v1(_doc(_decision({"value_type": "track", "property_id": property_id})))
@@ -271,7 +331,7 @@ def test_a_blank_track_id_keeps_its_own_code_and_pointer():
     ]
 
 
-@pytest.mark.parametrize("property_id", ["process.K", "  process.K"])
+@pytest.mark.parametrize("property_id", ["process.K", "  process.K", "DynamicProcess.K"])
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_direct_compilation_serves_the_parser_identity(property_id, side):
     """A legal model mutated to carry the failing operand (``model_construct`` skips
@@ -312,8 +372,12 @@ def test_parse_and_compile_refuses_before_lowering():
 def test_the_refusal_predicate_reuses_the_one_prefix():
     assert DPP_PROPERTY_PREFIX == "process."
     assert is_decision_track_process_id(" process.K ")
+    assert is_decision_track_process_id("PROCESS.K")
+    assert is_decision_track_process_id("dynamicProcess.K")
     assert not is_decision_track_process_id("dynamicdocument.K")
     assert not is_decision_track_process_id("processK")
+    assert decision_track_namespace("  Process.A.B ") == "process"
+    assert decision_track_namespace("K") == ""
     from boomi_mcp.compiler.process_ir.semantic_validation import lineage as _lineage
 
     assert lowering._DPP_PROPERTY_PREFIX is DPP_PROPERTY_PREFIX
@@ -450,6 +514,22 @@ def test_an_invisible_writer_is_refused_without_a_default():
 
 def test_an_invisible_writer_is_tolerated_with_a_default():
     assert _codes(_later_leg(_reader(default_value=""))) == []
+
+
+def test_a_track_operand_never_reads_a_process_property():
+    """A ``track`` operand of any family but ``dynamicdocument.`` reads no authored
+    state: it never registers a DPP read. Before #197 an unprefixed id (or any id with a
+    ``property_name``) was keyed as the DPP of that name, so a DPP writer on a later
+    Branch leg refused a Decision the runtime never connects to it."""
+    for operand in (
+        {"value_type": "track", "property_id": "K"},
+        {"value_type": "track", "property_id": "meta.base.x", "property_name": "K"},
+    ):
+        assert _codes(_later_leg(_decision(operand))) == []
+    assert lineage._tracked_property_key("K", "K") is None
+    assert lineage._tracked_property_key("meta.base.x", "K") is None
+    # The document form keeps its read: the writer is a DDP, so a DPP writer is unrelated.
+    assert lineage._tracked_property_key("dynamicdocument.K", None) == (lineage.DDP, "K")
 
 
 def test_the_process_operand_reads_what_track_process_used_to_read():

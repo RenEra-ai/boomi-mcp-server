@@ -1327,9 +1327,13 @@ per §5 of PROCESS_IR_V1): the diff adds and removes no `$defs`, touching only `
 | Construct | Direct ProcessIR (#197) | Legacy `flow_sequence` |
 |---|---|---|
 | Decision `process` operand (`value_type: "process"`, bare `name`, optional `default_value`) | accepted; emitted as `<decisionvalue valueType="process"><processparameter …/></decisionvalue>`, byte-exact against the UI captures | not expressible; the reverse codec refuses it as unrepresentable (`PROCESS_IR_SCHEMA_INVALID` at the operand) |
-| Decision `track` operand with a `process.`-prefixed `property_id` | refused, `PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED` at `…/property_id` (parser and direct compilation alike) | refused with the same code: the converter forwards the id into the model |
+| Decision `track` operand whose `property_id` is in the `process` or `dynamicprocess` namespace (case-insensitive, padded) | refused, `PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED` at `…/property_id` (parser and direct compilation alike) | refused with the same code: the converter forwards the id into the model |
+| Decision `track` operand of any other non-`dynamicdocument.` family | admitted; lineage registers no read (before #197: keyed as the DPP named by `property_name` or the id) | unchanged (the flat walker in `cache_property_lineage.py` keeps its own table; #160) |
 
-No legacy surface gains the operand; #160 deletes the flat shape. The new canonical golden
+No legacy surface gains the operand; #160 deletes the flat shape.
+`tests/fixtures/process_ir/process_ir_v1.schema.json` was regenerated (a reviewed regeneration, per §5 of
+PROCESS_IR_V1): the diff adds exactly one `$def`, `ProcessOperandV1`, and changes only `DecisionNodeV1`,
+whose operand union gains it. The new canonical golden
 `golden-000090` (`issue197_process_decision.xml`, provenance in
 `tests/fixtures/process_ir/issue197/PROVENANCE.md`) splices the UI capture's operand element into a
 step-0-baseline render. Every earlier active golden is byte-identical, including the five whose

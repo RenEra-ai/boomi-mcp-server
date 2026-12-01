@@ -531,8 +531,8 @@ def test_a_decision_operand_scope_comes_from_its_property_id_prefix():
 
     assert _tracked_property_key("dynamicdocument.DDP_S", None) == (DDP, "DDP_S")
     assert _tracked_property_key("process.PROP", None) == (DPP, "PROP")
-    # unprefixed ids keep the historical DPP reading
-    assert _tracked_property_key("BARE", None) == (DPP, "BARE")
+    # #197: any other id reads no authored state (a track never reads a DPP)
+    assert _tracked_property_key("BARE", None) is None
 
 
 def test_a_decision_operand_tolerates_a_property_nothing_writes():

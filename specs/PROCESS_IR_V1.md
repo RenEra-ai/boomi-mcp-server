@@ -253,15 +253,20 @@ The `process` form is byte-exact against the two UI-built captures
 default, and both attributes are XML-escaped. It shares its `<processparameter/>` fragment with the
 `set_dpp`/`set_ddp` `dpp` property source.
 
-**The refused spelling.** A `track` operand whose `property_id.strip()` starts with `process.` is
-refused with `PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED` at
-`…/left/property_id` or `…/right/property_id`. Measured on the live account before #197: that form
-compiled clean and the runtime then always took the FALSE arm — its decision log recorded an empty
-first value — because a `process.`-prefixed tracked read does not resolve. The refusal is raised by
+**The refused spellings.** A `track` operand whose `property_id` lies in a dynamic process property
+namespace — the text before its first `.`, after `strip()`, compared case-insensitively, is `process`
+or `dynamicprocess` — is refused with `PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED` at
+`…/left/property_id` or `…/right/property_id`. The set is closed and every member is a live
+measurement: `process.K` (before #197, and again in #197 QA r1), `dynamicprocess.K` and `PROCESS.K`
+(#197 QA r1) each compiled clean and the runtime then always took the FALSE arm — the decision log
+recorded an empty first value — while a DDP-mirror control took the TRUE arm in the same session. It
+is deliberately not an allowlist: other `track` families are admitted unless measured otherwise. The refusal is raised by
 the parser; direct compilation re-parses (#178), so it serves the same code, pointer, message and
 remediation. It never rewrites the operand. Only the Decision `track` operand is affected: the
 `process.NAME` id of a `set_dpp` write target is unchanged. The prefix is one constant,
-`models.process_ir_tokens.DPP_PROPERTY_PREFIX`. The flat legacy `flow_sequence` shape gains no
+`models.process_ir_tokens.DPP_PROPERTY_PREFIX`, and the refused namespaces are
+`DECISION_TRACK_REFUSED_NAMESPACES` beside it, from which the served remediation and contract text
+are generated. The flat legacy `flow_sequence` shape gains no
 `process` operand: its converter forwards a `track` id into the model, so the same refusal covers it,
 and the reverse codec refuses a `process` operand as unrepresentable.
 
@@ -269,7 +274,11 @@ and the reverse codec refuses a `process` operand as unrepresentable.
 `track process.NAME` spelling registered: a property nothing writes compares as its default, while a
 writer that exists but can never be seen (a later Branch leg, a caller or called child the read cannot
 observe) is refused when the operand has no `default_value`, with the code and pointer the `track`
-form produced in the same cell.
+form produced in the same cell. A `track` operand reads authored state only for a
+`dynamicdocument.` id (a DDP read); any other family — a platform tracked property such as
+`meta.base.*`, or an unprefixed id — registers no read. Before #197 such an id was keyed as the DPP
+named by its `property_name` (or by the whole id), so a writer of that DPP on a later Branch leg
+refused a Decision the runtime never connects to it.
 
 ### 3c. Scoped error handling — the #142 Try/Catch node
 
