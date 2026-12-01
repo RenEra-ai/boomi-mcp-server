@@ -692,10 +692,10 @@ def render_property_source_value(key: int, source: RenderPropertySource) -> str:
     if value_type == "current":
         return f'<parametervalue key="{key}" usesEncryption="false" valueType="current"/>'
     if value_type == "profile":
-        element_id = _escape_attribute_value(source.element_id or "")
-        element_name = _escape_attribute_value(source.element_name or "")
-        profile_id = _escape_attribute_value(str(source.profile_id or "").strip())
-        profile_type = _escape_attribute_value(str(source.profile_type or "profile.json").strip())
+        element_id = _escape_xml(source.element_id or "")
+        element_name = _escape_xml(source.element_name or "")
+        profile_id = _escape_xml(str(source.profile_id or "").strip())
+        profile_type = _escape_xml(str(source.profile_type or "profile.json").strip())
         return (
             f'<parametervalue key="{key}" usesEncryption="false" valueType="profile">'
             f'<profileelement elementId="{element_id}" '
@@ -704,7 +704,7 @@ def render_property_source_value(key: int, source: RenderPropertySource) -> str:
             '</parametervalue>'
         )
     if value_type == "ddp":
-        name = _escape_attribute_value(str(source.property_name or "").strip())
+        name = _escape_xml(str(source.property_name or "").strip())
         default = _escape_attribute_value(source.default_value or "")
         return (
             f'<parametervalue key="{key}" usesEncryption="false" valueType="track">'
@@ -735,6 +735,12 @@ def _escape_attribute_value(text: str) -> str:
     compare unequal (CDX-197-4, QA-197-r3-01); every operand and source value now
     goes through here, so both sides of a comparison are encoded alike. Element
     text (scripts, message text) is not normalized and keeps ``_escape_xml``.
+
+    VALUES only, never IDENTIFIERS (CDX-197-6). A property name, property id or
+    profile element reference is a KEY that other components write or read with
+    plain ``_escape_xml`` (a map's property setter, a Set Properties target), so the
+    platform normalizes it identically on every side; encoding it here alone would
+    make the reader name a different key from the writer.
     """
     text = _escape_xml(text)
     for char, reference in _ATTRIBUTE_WHITESPACE_REFERENCES:
@@ -756,7 +762,7 @@ def _render_process_parameter(name: Optional[str], default_value: Optional[str])
     ``"a b"`` and an unset property would compare against a value nobody authored.
     Character references survive normalization.
     """
-    escaped_name = _escape_attribute_value(str(name or "").strip())
+    escaped_name = _escape_xml(str(name or "").strip())
     escaped_default = _escape_attribute_value(default_value or "")
     return (
         f'<processparameter processproperty="{escaped_name}" '
@@ -828,11 +834,11 @@ def render_decisionvalue(operand: RenderDecisionValue) -> str:
     """Emit one ``<decisionvalue>`` operand (issue #113)."""
     if operand.value_type == "track":
         default_value = _escape_attribute_value(operand.default_value or "")
-        property_name = _escape_attribute_value(operand.property_name or "")
+        property_name = _escape_xml(operand.property_name or "")
         return (
             '<decisionvalue valueType="track">'
             f'<trackparameter defaultValue="{default_value}" '
-            f'propertyId="{_escape_attribute_value(operand.property_id)}" '
+            f'propertyId="{_escape_xml(operand.property_id)}" '
             f'propertyName="{property_name}"/>'
             '</decisionvalue>'
         )

@@ -91,7 +91,7 @@ def _emit(doc):
 
 
 def _decisionvalues(xml):
-    return re.findall(r"<decisionvalue .*?</decisionvalue>", xml)
+    return re.findall(r"<decisionvalue .*?</decisionvalue>", xml, re.DOTALL)
 
 
 def _parse_error(doc):
@@ -671,7 +671,9 @@ def test_both_sides_of_a_comparison_survive_attribute_normalization(raw):
     )))
     element = ET.fromstring(_decisionvalues(track)[0]).find("trackparameter")
     assert element.attrib["defaultValue"] == raw
-    assert element.attrib["propertyName"] == raw
+    # An identifier is NOT a value (CDX-197-6): it keeps the escaping every other
+    # writer of the same key uses, so it normalizes alike on every side.
+    assert 'propertyName="{0}"'.format(raw) in _decisionvalues(track)[0]
 
 
 @pytest.mark.parametrize("raw", ["a\nb", "a\tb", "a\rb"])
@@ -690,3 +692,28 @@ def test_every_property_source_value_survives_attribute_normalization(raw):
         element = ET.fromstring(rendering.render_property_source_value(1, source))
         tag, attr = attribute[kind]
         assert element.find(tag).attrib[attr] == raw, kind
+
+
+@pytest.mark.parametrize("name", ["A\tB", "A\nB", "A\rB"])
+def test_a_property_key_parses_alike_on_the_writer_and_the_reader(name):
+    """CDX-197-6: a property NAME is a key shared across components. The Set Properties
+    target that writes a DPP and every reader of it (the property source, the Decision
+    process operand) must parse to the same key, whatever normalization the platform
+    applies — so identifiers keep the plain attribute escaping writers use."""
+    written = ET.fromstring(
+        rendering.render_documentproperty_assignment("dpp", name, False, "")
+    ).attrib["propertyId"]
+    assert written.startswith(DPP_PROPERTY_PREFIX)
+    key = written[len(DPP_PROPERTY_PREFIX):]
+    source = ET.fromstring(rendering.render_property_source_value(
+        1, rendering.RenderPropertySource(value_type="dpp", property_name=name)))
+    assert source.find("processparameter").attrib["processproperty"] == key
+    operand = ET.fromstring(rendering.render_decisionvalue(
+        rendering.RenderDecisionValue(value_type="process", process_property=name)))
+    assert operand.find("processparameter").attrib["processproperty"] == key
+    ddp_written = ET.fromstring(
+        rendering.render_documentproperty_assignment("ddp", name, False, "")
+    ).attrib["propertyId"]
+    ddp_source = ET.fromstring(rendering.render_property_source_value(
+        1, rendering.RenderPropertySource(value_type="ddp", property_name=name)))
+    assert ddp_source.find("trackparameter").attrib["propertyId"] == ddp_written
