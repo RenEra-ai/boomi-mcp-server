@@ -683,7 +683,7 @@ def render_property_source_value(key: int, source: RenderPropertySource) -> str:
     """Emit one ``<parametervalue>`` for a property assignment (issue #121)."""
     value_type = source.value_type
     if value_type == "static":
-        value = _escape_xml(source.value or "")
+        value = _escape_attribute_value(source.value or "")
         return (
             f'<parametervalue key="{key}" usesEncryption="false" valueType="static">'
             f'<staticparameter staticproperty="{value}"/>'
@@ -692,10 +692,10 @@ def render_property_source_value(key: int, source: RenderPropertySource) -> str:
     if value_type == "current":
         return f'<parametervalue key="{key}" usesEncryption="false" valueType="current"/>'
     if value_type == "profile":
-        element_id = _escape_xml(source.element_id or "")
-        element_name = _escape_xml(source.element_name or "")
-        profile_id = _escape_xml(str(source.profile_id or "").strip())
-        profile_type = _escape_xml(str(source.profile_type or "profile.json").strip())
+        element_id = _escape_attribute_value(source.element_id or "")
+        element_name = _escape_attribute_value(source.element_name or "")
+        profile_id = _escape_attribute_value(str(source.profile_id or "").strip())
+        profile_type = _escape_attribute_value(str(source.profile_type or "profile.json").strip())
         return (
             f'<parametervalue key="{key}" usesEncryption="false" valueType="profile">'
             f'<profileelement elementId="{element_id}" '
@@ -704,8 +704,8 @@ def render_property_source_value(key: int, source: RenderPropertySource) -> str:
             '</parametervalue>'
         )
     if value_type == "ddp":
-        name = _escape_xml(str(source.property_name or "").strip())
-        default = _escape_xml(source.default_value or "")
+        name = _escape_attribute_value(str(source.property_name or "").strip())
+        default = _escape_attribute_value(source.default_value or "")
         return (
             f'<parametervalue key="{key}" usesEncryption="false" valueType="track">'
             f'<trackparameter defaultValue="{default}" propertyId="dynamicdocument.{name}" '
@@ -723,8 +723,20 @@ def render_property_source_value(key: int, source: RenderPropertySource) -> str:
 _ATTRIBUTE_WHITESPACE_REFERENCES = (("\t", "&#9;"), ("\n", "&#10;"), ("\r", "&#13;"))
 
 
-def _escape_xml_attribute_whitespace(text: str) -> str:
-    """Encode the whitespace XML attribute normalization would turn into spaces."""
+def _escape_attribute_value(text: str) -> str:
+    """Escape a compared or assigned VALUE for an XML attribute (#197 B3).
+
+    The one attribute boundary for every value the Decision operand and property
+    source renderers emit. On top of markup escaping it encodes tab, newline and
+    carriage return as character references: an XML parser replaces those
+    characters inside an attribute with a space (attribute-value normalization), so
+    a value of ``"a\nb"`` would reach the runtime as ``"a b"``. Applying it to only
+    one fragment (CDX-197-2) made a process default and an identical static literal
+    compare unequal (CDX-197-4, QA-197-r3-01); every operand and source value now
+    goes through here, so both sides of a comparison are encoded alike. Element
+    text (scripts, message text) is not normalized and keeps ``_escape_xml``.
+    """
+    text = _escape_xml(text)
     for char, reference in _ATTRIBUTE_WHITESPACE_REFERENCES:
         text = text.replace(char, reference)
     return text
@@ -744,8 +756,8 @@ def _render_process_parameter(name: Optional[str], default_value: Optional[str])
     ``"a b"`` and an unset property would compare against a value nobody authored.
     Character references survive normalization.
     """
-    escaped_name = _escape_xml(str(name or "").strip())
-    escaped_default = _escape_xml_attribute_whitespace(_escape_xml(default_value or ""))
+    escaped_name = _escape_attribute_value(str(name or "").strip())
+    escaped_default = _escape_attribute_value(default_value or "")
     return (
         f'<processparameter processproperty="{escaped_name}" '
         f'processpropertydefaultvalue="{escaped_default}"/>'
@@ -815,19 +827,19 @@ def render_branch(ctx: ShapeRenderContext, *, userlabel: str, num_branches: int)
 def render_decisionvalue(operand: RenderDecisionValue) -> str:
     """Emit one ``<decisionvalue>`` operand (issue #113)."""
     if operand.value_type == "track":
-        default_value = _escape_xml(operand.default_value or "")
-        property_name = _escape_xml(operand.property_name or "")
+        default_value = _escape_attribute_value(operand.default_value or "")
+        property_name = _escape_attribute_value(operand.property_name or "")
         return (
             '<decisionvalue valueType="track">'
             f'<trackparameter defaultValue="{default_value}" '
-            f'propertyId="{_escape_xml(operand.property_id)}" '
+            f'propertyId="{_escape_attribute_value(operand.property_id)}" '
             f'propertyName="{property_name}"/>'
             '</decisionvalue>'
         )
     if operand.value_type == "static":
         return (
             '<decisionvalue valueType="static">'
-            f'<staticparameter staticproperty="{_escape_xml(operand.static_value)}"/>'
+            f'<staticparameter staticproperty="{_escape_attribute_value(operand.static_value)}"/>'
             '</decisionvalue>'
         )
     if operand.value_type == "process":

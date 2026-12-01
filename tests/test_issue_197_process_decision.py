@@ -649,3 +649,44 @@ def test_the_served_contract_does_not_promise_an_arm():
     texts.append(spec.summary)
     for text in texts:
         assert "always take" not in text, text
+
+
+@pytest.mark.parametrize("raw", ["a\nb", "a\tb", "a\rb", "x\r\ny"])
+def test_both_sides_of_a_comparison_survive_attribute_normalization(raw):
+    """CDX-197-4 / QA-197-r3-01: a process default and an identical static literal must
+    parse to the SAME value — encoding only one side made them compare unequal. Every
+    value attribute the Decision operand renderer emits round-trips to its authored
+    value: static, track default and display name, process default."""
+    xml = _emit(_doc(_decision(
+        {"value_type": "process", "name": "K", "default_value": raw},
+        {"value_type": "static", "static_value": raw},
+    )))
+    left, right = (ET.fromstring(v) for v in _decisionvalues(xml))
+    assert left.find("processparameter").attrib["processpropertydefaultvalue"] == raw
+    assert right.find("staticparameter").attrib["staticproperty"] == raw
+
+    track = _emit(_doc(_decision(
+        {"value_type": "track", "property_id": "dynamicdocument.F",
+         "property_name": raw, "default_value": raw},
+    )))
+    element = ET.fromstring(_decisionvalues(track)[0]).find("trackparameter")
+    assert element.attrib["defaultValue"] == raw
+    assert element.attrib["propertyName"] == raw
+
+
+@pytest.mark.parametrize("raw", ["a\nb", "a\tb", "a\rb"])
+def test_every_property_source_value_survives_attribute_normalization(raw):
+    """The sibling sweep: every value the property-source renderer emits goes through
+    the same attribute boundary as the Decision operands."""
+    sources = {
+        "static": rendering.RenderPropertySource(value_type="static", value=raw),
+        "ddp": rendering.RenderPropertySource(value_type="ddp", property_name="D", default_value=raw),
+        "dpp": rendering.RenderPropertySource(value_type="dpp", property_name="P", default_value=raw),
+    }
+    attribute = {"static": ("staticparameter", "staticproperty"),
+                 "ddp": ("trackparameter", "defaultValue"),
+                 "dpp": ("processparameter", "processpropertydefaultvalue")}
+    for kind, source in sources.items():
+        element = ET.fromstring(rendering.render_property_source_value(1, source))
+        tag, attr = attribute[kind]
+        assert element.find(tag).attrib[attr] == raw, kind

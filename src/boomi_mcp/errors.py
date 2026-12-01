@@ -1675,9 +1675,9 @@ ERROR_TAXONOMY: Dict[str, ErrorCodeSpec] = {
             category="process_ir",
             retryable=False,
             summary=(
-                "A Decision track operand names a dynamic process property "
-                "(a property_id in the 'process.' or 'dynamicprocess.' namespace, in "
-                "any letter case). The runtime does not resolve that tracked read: it "
+                "A Decision track operand names a dynamic process property (a "
+                "property_id in a process-property namespace; the served remediation "
+                "names them). The runtime does not resolve that tracked read: it "
                 "compares as an empty value whatever the property holds. Author a "
                 "process operand (value_type 'process') instead."
             ),
