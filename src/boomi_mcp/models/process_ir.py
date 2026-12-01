@@ -1001,23 +1001,6 @@ class CurrentPropertySourceV1(_ProcessIRBase):
     value_type: Literal["current"]
 
 
-def _require_whitespace_free_key(value: str, field: str) -> None:
-    """#197 (CDX-197-7/-8): a property KEY a reader names carries no internal whitespace.
-
-    The same rule the bare-name check applies to the writers (``set_dpp``/``set_ddp``
-    names). A key with an embedded tab, newline or space is ambiguous ACROSS writers:
-    a key written through an XML attribute (a Set Properties target, a map's property
-    setter) is normalized by the platform's XML parser, while a key supplied in an
-    execution request or set from a script is kept exactly — so a reader cannot name
-    the property every writer means, and silently reads another one or its default.
-    Surrounding whitespace is stripped, as everywhere else, and stays admitted.
-    """
-    if any(ch.isspace() for ch in value.strip()):
-        raise _cardinality_error(
-            field + " must not contain whitespace", at=(field,)
-        )
-
-
 def _require_non_blank(model: Any, *fields: str) -> None:
     """Legacy parity: required identifier fields stay non-blank after .strip()."""
     for name in fields:
@@ -1082,7 +1065,6 @@ class DdpPropertySourceV1(_ProcessIRBase):
     @model_validator(mode="after")
     def _non_blank(self) -> "DdpPropertySourceV1":
         _require_non_blank(self, "property_name")
-        _require_whitespace_free_key(self.property_name, "property_name")
         return self
 
 
@@ -1117,7 +1099,6 @@ class DppPropertySourceV1(_ProcessIRBase):
     @model_validator(mode="after")
     def _non_blank(self) -> "DppPropertySourceV1":
         _require_non_blank(self, "property_name")
-        _require_whitespace_free_key(self.property_name, "property_name")
         return self
 
 
@@ -1256,7 +1237,6 @@ class TrackOperandV1(_ProcessIRBase):
         # the author must say ``process`` operand, which the platform resolves.
         if is_decision_track_process_id(self.property_id):
             raise _decision_track_process_error()
-        _require_whitespace_free_key(self.property_id, "property_id")
         return self
 
 

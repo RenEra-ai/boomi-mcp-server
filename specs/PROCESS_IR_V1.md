@@ -270,15 +270,12 @@ are generated. The flat legacy `flow_sequence` shape gains no
 `process` operand: its converter forwards a `track` id into the model, so the same refusal covers it,
 and the reverse codec refuses a `process` operand as unrepresentable.
 
-**Keys are whitespace-free.** Every surface that READS a property key — a `track` operand's
-`property_id`, a `dpp`/`ddp` property source's `property_name`, a `process` operand's `name`, a path
-binding — refuses internal whitespace with `PROCESS_IR_SCHEMA_INVALID_CARDINALITY` at that field
-(surrounding whitespace is stripped and admitted), the rule `set_dpp`/`set_ddp` names already follow. A
-key containing a tab, newline or space is ambiguous across writers: one written through an XML attribute
-is normalized by the platform's parser, one supplied in an execution request or set by a script is kept
-exactly, so no reader could name the property every writer means. VALUES are different: static literals
-and every default are emitted with tab, newline and carriage return as character references, so they
-reach the runtime exactly as authored.
+**Values keep their whitespace.** Every compared or assigned VALUE the Decision operand and property
+source renderers write into an attribute — a static literal, every `default_value` — is emitted with tab,
+newline and carriage return as character references (`&#9;`, `&#10;`, `&#13;`), because an XML parser
+turns those characters inside an attribute into spaces. So the value reaches the runtime exactly as
+authored, and both sides of a comparison are encoded alike. Property KEYS (ids and names) keep the plain
+attribute escaping every other writer of the same key uses.
 
 **Lineage.** A `process` operand is a NON-STRICT `(DPP, name)` read, the same read the refused
 `track process.NAME` spelling registered: a property nothing writes compares as its default, while a
