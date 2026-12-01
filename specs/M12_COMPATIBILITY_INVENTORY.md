@@ -2178,7 +2178,7 @@ rather than aspirational.
 | LG-7a2682e9 | unclassified_reference | src/boomi_mcp/categories/integration_import.py | _api_to_api_unit_draft | 1 | 1424 | #160 | residue: a watched name mentioned in a shape the census does not classify |
 | LG-1ffb629c | unclassified_reference | src/boomi_mcp/categories/integration_import.py | _derive_preset_parameters | 1 | 1038 | #160 | residue: a watched name mentioned in a shape the census does not classify |
 | LG-426c3eeb | unclassified_reference | src/boomi_mcp/categories/integration_import.py | _recipe_invocation_draft | 1 | 1289 | #160 | residue: a watched name mentioned in a shape the census does not classify |
-| LG-de5e36cb | unclassified_reference | src/boomi_mcp/compiler/process_ir/emitter_registry.py | <module> | 17 | 738 | #160 | residue: a watched name mentioned in a shape the census does not classify |
+| LG-de5e36cb | unclassified_reference | src/boomi_mcp/compiler/process_ir/emitter_registry.py | <module> | 17 | 779 | #160 | residue: a watched name mentioned in a shape the census does not classify |
 | LG-ea29df03 | unclassified_reference | src/boomi_mcp/compiler/process_ir/legacy_adapters/authority.py | <module> | 2 | 114 | #151 | re-home onto the neutral extraction |
 | LG-1e6a1bac | unclassified_reference | src/boomi_mcp/compiler/process_ir/legacy_adapters/authority.py | _core_from_authored_pipeline | 1 | 256 | #151 | re-home onto the neutral extraction |
 | LG-e2f5e378 | unclassified_reference | src/boomi_mcp/compiler/process_ir/legacy_adapters/authority.py | _core_from_submitted_config | 3 | 280 | #151 | re-home onto the neutral extraction |
@@ -2247,7 +2247,7 @@ example producers are globbed, never enumerated: a sixth example is a diff, not 
 | LG-885d1a16 | process_kind_producer | src/boomi_mcp/categories/components/builders/process_flow_builder.py | SyncPipelineBuilder.lower_config | 1 | 5508 | #160 | delete the legacy semantic shell |
 | LG-275fe665 | process_kind_producer | src/boomi_mcp/compiler/process_ir/legacy_adapters/authority.py | _canonical_core | 1 | 230 | #151 | re-home onto the neutral extraction |
 | LG-826a5241 | process_kind_producer | src/boomi_mcp/compiler/process_ir/legacy_adapters/authority.py | _core_from_authored_pipeline | 1 | 256 | #151 | re-home onto the neutral extraction |
-| LG-036eebde | process_kind_producer | src/boomi_mcp/models/_process_ir_compat.py | ir_to_legacy_flow_sequence | 2 | 1113 | #159 | migrate the compatibility codec, then delete |
+| LG-036eebde | process_kind_producer | src/boomi_mcp/models/_process_ir_compat.py | ir_to_legacy_flow_sequence | 2 | 1128 | #159 | migrate the compatibility codec, then delete |
 | LG-135ab897 | process_kind_producer | src/boomi_mcp/patterns/archetypes/api_to_api_sync.py | ApiToApiSyncArchetype.emit_spec | 1 | 800 | #159 | migrate the archetype to canonical ProcessIR |
 | LG-6bbdfefd | process_kind_producer | src/boomi_mcp/patterns/archetypes/api_to_api_sync.py | _build_main_process | 2 | 310 | #159 | migrate the archetype to canonical ProcessIR |
 | LG-dc90b5ae | process_kind_producer | src/boomi_mcp/patterns/archetypes/api_to_database_sync.py | ApiToDatabaseSyncArchetype.emit_spec | 1 | 883 | #159 | migrate the archetype to canonical ProcessIR |

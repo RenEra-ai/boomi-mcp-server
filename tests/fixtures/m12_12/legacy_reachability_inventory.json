@@ -1477,7 +1477,7 @@
     {
       "census": "process_kind_producer",
       "count": 1,
-      "evidence_line": 1136,
+      "evidence_line": 1151,
       "form": "dict-literal process_kind='database_to_api_sync'",
       "path": "src/boomi_mcp/models/_process_ir_compat.py",
       "row_id": "PP-efd1a8eb",
@@ -1486,7 +1486,7 @@
     {
       "census": "process_kind_producer",
       "count": 1,
-      "evidence_line": 1113,
+      "evidence_line": 1128,
       "form": "dict-literal process_kind='wrapper_subprocess'",
       "path": "src/boomi_mcp/models/_process_ir_compat.py",
       "row_id": "PP-c51528d0",
@@ -2161,7 +2161,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 761,
+      "evidence_line": 802,
       "form": "_emit_branch (unclassified reference)",
       "path": "src/boomi_mcp/compiler/process_ir/emitter_registry.py",
       "row_id": "UR-5a756388",
@@ -2170,7 +2170,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 763,
+      "evidence_line": 804,
       "form": "_emit_catcherrors (unclassified reference)",
       "path": "src/boomi_mcp/compiler/process_ir/emitter_registry.py",
       "row_id": "UR-a154f9d0",
@@ -2179,7 +2179,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 748,
+      "evidence_line": 789,
       "form": "_emit_dataprocess (unclassified reference)",
       "path": "src/boomi_mcp/compiler/process_ir/emitter_registry.py",
       "row_id": "UR-a7ceae01",
@@ -2188,7 +2188,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 762,
+      "evidence_line": 803,
       "form": "_emit_decision (unclassified reference)",
       "path": "src/boomi_mcp/compiler/process_ir/emitter_registry.py",
       "row_id": "UR-49bf579b",
@@ -2197,7 +2197,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 749,
+      "evidence_line": 790,
       "form": "_emit_doccacheload (unclassified reference)",
       "path": "src/boomi_mcp/compiler/process_ir/emitter_registry.py",
       "row_id": "UR-b767d23e",
@@ -2206,7 +2206,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 751,
+      "evidence_line": 792,
       "form": "_emit_doccacheremove (unclassified reference)",
       "path": "src/boomi_mcp/compiler/process_ir/emitter_registry.py",
       "row_id": "UR-a92bf099",
@@ -2215,7 +2215,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 750,
+      "evidence_line": 791,
       "form": "_emit_doccacheretrieve (unclassified reference)",
       "path": "src/boomi_mcp/compiler/process_ir/emitter_registry.py",
       "row_id": "UR-688b8a54",
@@ -2224,7 +2224,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 764,
+      "evidence_line": 805,
       "form": "_emit_exception (unclassified reference)",
       "path": "src/boomi_mcp/compiler/process_ir/emitter_registry.py",
       "row_id": "UR-524f34f4",
@@ -2233,7 +2233,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 747,
+      "evidence_line": 788,
       "form": "_emit_flowcontrol (unclassified reference)",
       "path": "src/boomi_mcp/compiler/process_ir/emitter_registry.py",
       "row_id": "UR-9c933362",
@@ -2242,7 +2242,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 746,
+      "evidence_line": 787,
       "form": "_emit_map (unclassified reference)",
       "path": "src/boomi_mcp/compiler/process_ir/emitter_registry.py",
       "row_id": "UR-ff9294a1",
@@ -2251,7 +2251,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 745,
+      "evidence_line": 786,
       "form": "_emit_message (unclassified reference)",
       "path": "src/boomi_mcp/compiler/process_ir/emitter_registry.py",
       "row_id": "UR-8a1177ad",
@@ -2260,7 +2260,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 769,
+      "evidence_line": 810,
       "form": "_emit_notify (unclassified reference)",
       "path": "src/boomi_mcp/compiler/process_ir/emitter_registry.py",
       "row_id": "UR-7c9bac73",
@@ -2269,7 +2269,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 760,
+      "evidence_line": 801,
       "form": "_emit_processcall (unclassified reference)",
       "path": "src/boomi_mcp/compiler/process_ir/emitter_registry.py",
       "row_id": "UR-b6e4be49",
@@ -2278,7 +2278,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 771,
+      "evidence_line": 812,
       "form": "_emit_returndocuments (unclassified reference)",
       "path": "src/boomi_mcp/compiler/process_ir/emitter_registry.py",
       "row_id": "UR-5cfe1e40",
@@ -2287,7 +2287,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 752,
+      "evidence_line": 793,
       "form": "_emit_setproperties (unclassified reference)",
       "path": "src/boomi_mcp/compiler/process_ir/emitter_registry.py",
       "row_id": "UR-0b3b3cf0",
@@ -2296,7 +2296,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 738,
+      "evidence_line": 779,
       "form": "_emit_start_listen (unclassified reference)",
       "path": "src/boomi_mcp/compiler/process_ir/emitter_registry.py",
       "row_id": "UR-b9f3bb46",
@@ -2305,7 +2305,7 @@
     {
       "census": "unclassified_reference",
       "count": 1,
-      "evidence_line": 770,
+      "evidence_line": 811,
       "form": "_emit_stop (unclassified reference)",
       "path": "src/boomi_mcp/compiler/process_ir/emitter_registry.py",
       "row_id": "UR-2df1446f",
@@ -4326,7 +4326,7 @@
     {
       "census": "process_kind_producer",
       "disposition": "migrate the compatibility codec, then delete",
-      "evidence_line": 1113,
+      "evidence_line": 1128,
       "forms": [
         "dict-literal process_kind='database_to_api_sync'",
         "dict-literal process_kind='wrapper_subprocess'"
@@ -4930,7 +4930,7 @@
     {
       "census": "unclassified_reference",
       "disposition": "residue: a watched name mentioned in a shape the census does not classify",
-      "evidence_line": 738,
+      "evidence_line": 779,
       "forms": [
         "_emit_branch (unclassified reference)",
         "_emit_catcherrors (unclassified reference)",
@@ -6044,13 +6044,13 @@
     },
     {
       "artifact_id": "SS-CAPABILITY-CATALOG:authoring_contract",
-      "canonical_length": 12702,
+      "canonical_length": 12729,
       "legacy_excerpt": {
         "schemas[15].selector": "recipe:boomi.archetype.database_to_api_sync"
       },
       "producer": "meta_tools.list_capabilities_action()",
       "selector": "authoring_contract",
-      "sha256": "59af8d5011daaf052c7895c4b0a8849007b11450ae8f016eb564c3c549f5b0ae",
+      "sha256": "c7be762a8eea8c1bb7f0da370bf3354696f2b36b7c26a051275956f8e773ad4a",
       "surface_class": "SS-CAPABILITY-CATALOG",
       "value": {
         "actions": [
@@ -6155,11 +6155,11 @@
           }
         ],
         "capability_comparison": {
-          "actual_capability_revision": "sha256:a2b0215439230d8d356eebdb56847073fde899c03bb9525ea87d5eeced5d3b30",
+          "actual_capability_revision": "sha256:344cd68dec3b0e6980135b20e2939da86b779d716d04792edfc0534b646e5745",
           "status": "not_requested"
         },
-        "capability_revision": "sha256:a2b0215439230d8d356eebdb56847073fde899c03bb9525ea87d5eeced5d3b30",
-        "compiler_revision": "sha256:df461a73cddfc55f7598c9d5519b7c86c691819e3eb6e5a36c74acdfae72ec7d",
+        "capability_revision": "sha256:344cd68dec3b0e6980135b20e2939da86b779d716d04792edfc0534b646e5745",
+        "compiler_revision": "sha256:b25034c8d73aa963009a19d811c234c033c156542139f5e8c0c836ec43686342",
         "contract_version": "2",
         "intent_kinds": [
           "integration_spec",
@@ -6168,11 +6168,11 @@
         ],
         "manifest_version": "1",
         "process_ir_authoring": {
-          "entry_count": 222,
+          "entry_count": 224,
           "entry_counts_by_type": {
-            "capability": 34,
+            "capability": 35,
             "connector_action": 8,
-            "diagnostic": 73,
+            "diagnostic": 74,
             "doctrine": 39,
             "node": 25,
             "placement": 10,
@@ -6202,6 +6202,7 @@
               "catch_notify",
               "connector_call_in_control_body",
               "continuation_after_branch_or_decision",
+              "decision_process_operand",
               "definedparameter_property_source",
               "dynamic_path",
               "flow_control_parallel_chunks",
@@ -6407,7 +6408,7 @@
           "schema_version": "1",
           "source_version": "0.1.0"
         },
-        "schema_revision": "sha256:fccc6886dfef093ef801d318ff269144da563526a91cc1cf9a9fddac5e4fb3b7",
+        "schema_revision": "sha256:75f81dd2536f6a256592dafb912bc2ce673ff23b59b272cc9c5e59a53e543d83",
         "schemas": [
           {
             "owned_by_authoring_contract": true,
@@ -6419,21 +6420,21 @@
           {
             "owned_by_authoring_contract": true,
             "provenance": "runtime_schema_registry",
-            "schema_hash": "sha256:0afa86f7af059f7b8ac2968e6988fc8b87a4d83982acf7f32278940d33848d72",
+            "schema_hash": "sha256:d19baa3b3759640dfe8f7aff48850bc0ff1799e45241ef00d94858d71fbf3645",
             "schema_version": "2",
             "selector": "AuthoringCompileResultV1"
           },
           {
             "owned_by_authoring_contract": true,
             "provenance": "runtime_schema_registry",
-            "schema_hash": "sha256:1c41f813f8bbb92100cbd8e3ff9205ed508da3ba41ae5c525401cee2b0f505cd",
+            "schema_hash": "sha256:03222cccc4b5d304c16c7662893e2c84829aaa98d7c3d2908ddf4522f5027471",
             "schema_version": "2",
             "selector": "AuthoringPlanResultV1"
           },
           {
             "owned_by_authoring_contract": true,
             "provenance": "runtime_schema_registry",
-            "schema_hash": "sha256:fee62e973e168d5382e742122a5171c16df21782f45fae00b677c64ad500c7e3",
+            "schema_hash": "sha256:9d6ce37aabc7c3f99ec1466bfbfff9597c9c62482e8fffdedef233a4a9a61a79",
             "schema_version": "2",
             "selector": "AuthoringRequestV1"
           },
@@ -6454,13 +6455,13 @@
           {
             "owned_by_authoring_contract": false,
             "provenance": "runtime_schema_registry",
-            "schema_hash": "sha256:cacd9d4c1d483cbc823fd142f4e596f6138854e2649af0b2dff3656bffe3aa9e",
+            "schema_hash": "sha256:aae13d36f6e4d0a7f638b6c157452fdb5a7477674900fbfcf0ccff4365ee3279",
             "selector": "IntegrationSpecV1"
           },
           {
             "owned_by_authoring_contract": true,
             "provenance": "runtime_schema_registry",
-            "schema_hash": "sha256:2196c5c0891ee378c798138e3f99898956720eae4265bce4f93c77f17793a833",
+            "schema_hash": "sha256:7ad3ebd3e631489effe16b0e1dd0db333dd8c715e2977cf6460aa0ab75291a93",
             "schema_version": "1",
             "selector": "ProcessIRV1"
           },
@@ -6543,7 +6544,7 @@
           {
             "owned_by_authoring_contract": false,
             "provenance": "runtime_schema_registry",
-            "schema_hash": "sha256:d49d647cf38274414ced4797697eb60a68df5a503575278f7da59bdb87f4729a",
+            "schema_hash": "sha256:a7358ef1a7f1ad68b2daa824e2434fdeb43086f85b77d6de8995c48b4ee39517",
             "selector": "recipe_contributions"
           },
           {
@@ -6827,7 +6828,7 @@
       "canonical_length": 3786,
       "producer": "meta_tools.list_capabilities_action()",
       "selector": "recipe_registry",
-      "sha256": "4aefb81c5600e75861d90bb15dd0958486746cae1d0ac5f40f520c6af3e77bc5",
+      "sha256": "2fd2829937d7ef15097ac957cbb226e976f7612e1351f284ec86f800c6010e38",
       "surface_class": "SS-CAPABILITY-CATALOG",
       "value": {
         "capability_revisions": {
@@ -6835,7 +6836,7 @@
           "connector_call": "db22fa403317f9d57a6601c6ce38724b40760184f43b3def973c228f7e2cf07f",
           "process_body": "051a8ea0d5d10d3503419b112bd2ff97f05349fa259295acc5d115923ec9e162",
           "process_emitter": "a81ae130fa018c7edd65378be8d07225b95ee2f7601354bbdbf3adcbf952bd7c",
-          "process_ir": "f0850ceb28cb01b4b41294d7e4bbf4d64c9982d392808ddd5609eaabfde4e00a",
+          "process_ir": "9d47a6d993d13eef32f51ae5f5342fda24cf4b64289795461e13b0e1dcfef045",
           "system_topology": "1"
         },
         "entries": [
@@ -11881,7 +11882,7 @@
     },
     {
       "artifact_id": "SS-SCHEMA-TEMPLATES:schema_name=AuthoringCompileResultV1",
-      "canonical_length": 129987,
+      "canonical_length": 131032,
       "legacy_excerpt": {
         "json_schema.$defs.CanonicalIntegrationPreviewV1.properties.processes.description": "Issue #153 M12.15 — canonical process roots authored as ProcessIR. Each entry is one ProcessAuthoringUnitV1: exactly one ProcessComponentEnvelopeV1 plus exactly one ProcessIRV1 root. These are compiled by the canonical chain and materialized by the neutral ProcessComponentMaterializer — they resolve NO legacy process_kind. 'components' remains the home of supporting components and of reference-only existing processes. 'components' and 'processes' share ONE key namespace: a key used by a component and by a process envelope is a duplicate, and all four depends_on directions (component->component, component->process, process->component, process->process) enter one topological order with one cycle check. A TUPLE, per the plan's field type: pydantic coerces list input, so the wire shape is an ordinary JSON array and no caller sends anything different — but unlike this model's legacy List siblings, mutating the collection itself is unrepresentable. Per-element immutability lives on the frozen ProcessAuthoringUnitV1 entries.",
         "json_schema.$defs.IntegrationComponentSpec.properties.config.description": "Type-specific configuration payload. For type='process' a row only BINDS an existing process by its explicit id: action='create' with config.reference_only=true and config.component_id, or a top-level component_id under conflict_policy='reuse'. Any other process row — a process_kind / process_type selector, flow_sequence, xml or any other body field, an update, or a name without an id — is refused with PROCESS_COMPONENT_AUTHORING_UNIT_REQUIRED before any write; a process body is authored as a canonical unit in 'processes' (or authoring_request intent_kind='process_ir'). Use manage_component for an explicit raw process XML escape hatch.",
@@ -11889,7 +11890,7 @@
       },
       "producer": "meta_tools.get_schema_template_action(...)",
       "selector": "schema_name=AuthoringCompileResultV1",
-      "sha256": "bd11dd37c558db5d6964b577a933ce232c087eb0e63606a3147f5f67e1d68a7b",
+      "sha256": "3540ac8c66e02a536141645e55fd027d0fbff85daeee26f1dcfd5bd289862046",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "_success": true,
@@ -13128,6 +13129,7 @@
                 "left": {
                   "discriminator": {
                     "mapping": {
+                      "process": "#/$defs/ProcessOperandV1",
                       "static": "#/$defs/StaticOperandV1",
                       "track": "#/$defs/TrackOperandV1"
                     },
@@ -13139,6 +13141,9 @@
                     },
                     {
                       "$ref": "#/$defs/StaticOperandV1"
+                    },
+                    {
+                      "$ref": "#/$defs/ProcessOperandV1"
                     }
                   ],
                   "title": "Left"
@@ -13146,6 +13151,7 @@
                 "right": {
                   "discriminator": {
                     "mapping": {
+                      "process": "#/$defs/ProcessOperandV1",
                       "static": "#/$defs/StaticOperandV1",
                       "track": "#/$defs/TrackOperandV1"
                     },
@@ -13157,6 +13163,9 @@
                     },
                     {
                       "$ref": "#/$defs/StaticOperandV1"
+                    },
+                    {
+                      "$ref": "#/$defs/ProcessOperandV1"
                     }
                   ],
                   "title": "Right"
@@ -15576,6 +15585,40 @@
                 "body"
               ],
               "title": "ProcessIRV1",
+              "type": "object"
+            },
+            "ProcessOperandV1": {
+              "additionalProperties": false,
+              "description": "A Decision operand read from a dynamic PROCESS property (#197).\n\n``name`` is the BARE property name — the same rule as ``set_dpp.name``: no\nwire prefix, no whitespace. It is emitted as the platform's process-parameter\nform, the only form under which a Decision resolves a process property.\n``default_value`` is the value compared when the property is unset; when it\nis omitted the empty default is emitted. Like every Decision operand the read\nis non-strict: a property nothing writes compares as its default.",
+              "properties": {
+                "default_value": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Default Value"
+                },
+                "name": {
+                  "minLength": 1,
+                  "title": "Name",
+                  "type": "string"
+                },
+                "value_type": {
+                  "const": "process",
+                  "title": "Value Type",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value_type",
+                "name"
+              ],
+              "title": "ProcessOperandV1",
               "type": "object"
             },
             "ProcessOverrideFieldV1": {
@@ -17383,12 +17426,12 @@
         "raw_xml_exposed": false,
         "read_only": true,
         "revision_binding": {
-          "capability_revision": "sha256:a2b0215439230d8d356eebdb56847073fde899c03bb9525ea87d5eeced5d3b30",
-          "compiler_revision": "sha256:df461a73cddfc55f7598c9d5519b7c86c691819e3eb6e5a36c74acdfae72ec7d",
+          "capability_revision": "sha256:344cd68dec3b0e6980135b20e2939da86b779d716d04792edfc0534b646e5745",
+          "compiler_revision": "sha256:b25034c8d73aa963009a19d811c234c033c156542139f5e8c0c836ec43686342",
           "contract_version": "2",
-          "schema_revision": "sha256:fccc6886dfef093ef801d318ff269144da563526a91cc1cf9a9fddac5e4fb3b7"
+          "schema_revision": "sha256:75f81dd2536f6a256592dafb912bc2ce673ff23b59b272cc9c5e59a53e543d83"
         },
-        "schema_hash": "sha256:0afa86f7af059f7b8ac2968e6988fc8b87a4d83982acf7f32278940d33848d72",
+        "schema_hash": "sha256:d19baa3b3759640dfe8f7aff48850bc0ff1799e45241ef00d94858d71fbf3645",
         "schema_name": "AuthoringCompileResultV1",
         "schema_version": "2",
         "surface": "MCP authoring contract (issue #146 M12.11)"
@@ -17397,7 +17440,7 @@
     },
     {
       "artifact_id": "SS-SCHEMA-TEMPLATES:schema_name=AuthoringPlanResultV1",
-      "canonical_length": 128661,
+      "canonical_length": 129706,
       "legacy_excerpt": {
         "json_schema.$defs.CanonicalIntegrationPreviewV1.properties.processes.description": "Issue #153 M12.15 — canonical process roots authored as ProcessIR. Each entry is one ProcessAuthoringUnitV1: exactly one ProcessComponentEnvelopeV1 plus exactly one ProcessIRV1 root. These are compiled by the canonical chain and materialized by the neutral ProcessComponentMaterializer — they resolve NO legacy process_kind. 'components' remains the home of supporting components and of reference-only existing processes. 'components' and 'processes' share ONE key namespace: a key used by a component and by a process envelope is a duplicate, and all four depends_on directions (component->component, component->process, process->component, process->process) enter one topological order with one cycle check. A TUPLE, per the plan's field type: pydantic coerces list input, so the wire shape is an ordinary JSON array and no caller sends anything different — but unlike this model's legacy List siblings, mutating the collection itself is unrepresentable. Per-element immutability lives on the frozen ProcessAuthoringUnitV1 entries.",
         "json_schema.$defs.IntegrationComponentSpec.properties.config.description": "Type-specific configuration payload. For type='process' a row only BINDS an existing process by its explicit id: action='create' with config.reference_only=true and config.component_id, or a top-level component_id under conflict_policy='reuse'. Any other process row — a process_kind / process_type selector, flow_sequence, xml or any other body field, an update, or a name without an id — is refused with PROCESS_COMPONENT_AUTHORING_UNIT_REQUIRED before any write; a process body is authored as a canonical unit in 'processes' (or authoring_request intent_kind='process_ir'). Use manage_component for an explicit raw process XML escape hatch.",
@@ -17405,7 +17448,7 @@
       },
       "producer": "meta_tools.get_schema_template_action(...)",
       "selector": "schema_name=AuthoringPlanResultV1",
-      "sha256": "35f96ab91377462621bd552541ee41805957a0a9a4771e7470c1e2a22d02f38b",
+      "sha256": "cbf99e2d056bbfcd2696bd76a8dba23e5331169a6555a806e732c0f7e4c8184f",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "_success": true,
@@ -18595,6 +18638,7 @@
                 "left": {
                   "discriminator": {
                     "mapping": {
+                      "process": "#/$defs/ProcessOperandV1",
                       "static": "#/$defs/StaticOperandV1",
                       "track": "#/$defs/TrackOperandV1"
                     },
@@ -18606,6 +18650,9 @@
                     },
                     {
                       "$ref": "#/$defs/StaticOperandV1"
+                    },
+                    {
+                      "$ref": "#/$defs/ProcessOperandV1"
                     }
                   ],
                   "title": "Left"
@@ -18613,6 +18660,7 @@
                 "right": {
                   "discriminator": {
                     "mapping": {
+                      "process": "#/$defs/ProcessOperandV1",
                       "static": "#/$defs/StaticOperandV1",
                       "track": "#/$defs/TrackOperandV1"
                     },
@@ -18624,6 +18672,9 @@
                     },
                     {
                       "$ref": "#/$defs/StaticOperandV1"
+                    },
+                    {
+                      "$ref": "#/$defs/ProcessOperandV1"
                     }
                   ],
                   "title": "Right"
@@ -21045,6 +21096,40 @@
               "title": "ProcessIRV1",
               "type": "object"
             },
+            "ProcessOperandV1": {
+              "additionalProperties": false,
+              "description": "A Decision operand read from a dynamic PROCESS property (#197).\n\n``name`` is the BARE property name — the same rule as ``set_dpp.name``: no\nwire prefix, no whitespace. It is emitted as the platform's process-parameter\nform, the only form under which a Decision resolves a process property.\n``default_value`` is the value compared when the property is unset; when it\nis omitted the empty default is emitted. Like every Decision operand the read\nis non-strict: a property nothing writes compares as its default.",
+              "properties": {
+                "default_value": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Default Value"
+                },
+                "name": {
+                  "minLength": 1,
+                  "title": "Name",
+                  "type": "string"
+                },
+                "value_type": {
+                  "const": "process",
+                  "title": "Value Type",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value_type",
+                "name"
+              ],
+              "title": "ProcessOperandV1",
+              "type": "object"
+            },
             "ProcessOverrideFieldV1": {
               "additionalProperties": false,
               "description": "One overrideable connection field in a process extension declaration.",
@@ -22829,12 +22914,12 @@
         "raw_xml_exposed": false,
         "read_only": true,
         "revision_binding": {
-          "capability_revision": "sha256:a2b0215439230d8d356eebdb56847073fde899c03bb9525ea87d5eeced5d3b30",
-          "compiler_revision": "sha256:df461a73cddfc55f7598c9d5519b7c86c691819e3eb6e5a36c74acdfae72ec7d",
+          "capability_revision": "sha256:344cd68dec3b0e6980135b20e2939da86b779d716d04792edfc0534b646e5745",
+          "compiler_revision": "sha256:b25034c8d73aa963009a19d811c234c033c156542139f5e8c0c836ec43686342",
           "contract_version": "2",
-          "schema_revision": "sha256:fccc6886dfef093ef801d318ff269144da563526a91cc1cf9a9fddac5e4fb3b7"
+          "schema_revision": "sha256:75f81dd2536f6a256592dafb912bc2ce673ff23b59b272cc9c5e59a53e543d83"
         },
-        "schema_hash": "sha256:1c41f813f8bbb92100cbd8e3ff9205ed508da3ba41ae5c525401cee2b0f505cd",
+        "schema_hash": "sha256:03222cccc4b5d304c16c7662893e2c84829aaa98d7c3d2908ddf4522f5027471",
         "schema_name": "AuthoringPlanResultV1",
         "schema_version": "2",
         "surface": "MCP authoring contract (issue #146 M12.11)"
@@ -22843,7 +22928,7 @@
     },
     {
       "artifact_id": "SS-SCHEMA-TEMPLATES:schema_name=AuthoringRequestV1",
-      "canonical_length": 115152,
+      "canonical_length": 116197,
       "legacy_excerpt": {
         "json_schema.$defs.IntegrationComponentSpec.properties.config.description": "Type-specific configuration payload. For type='process' a row only BINDS an existing process by its explicit id: action='create' with config.reference_only=true and config.component_id, or a top-level component_id under conflict_policy='reuse'. Any other process row — a process_kind / process_type selector, flow_sequence, xml or any other body field, an update, or a name without an id — is refused with PROCESS_COMPONENT_AUTHORING_UNIT_REQUIRED before any write; a process body is authored as a canonical unit in 'processes' (or authoring_request intent_kind='process_ir'). Use manage_component for an explicit raw process XML escape hatch.",
         "json_schema.$defs.IntegrationSpecV1.properties.processes.description": "Issue #153 M12.15 — canonical process roots authored as ProcessIR. Each entry is one ProcessAuthoringUnitV1: exactly one ProcessComponentEnvelopeV1 plus exactly one ProcessIRV1 root. These are compiled by the canonical chain and materialized by the neutral ProcessComponentMaterializer — they resolve NO legacy process_kind. 'components' remains the home of supporting components and of reference-only existing processes. 'components' and 'processes' share ONE key namespace: a key used by a component and by a process envelope is a duplicate, and all four depends_on directions (component->component, component->process, process->component, process->process) enter one topological order with one cycle check. A TUPLE, per the plan's field type: pydantic coerces list input, so the wire shape is an ordinary JSON array and no caller sends anything different — but unlike this model's legacy List siblings, mutating the collection itself is unrepresentable. Per-element immutability lives on the frozen ProcessAuthoringUnitV1 entries.",
@@ -22851,7 +22936,7 @@
       },
       "producer": "meta_tools.get_schema_template_action(...)",
       "selector": "schema_name=AuthoringRequestV1",
-      "sha256": "cfc424af47bec1cba7d462ae532e09745468b7f452ca8e4a73f1f19fa6ae0cc5",
+      "sha256": "a234502007f3e0d8b96a92e188fd7949d0366fed084649b220c1c92e568bc255",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "_success": true,
@@ -23631,6 +23716,7 @@
                 "left": {
                   "discriminator": {
                     "mapping": {
+                      "process": "#/$defs/ProcessOperandV1",
                       "static": "#/$defs/StaticOperandV1",
                       "track": "#/$defs/TrackOperandV1"
                     },
@@ -23642,6 +23728,9 @@
                     },
                     {
                       "$ref": "#/$defs/StaticOperandV1"
+                    },
+                    {
+                      "$ref": "#/$defs/ProcessOperandV1"
                     }
                   ],
                   "title": "Left"
@@ -23649,6 +23738,7 @@
                 "right": {
                   "discriminator": {
                     "mapping": {
+                      "process": "#/$defs/ProcessOperandV1",
                       "static": "#/$defs/StaticOperandV1",
                       "track": "#/$defs/TrackOperandV1"
                     },
@@ -23660,6 +23750,9 @@
                     },
                     {
                       "$ref": "#/$defs/StaticOperandV1"
+                    },
+                    {
+                      "$ref": "#/$defs/ProcessOperandV1"
                     }
                   ],
                   "title": "Right"
@@ -25365,6 +25458,40 @@
               "title": "ProcessObjectV1",
               "type": "object"
             },
+            "ProcessOperandV1": {
+              "additionalProperties": false,
+              "description": "A Decision operand read from a dynamic PROCESS property (#197).\n\n``name`` is the BARE property name — the same rule as ``set_dpp.name``: no\nwire prefix, no whitespace. It is emitted as the platform's process-parameter\nform, the only form under which a Decision resolves a process property.\n``default_value`` is the value compared when the property is unset; when it\nis omitted the empty default is emitted. Like every Decision operand the read\nis non-strict: a property nothing writes compares as its default.",
+              "properties": {
+                "default_value": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Default Value"
+                },
+                "name": {
+                  "minLength": 1,
+                  "title": "Name",
+                  "type": "string"
+                },
+                "value_type": {
+                  "const": "process",
+                  "title": "Value Type",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value_type",
+                "name"
+              ],
+              "title": "ProcessOperandV1",
+              "type": "object"
+            },
             "ProcessOverrideFieldV1": {
               "additionalProperties": false,
               "description": "One overrideable connection field in a process extension declaration.",
@@ -27029,12 +27156,12 @@
         "raw_xml_exposed": false,
         "read_only": true,
         "revision_binding": {
-          "capability_revision": "sha256:a2b0215439230d8d356eebdb56847073fde899c03bb9525ea87d5eeced5d3b30",
-          "compiler_revision": "sha256:df461a73cddfc55f7598c9d5519b7c86c691819e3eb6e5a36c74acdfae72ec7d",
+          "capability_revision": "sha256:344cd68dec3b0e6980135b20e2939da86b779d716d04792edfc0534b646e5745",
+          "compiler_revision": "sha256:b25034c8d73aa963009a19d811c234c033c156542139f5e8c0c836ec43686342",
           "contract_version": "2",
-          "schema_revision": "sha256:fccc6886dfef093ef801d318ff269144da563526a91cc1cf9a9fddac5e4fb3b7"
+          "schema_revision": "sha256:75f81dd2536f6a256592dafb912bc2ce673ff23b59b272cc9c5e59a53e543d83"
         },
-        "schema_hash": "sha256:fee62e973e168d5382e742122a5171c16df21782f45fae00b677c64ad500c7e3",
+        "schema_hash": "sha256:9d6ce37aabc7c3f99ec1466bfbfff9597c9c62482e8fffdedef233a4a9a61a79",
         "schema_name": "AuthoringRequestV1",
         "schema_version": "2",
         "surface": "MCP authoring contract (issue #146 M12.11)"
@@ -27043,7 +27170,7 @@
     },
     {
       "artifact_id": "SS-SCHEMA-TEMPLATES:schema_name=IntegrationSpecV1",
-      "canonical_length": 81352,
+      "canonical_length": 82397,
       "legacy_excerpt": {
         "hint": "Prefer config.authoring_request: a recipe from list_integration_archetypes() → get_integration_archetype(...), or ProcessIR units (get_schema_template(schema_name='AuthoringRequestV1')). In this spec a process body is authored only as a typed unit in integration_spec.processes; a flat type='process' component may only bind an existing process, and a config.process_kind body is refused with PROCESS_COMPONENT_AUTHORING_UNIT_REQUIRED.",
         "json_schema.$defs.IntegrationComponentSpec.properties.config.description": "Type-specific configuration payload. For type='process' a row only BINDS an existing process by its explicit id: action='create' with config.reference_only=true and config.component_id, or a top-level component_id under conflict_policy='reuse'. Any other process row — a process_kind / process_type selector, flow_sequence, xml or any other body field, an update, or a name without an id — is refused with PROCESS_COMPONENT_AUTHORING_UNIT_REQUIRED before any write; a process body is authored as a canonical unit in 'processes' (or authoring_request intent_kind='process_ir'). Use manage_component for an explicit raw process XML escape hatch.",
@@ -27051,7 +27178,7 @@
       },
       "producer": "meta_tools.get_schema_template_action(...)",
       "selector": "schema_name=IntegrationSpecV1",
-      "sha256": "43a6423a70b847b3c86d498927fb74e661ec3e20b5a89355aa5ada7af4e1e8f8",
+      "sha256": "6bd90ffdad443670792c5dce120d43cca330beccdf631867add197bb5415b38a",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "_success": true,
@@ -27783,6 +27910,7 @@
                 "left": {
                   "discriminator": {
                     "mapping": {
+                      "process": "#/$defs/ProcessOperandV1",
                       "static": "#/$defs/StaticOperandV1",
                       "track": "#/$defs/TrackOperandV1"
                     },
@@ -27794,6 +27922,9 @@
                     },
                     {
                       "$ref": "#/$defs/StaticOperandV1"
+                    },
+                    {
+                      "$ref": "#/$defs/ProcessOperandV1"
                     }
                   ],
                   "title": "Left"
@@ -27801,6 +27932,7 @@
                 "right": {
                   "discriminator": {
                     "mapping": {
+                      "process": "#/$defs/ProcessOperandV1",
                       "static": "#/$defs/StaticOperandV1",
                       "track": "#/$defs/TrackOperandV1"
                     },
@@ -27812,6 +27944,9 @@
                     },
                     {
                       "$ref": "#/$defs/StaticOperandV1"
+                    },
+                    {
+                      "$ref": "#/$defs/ProcessOperandV1"
                     }
                   ],
                   "title": "Right"
@@ -28667,6 +28802,40 @@
                 "body"
               ],
               "title": "ProcessIRV1",
+              "type": "object"
+            },
+            "ProcessOperandV1": {
+              "additionalProperties": false,
+              "description": "A Decision operand read from a dynamic PROCESS property (#197).\n\n``name`` is the BARE property name — the same rule as ``set_dpp.name``: no\nwire prefix, no whitespace. It is emitted as the platform's process-parameter\nform, the only form under which a Decision resolves a process property.\n``default_value`` is the value compared when the property is unset; when it\nis omitted the empty default is emitted. Like every Decision operand the read\nis non-strict: a property nothing writes compares as its default.",
+              "properties": {
+                "default_value": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Default Value"
+                },
+                "name": {
+                  "minLength": 1,
+                  "title": "Name",
+                  "type": "string"
+                },
+                "value_type": {
+                  "const": "process",
+                  "title": "Value Type",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value_type",
+                "name"
+              ],
+              "title": "ProcessOperandV1",
               "type": "object"
             },
             "ProcessOverrideFieldV1": {
@@ -29854,7 +30023,7 @@
       },
       "producer": "meta_tools.get_schema_template_action(...)",
       "selector": "schema_name=authoring_workflow",
-      "sha256": "cc9cc79c3c829d0bd322e2905efceb2a9cc577db6574f4993b37e53d39e096e6",
+      "sha256": "78728369730c03753717553cc1e781bdeb7c0b96be6927500761ddf7f0821cee",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "_success": true,
@@ -29924,10 +30093,10 @@
         "raw_xml_exposed": false,
         "read_only": true,
         "revision_binding": {
-          "capability_revision": "sha256:a2b0215439230d8d356eebdb56847073fde899c03bb9525ea87d5eeced5d3b30",
-          "compiler_revision": "sha256:df461a73cddfc55f7598c9d5519b7c86c691819e3eb6e5a36c74acdfae72ec7d",
+          "capability_revision": "sha256:344cd68dec3b0e6980135b20e2939da86b779d716d04792edfc0534b646e5745",
+          "compiler_revision": "sha256:b25034c8d73aa963009a19d811c234c033c156542139f5e8c0c836ec43686342",
           "contract_version": "2",
-          "schema_revision": "sha256:fccc6886dfef093ef801d318ff269144da563526a91cc1cf9a9fddac5e4fb3b7"
+          "schema_revision": "sha256:75f81dd2536f6a256592dafb912bc2ce673ff23b59b272cc9c5e59a53e543d83"
         },
         "schema_name": "authoring_workflow",
         "surface": "MCP authoring workflow (issue #146 M12.11)",
@@ -33526,13 +33695,13 @@
     },
     {
       "artifact_id": "SS-SCHEMA-TEMPLATES:schema_name=recipe_contributions",
-      "canonical_length": 107232,
+      "canonical_length": 108277,
       "legacy_excerpt": {
         "authoring_note": "These are the ONLY values a registered recipe may return. They carry opaque references and closed enumerations — never configuration, credentials, headers, SQL, raw XML, executable code, JSON pointers, or caller-authored graph edges. Recipe output is validated exactly as direct ProcessIR/topology/component authoring and cannot be exempted."
       },
       "producer": "meta_tools.get_schema_template_action(...)",
       "selector": "schema_name=recipe_contributions",
-      "sha256": "c4fcb681577d9ecaf9f86e1ecc9ff8b7c4a93de4196034f3049f5ab3308d0496",
+      "sha256": "b601ec7459e4fc0a7e8915d462b7e6b39e8e16372f1112fd97e9ffc9f60f4a1f",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "_success": true,
@@ -34650,6 +34819,7 @@
                 "left": {
                   "discriminator": {
                     "mapping": {
+                      "process": "#/$defs/ProcessOperandV1",
                       "static": "#/$defs/StaticOperandV1",
                       "track": "#/$defs/TrackOperandV1"
                     },
@@ -34661,6 +34831,9 @@
                     },
                     {
                       "$ref": "#/$defs/StaticOperandV1"
+                    },
+                    {
+                      "$ref": "#/$defs/ProcessOperandV1"
                     }
                   ],
                   "title": "Left"
@@ -34668,6 +34841,7 @@
                 "right": {
                   "discriminator": {
                     "mapping": {
+                      "process": "#/$defs/ProcessOperandV1",
                       "static": "#/$defs/StaticOperandV1",
                       "track": "#/$defs/TrackOperandV1"
                     },
@@ -34679,6 +34853,9 @@
                     },
                     {
                       "$ref": "#/$defs/StaticOperandV1"
+                    },
+                    {
+                      "$ref": "#/$defs/ProcessOperandV1"
                     }
                   ],
                   "title": "Right"
@@ -35836,6 +36013,40 @@
                 "component_ref"
               ],
               "title": "ProcessObjectV1",
+              "type": "object"
+            },
+            "ProcessOperandV1": {
+              "additionalProperties": false,
+              "description": "A Decision operand read from a dynamic PROCESS property (#197).\n\n``name`` is the BARE property name — the same rule as ``set_dpp.name``: no\nwire prefix, no whitespace. It is emitted as the platform's process-parameter\nform, the only form under which a Decision resolves a process property.\n``default_value`` is the value compared when the property is unset; when it\nis omitted the empty default is emitted. Like every Decision operand the read\nis non-strict: a property nothing writes compares as its default.",
+              "properties": {
+                "default_value": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Default Value"
+                },
+                "name": {
+                  "minLength": 1,
+                  "title": "Name",
+                  "type": "string"
+                },
+                "value_type": {
+                  "const": "process",
+                  "title": "Value Type",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value_type",
+                "name"
+              ],
+              "title": "ProcessOperandV1",
               "type": "object"
             },
             "ProcessOverrideFieldV1": {
@@ -37473,7 +37684,7 @@
       "canonical_length": 6420,
       "producer": "meta_tools.get_schema_template_action(...)",
       "selector": "schema_name=recipe_registry",
-      "sha256": "7684667c1add685b9a94c065ec1ef197b19448867e6be2775e8dd975ed9fc274",
+      "sha256": "3fa88b682326a9485712087068e19d875238a6cd249a56560c30df511b5c4040",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "_success": true,
@@ -37580,7 +37791,7 @@
             "connector_call": "db22fa403317f9d57a6601c6ce38724b40760184f43b3def973c228f7e2cf07f",
             "process_body": "051a8ea0d5d10d3503419b112bd2ff97f05349fa259295acc5d115923ec9e162",
             "process_emitter": "a81ae130fa018c7edd65378be8d07225b95ee2f7601354bbdbf3adcbf952bd7c",
-            "process_ir": "f0850ceb28cb01b4b41294d7e4bbf4d64c9982d392808ddd5609eaabfde4e00a",
+            "process_ir": "9d47a6d993d13eef32f51ae5f5342fda24cf4b64289795461e13b0e1dcfef045",
             "system_topology": "1"
           },
           "entries": [
@@ -37703,7 +37914,7 @@
       "legacy_excerpt": {},
       "producer": "meta_tools.get_schema_template_action(...) [all axes]",
       "selector": "walked_surface_digest",
-      "sha256": "8dfccabeadfa008a1ece7250b14bb88c2828c93102436d5f1bc7b33edfd8d586",
+      "sha256": "d28e86df78102865d08067f9b14c85da94f0d50def7c4ab81612bda1ce37d28e",
       "surface_class": "SS-SCHEMA-TEMPLATES",
       "value": {
         "resource_type=component": "55ba0a46f10742a5bfa269767c7ba040532f5d7900c7e56953f8e57469ceecf3",
@@ -37982,20 +38193,20 @@
         "resource_type=trading_partner|operation=update|standard=rosettanet": "83537ac74be6088a4607997d0e200d76ec7c6367c900aa9923e823d610dd27e1",
         "resource_type=trading_partner|operation=update|standard=tradacoms": "83537ac74be6088a4607997d0e200d76ec7c6367c900aa9923e823d610dd27e1",
         "resource_type=trading_partner|operation=update|standard=x12": "83537ac74be6088a4607997d0e200d76ec7c6367c900aa9923e823d610dd27e1",
-        "schema_name=AuthoringBuildProvenanceV1": "8d52e308be0e0cb01603ae18a4f00277b47f764d4f6c1ddf0ff978dfac581f02",
-        "schema_name=AuthoringCompileResultV1": "bd11dd37c558db5d6964b577a933ce232c087eb0e63606a3147f5f67e1d68a7b",
-        "schema_name=AuthoringPlanResultV1": "35f96ab91377462621bd552541ee41805957a0a9a4771e7470c1e2a22d02f38b",
-        "schema_name=AuthoringRequestV1": "cfc424af47bec1cba7d462ae532e09745468b7f452ca8e4a73f1f19fa6ae0cc5",
-        "schema_name=AuthoringRevisionBindingV1": "2556e1ab73e5f6ab2e2dbd6677dc93e16d3180879905ea5a0e6e7dc307624d6f",
-        "schema_name=DerivedFlowRowV1": "560198be49ef193d36e0a43f8beef6f3bc240f515113e6ab2b2836671eacb08c",
-        "schema_name=IntegrationSpecV1": "43a6423a70b847b3c86d498927fb74e661ec3e20b5a89355aa5ada7af4e1e8f8",
-        "schema_name=ProcessIRV1": "d639fb69bd9feeaf44132d7acd72801631a3e5935613607665e6a4b8d44ec90d",
-        "schema_name=RecordedIntentV1": "d7955e45bdb86849568e1f8f2c6e950a9877f58bda2b5c42015fd721915ec839",
-        "schema_name=SystemTopologySpecV1": "649a7d905a73cb39dd80b6aabc0ae3345691ca08005485bfc4d71c76e04f152e",
-        "schema_name=WatermarkDeclarationV1": "da41f4663299b91541377cfd07a6e7f44c025f01307ac20a25ed90b8562023b0",
+        "schema_name=AuthoringBuildProvenanceV1": "02754f27cd0121fcbf9bf3c9d7841161288641389ecd08bfd7e4b04bc0cb2f99",
+        "schema_name=AuthoringCompileResultV1": "3540ac8c66e02a536141645e55fd027d0fbff85daeee26f1dcfd5bd289862046",
+        "schema_name=AuthoringPlanResultV1": "cbf99e2d056bbfcd2696bd76a8dba23e5331169a6555a806e732c0f7e4c8184f",
+        "schema_name=AuthoringRequestV1": "a234502007f3e0d8b96a92e188fd7949d0366fed084649b220c1c92e568bc255",
+        "schema_name=AuthoringRevisionBindingV1": "64b4dd3d3fe115228b6ab36191ee89d6ff3a8652bb24fbfe2144223a09bbd03a",
+        "schema_name=DerivedFlowRowV1": "da0b34d080c508350e86229249cd48c484605c60e96d93756f856bfacbe664a2",
+        "schema_name=IntegrationSpecV1": "6bd90ffdad443670792c5dce120d43cca330beccdf631867add197bb5415b38a",
+        "schema_name=ProcessIRV1": "b452226d6563d90cad1ab38e05768d1a4d133c886b45769055fabf8718a1be2d",
+        "schema_name=RecordedIntentV1": "28af644d998b0954cdb2c915c632013d64d7a27390a800ee0819130e81ceb81a",
+        "schema_name=SystemTopologySpecV1": "1d96fd164c90a8679e92d6294b3c528864bbd1a72b15d3b1efcf3099a15e22b1",
+        "schema_name=WatermarkDeclarationV1": "63f09d9a36b7084aacf7ba2bedb65033b9280c22c4be92a46ca320ff994b0ed2",
         "schema_name=account_governance": "d0773b315a5b59bad4bbb0021a2468e5cb4d3a85c4dbac216a887f0194a2ecdc",
         "schema_name=api_service": "c7be12ec5b2c503bd54088bd2c7b00adfa435e3f3fc9610bae0b91117657911b",
-        "schema_name=authoring_workflow": "cc9cc79c3c829d0bd322e2905efceb2a9cc577db6574f4993b37e53d39e096e6",
+        "schema_name=authoring_workflow": "78728369730c03753717553cc1e781bdeb7c0b96be6927500761ddf7f0821cee",
         "schema_name=cache_property_authoring": "484017df545d247be99c71ef4be4edf8d47013e565a6e05119c357699229ed6f",
         "schema_name=design_doctrine": "458e7385ec9ad21c5d8f1d319a1db3252c9c1e017640967bfdc9714c38bb38b5",
         "schema_name=design_pattern:api_pagination_contract": "77ea438ede0b16d9e37650f116d9f9e57ad753929ec52c475cd7e9d6b6818806",
@@ -38057,7 +38268,7 @@
         "schema_name=governance_pattern:support_folder_isolation_and_privacy": "4f0b206e14ad2f2272b03dfc8c9575dbcc3d454d28894a42602a9cca546de2ed",
         "schema_name=governance_pattern:tools_utilities_folder_non_integration": "50ddcf761e63e68f305271b4f079d8a7effd9b750726a8be784c2c52993c2cbc",
         "schema_name=governance_pattern:tracked_field_naming_generic_and_unique": "42ae3917d1ddb0f23a9dd0e9083a9106a3ed6c18bc06e740a1c07014830204d1",
-        "schema_name=process_ir_authoring": "74e540b50ee725d8ac7de031f0ca1a9a1ccbc31fa2a1961e00adb2cfa891b2d2",
+        "schema_name=process_ir_authoring": "5862a176b098d59b618f554712ee2f92028543cf6f94f9d3ded9ac1384415bbb",
         "schema_name=process_property": "43c9cf66e73fb39b6f1625d00a9a01f876005bfa94b34fb99cb14e0deebe699b",
         "schema_name=recipe:boomi.advisory.integration_design@1.0.0": "7c978ca705e7713418ba3c45a98384fac66b3b6e98c920089075d8edf973df19",
         "schema_name=recipe:boomi.archetype.api_to_database_sync@1.0.0": "29c778fac22e2e74aba38f0b883673cb8edba808882317356619f49c3292a381",
@@ -38067,11 +38278,11 @@
         "schema_name=recipe:boomi.archetype.stub_minimal@1.0.0": "3f8ca4543a3fb911367dcfdce43a1c71ce561b4f44cbb571ffdb13d21e1666c9",
         "schema_name=recipe:boomi.compose.db_rest_fanout@2.0.0": "e7edaad7e9104322c8781de9c51c34ca3bfd041c251d4e0fefa8bc0881179148",
         "schema_name=recipe:boomi.constraint.inbound_validate@1.0.0": "3902c7c26cadd2ad2bdd1d6f8b01862160f01ae945703c42bf89462594cae977",
-        "schema_name=recipe_contributions": "c4fcb681577d9ecaf9f86e1ecc9ff8b7c4a93de4196034f3049f5ab3308d0496",
-        "schema_name=recipe_registry": "7684667c1add685b9a94c065ec1ef197b19448867e6be2775e8dd975ed9fc274",
+        "schema_name=recipe_contributions": "b601ec7459e4fc0a7e8915d462b7e6b39e8e16372f1112fd97e9ffc9f60f4a1f",
+        "schema_name=recipe_registry": "3fa88b682326a9485712087068e19d875238a6cd249a56560c30df511b5c4040",
         "schema_name=script_dataprocess": "7726b3de17162d10d9b51aa5f05f26a168f12c562221121f6459ea70917c97cb",
         "schema_name=script_mapping": "165e78ea08d24f54221f6da5973cbe20c7747d1a37f9fde496a42876b594e029",
-        "schema_name=validation_report": "bcf2f531aabf2c885509ba8247770da941d02874d2dc1890fc7a87f371bded20",
+        "schema_name=validation_report": "85e0bb1ca22216c0bad44c935ddb4b8c3710270b778983a815dbae226cdfbd27",
         "schema_name=workflow:build_and_verify_http_listener": "ce9863e578d60efcfafa3e8f79bd2dc6a8e20e4f3e967016d44812711b574365",
         "schema_name=workflow:build_integration_from_description": "7cf51a3a226e6c3b7dabe58e14fbbcb95bb271e080138fbc2b2ea091bbe20584",
         "schema_name=workflow:compose_multi_target_integration": "5a8ba8f11cf7943ee16674b87afe4171ffb8ab9bddb5e8e423352ba84f8b3d15",

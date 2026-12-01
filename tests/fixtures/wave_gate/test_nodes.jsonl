@@ -1,4 +1,4 @@
-{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15407, "minimum_collected": 15407, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
+{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15499, "minimum_collected": 15499, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
 {"kind": "test", "id": "pytest-000001", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_get_returns_strict_schema_without_xml", "state": "active"}
 {"kind": "test", "id": "pytest-000002", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_list_includes_api_to_api_sync", "state": "active"}
 {"kind": "test", "id": "pytest-000003", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_schema_template_resolves", "state": "active"}
@@ -16394,3 +16394,95 @@
 {"kind": "test", "id": "pytest-016393", "node_id": "tests/test_process_ir_endpoint_admission.py::test_the_unreadable_remediation_for_a_syntax_error_names_the_parsers_failure[unbound_prefix]", "state": "active"}
 {"kind": "test", "id": "pytest-016394", "node_id": "tests/test_process_ir_endpoint_admission.py::test_the_unreadable_remediation_for_a_syntax_error_names_the_parsers_failure[mismatched_tag]", "state": "active"}
 {"kind": "test", "id": "pytest-016395", "node_id": "tests/test_process_ir_endpoint_admission.py::test_the_unreadable_remediation_for_a_syntax_error_names_the_parsers_failure[truncated]", "state": "active"}
+{"kind": "test", "id": "pytest-016396", "node_id": "tests/test_issue_197_process_decision.py::test_the_process_operand_emits_the_captured_bytes[capture0-DPP_QUERY_MORE]", "state": "active"}
+{"kind": "test", "id": "pytest-016397", "node_id": "tests/test_issue_197_process_decision.py::test_the_process_operand_emits_the_captured_bytes[capture1-DPP_COUNT_RESULT]", "state": "active"}
+{"kind": "test", "id": "pytest-016398", "node_id": "tests/test_issue_197_process_decision.py::test_the_process_operand_emits_the_captured_bytes[capture2-DPP_TEST_INSTALLATION]", "state": "active"}
+{"kind": "test", "id": "pytest-016399", "node_id": "tests/test_issue_197_process_decision.py::test_the_process_operand_renders_on_either_side", "state": "active"}
+{"kind": "test", "id": "pytest-016400", "node_id": "tests/test_issue_197_process_decision.py::test_a_supplied_default_is_emitted_and_escaped", "state": "active"}
+{"kind": "test", "id": "pytest-016401", "node_id": "tests/test_issue_197_process_decision.py::test_an_edge_padded_name_is_emitted_stripped", "state": "active"}
+{"kind": "test", "id": "pytest-016402", "node_id": "tests/test_issue_197_process_decision.py::test_the_shared_fragment_keeps_the_property_source_bytes", "state": "active"}
+{"kind": "test", "id": "pytest-016403", "node_id": "tests/test_issue_197_process_decision.py::test_parse_compile_and_direct_compile_emit_identical_bytes", "state": "active"}
+{"kind": "test", "id": "pytest-016404", "node_id": "tests/test_issue_197_process_decision.py::test_a_process_operand_name_must_be_bare[-PROCESS_IR_SCHEMA_INVALID]", "state": "active"}
+{"kind": "test", "id": "pytest-016405", "node_id": "tests/test_issue_197_process_decision.py::test_a_process_operand_name_must_be_bare[   -PROCESS_IR_SCHEMA_INVALID_CARDINALITY]", "state": "active"}
+{"kind": "test", "id": "pytest-016406", "node_id": "tests/test_issue_197_process_decision.py::test_a_process_operand_name_must_be_bare[A B-PROCESS_IR_SCHEMA_INVALID_CARDINALITY]", "state": "active"}
+{"kind": "test", "id": "pytest-016407", "node_id": "tests/test_issue_197_process_decision.py::test_a_process_operand_name_must_be_bare[process.K-PROCESS_IR_CAPABILITY_UNSUPPORTED]", "state": "active"}
+{"kind": "test", "id": "pytest-016408", "node_id": "tests/test_issue_197_process_decision.py::test_a_process_operand_name_must_be_bare[dynamicdocument.K-PROCESS_IR_CAPABILITY_UNSUPPORTED]", "state": "active"}
+{"kind": "test", "id": "pytest-016409", "node_id": "tests/test_issue_197_process_decision.py::test_a_process_operand_requires_a_name_and_forbids_extras", "state": "active"}
+{"kind": "test", "id": "pytest-016410", "node_id": "tests/test_issue_197_process_decision.py::test_the_refused_namespaces_are_the_measured_closed_set", "state": "active"}
+{"kind": "test", "id": "pytest-016411", "node_id": "tests/test_issue_197_process_decision.py::test_a_track_process_id_is_refused_at_the_parser[left-process.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016412", "node_id": "tests/test_issue_197_process_decision.py::test_a_track_process_id_is_refused_at_the_parser[left-  process.K  ]", "state": "active"}
+{"kind": "test", "id": "pytest-016413", "node_id": "tests/test_issue_197_process_decision.py::test_a_track_process_id_is_refused_at_the_parser[left-PROCESS.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016414", "node_id": "tests/test_issue_197_process_decision.py::test_a_track_process_id_is_refused_at_the_parser[left-Process.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016415", "node_id": "tests/test_issue_197_process_decision.py::test_a_track_process_id_is_refused_at_the_parser[left-dynamicprocess.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016416", "node_id": "tests/test_issue_197_process_decision.py::test_a_track_process_id_is_refused_at_the_parser[left-  dynamicprocess.K  ]", "state": "active"}
+{"kind": "test", "id": "pytest-016417", "node_id": "tests/test_issue_197_process_decision.py::test_a_track_process_id_is_refused_at_the_parser[left-DYNAMICPROCESS.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016418", "node_id": "tests/test_issue_197_process_decision.py::test_a_track_process_id_is_refused_at_the_parser[left-Dynamicprocess.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016419", "node_id": "tests/test_issue_197_process_decision.py::test_a_track_process_id_is_refused_at_the_parser[right-process.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016420", "node_id": "tests/test_issue_197_process_decision.py::test_a_track_process_id_is_refused_at_the_parser[right-  process.K  ]", "state": "active"}
+{"kind": "test", "id": "pytest-016421", "node_id": "tests/test_issue_197_process_decision.py::test_a_track_process_id_is_refused_at_the_parser[right-PROCESS.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016422", "node_id": "tests/test_issue_197_process_decision.py::test_a_track_process_id_is_refused_at_the_parser[right-Process.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016423", "node_id": "tests/test_issue_197_process_decision.py::test_a_track_process_id_is_refused_at_the_parser[right-dynamicprocess.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016424", "node_id": "tests/test_issue_197_process_decision.py::test_a_track_process_id_is_refused_at_the_parser[right-  dynamicprocess.K  ]", "state": "active"}
+{"kind": "test", "id": "pytest-016425", "node_id": "tests/test_issue_197_process_decision.py::test_a_track_process_id_is_refused_at_the_parser[right-DYNAMICPROCESS.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016426", "node_id": "tests/test_issue_197_process_decision.py::test_a_track_process_id_is_refused_at_the_parser[right-Dynamicprocess.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016427", "node_id": "tests/test_issue_197_process_decision.py::test_the_refusal_remediation_names_the_process_operand", "state": "active"}
+{"kind": "test", "id": "pytest-016428", "node_id": "tests/test_issue_197_process_decision.py::test_the_served_text_guard_fails_without_the_refusal_registration", "state": "active"}
+{"kind": "test", "id": "pytest-016429", "node_id": "tests/test_issue_197_process_decision.py::test_a_nested_track_process_id_is_refused_at_its_own_pointer", "state": "active"}
+{"kind": "test", "id": "pytest-016430", "node_id": "tests/test_issue_197_process_decision.py::test_other_track_ids_are_admitted[dynamicdocument.F]", "state": "active"}
+{"kind": "test", "id": "pytest-016431", "node_id": "tests/test_issue_197_process_decision.py::test_other_track_ids_are_admitted[meta.base.catcherrorsmessage]", "state": "active"}
+{"kind": "test", "id": "pytest-016432", "node_id": "tests/test_issue_197_process_decision.py::test_other_track_ids_are_admitted[processX.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016433", "node_id": "tests/test_issue_197_process_decision.py::test_other_track_ids_are_admitted[dynamicprocessX.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016434", "node_id": "tests/test_issue_197_process_decision.py::test_other_track_ids_are_admitted[xprocess.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016435", "node_id": "tests/test_issue_197_process_decision.py::test_other_track_ids_are_admitted[process]", "state": "active"}
+{"kind": "test", "id": "pytest-016436", "node_id": "tests/test_issue_197_process_decision.py::test_other_track_ids_are_admitted[K]", "state": "active"}
+{"kind": "test", "id": "pytest-016437", "node_id": "tests/test_issue_197_process_decision.py::test_other_track_ids_are_admitted[dynamicdocument.process.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016438", "node_id": "tests/test_issue_197_process_decision.py::test_a_blank_track_id_keeps_its_own_code_and_pointer", "state": "active"}
+{"kind": "test", "id": "pytest-016439", "node_id": "tests/test_issue_197_process_decision.py::test_direct_compilation_serves_the_parser_identity[left-process.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016440", "node_id": "tests/test_issue_197_process_decision.py::test_direct_compilation_serves_the_parser_identity[left-  process.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016441", "node_id": "tests/test_issue_197_process_decision.py::test_direct_compilation_serves_the_parser_identity[left-DynamicProcess.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016442", "node_id": "tests/test_issue_197_process_decision.py::test_direct_compilation_serves_the_parser_identity[right-process.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016443", "node_id": "tests/test_issue_197_process_decision.py::test_direct_compilation_serves_the_parser_identity[right-  process.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016444", "node_id": "tests/test_issue_197_process_decision.py::test_direct_compilation_serves_the_parser_identity[right-DynamicProcess.K]", "state": "active"}
+{"kind": "test", "id": "pytest-016445", "node_id": "tests/test_issue_197_process_decision.py::test_parse_and_compile_refuses_before_lowering", "state": "active"}
+{"kind": "test", "id": "pytest-016446", "node_id": "tests/test_issue_197_process_decision.py::test_the_refusal_predicate_reuses_the_one_prefix", "state": "active"}
+{"kind": "test", "id": "pytest-016447", "node_id": "tests/test_issue_197_process_decision.py::test_lowering_refuses_an_unknown_operand_kind", "state": "active"}
+{"kind": "test", "id": "pytest-016448", "node_id": "tests/test_issue_197_process_decision.py::test_the_render_carrier_refuses_an_unknown_operand_kind", "state": "active"}
+{"kind": "test", "id": "pytest-016449", "node_id": "tests/test_issue_197_process_decision.py::test_lineage_refuses_an_unknown_operand_kind", "state": "active"}
+{"kind": "test", "id": "pytest-016450", "node_id": "tests/test_issue_197_process_decision.py::test_the_reverse_codec_refuses_a_process_operand", "state": "active"}
+{"kind": "test", "id": "pytest-016451", "node_id": "tests/test_issue_197_process_decision.py::test_the_emitter_precondition_holds_a_hand_built_plan[operand0-decision track operand cannot read a process property]", "state": "active"}
+{"kind": "test", "id": "pytest-016452", "node_id": "tests/test_issue_197_process_decision.py::test_the_emitter_precondition_holds_a_hand_built_plan[operand1-decision process operand requires a bare property name]", "state": "active"}
+{"kind": "test", "id": "pytest-016453", "node_id": "tests/test_issue_197_process_decision.py::test_the_emitter_precondition_holds_a_hand_built_plan[operand2-decision process operand requires a bare property name]", "state": "active"}
+{"kind": "test", "id": "pytest-016454", "node_id": "tests/test_issue_197_process_decision.py::test_the_emitter_precondition_holds_a_hand_built_plan[operand3-decision operand has an unknown value_type]", "state": "active"}
+{"kind": "test", "id": "pytest-016455", "node_id": "tests/test_issue_197_process_decision.py::test_an_unwritten_property_is_admitted[extra0]", "state": "active"}
+{"kind": "test", "id": "pytest-016456", "node_id": "tests/test_issue_197_process_decision.py::test_an_unwritten_property_is_admitted[extra1]", "state": "active"}
+{"kind": "test", "id": "pytest-016457", "node_id": "tests/test_issue_197_process_decision.py::test_an_unwritten_property_is_admitted[extra2]", "state": "active"}
+{"kind": "test", "id": "pytest-016458", "node_id": "tests/test_issue_197_process_decision.py::test_a_writer_on_an_earlier_leg_is_visible", "state": "active"}
+{"kind": "test", "id": "pytest-016459", "node_id": "tests/test_issue_197_process_decision.py::test_a_writer_earlier_in_its_own_leg_is_visible", "state": "active"}
+{"kind": "test", "id": "pytest-016460", "node_id": "tests/test_issue_197_process_decision.py::test_an_invisible_writer_is_refused_without_a_default", "state": "active"}
+{"kind": "test", "id": "pytest-016461", "node_id": "tests/test_issue_197_process_decision.py::test_an_invisible_writer_is_tolerated_with_a_default", "state": "active"}
+{"kind": "test", "id": "pytest-016462", "node_id": "tests/test_issue_197_process_decision.py::test_a_track_operand_never_reads_a_process_property", "state": "active"}
+{"kind": "test", "id": "pytest-016463", "node_id": "tests/test_issue_197_process_decision.py::test_the_process_operand_reads_what_track_process_used_to_read", "state": "active"}
+{"kind": "test", "id": "pytest-016464", "node_id": "tests/test_issue_197_process_decision.py::test_the_later_leg_witness_fails_without_the_process_read", "state": "active"}
+{"kind": "test", "id": "pytest-016465", "node_id": "tests/test_issue_197_process_decision.py::test_the_cross_process_cells_keep_the_track_form_verdicts", "state": "active"}
+{"kind": "test", "id": "pytest-016466", "node_id": "tests/test_issue_197_process_decision.py::test_the_cross_process_cells_observe_the_process_read", "state": "active"}
+{"kind": "test", "id": "pytest-016467", "node_id": "tests/test_issue_197_process_decision.py::test_a_default_survives_xml_attribute_normalization[a\\nb]", "state": "active"}
+{"kind": "test", "id": "pytest-016468", "node_id": "tests/test_issue_197_process_decision.py::test_a_default_survives_xml_attribute_normalization[a\\tb]", "state": "active"}
+{"kind": "test", "id": "pytest-016469", "node_id": "tests/test_issue_197_process_decision.py::test_a_default_survives_xml_attribute_normalization[a\\rb]", "state": "active"}
+{"kind": "test", "id": "pytest-016470", "node_id": "tests/test_issue_197_process_decision.py::test_a_default_survives_xml_attribute_normalization[  lead\\n\\ttrail  ]", "state": "active"}
+{"kind": "test", "id": "pytest-016471", "node_id": "tests/test_issue_197_process_decision.py::test_a_default_survives_xml_attribute_normalization[x\\r\\ny]", "state": "active"}
+{"kind": "test", "id": "pytest-016472", "node_id": "tests/test_issue_197_process_decision.py::test_the_served_contract_does_not_promise_an_arm", "state": "active"}
+{"kind": "test", "id": "pytest-016473", "node_id": "tests/test_issue_197_process_decision.py::test_both_sides_of_a_comparison_survive_attribute_normalization[a\\nb]", "state": "active"}
+{"kind": "test", "id": "pytest-016474", "node_id": "tests/test_issue_197_process_decision.py::test_both_sides_of_a_comparison_survive_attribute_normalization[a\\tb]", "state": "active"}
+{"kind": "test", "id": "pytest-016475", "node_id": "tests/test_issue_197_process_decision.py::test_both_sides_of_a_comparison_survive_attribute_normalization[a\\rb]", "state": "active"}
+{"kind": "test", "id": "pytest-016476", "node_id": "tests/test_issue_197_process_decision.py::test_both_sides_of_a_comparison_survive_attribute_normalization[x\\r\\ny]", "state": "active"}
+{"kind": "test", "id": "pytest-016477", "node_id": "tests/test_issue_197_process_decision.py::test_every_property_source_value_survives_attribute_normalization[a\\nb]", "state": "active"}
+{"kind": "test", "id": "pytest-016478", "node_id": "tests/test_issue_197_process_decision.py::test_every_property_source_value_survives_attribute_normalization[a\\tb]", "state": "active"}
+{"kind": "test", "id": "pytest-016479", "node_id": "tests/test_issue_197_process_decision.py::test_every_property_source_value_survives_attribute_normalization[a\\rb]", "state": "active"}
+{"kind": "test", "id": "pytest-016480", "node_id": "tests/test_issue_197_process_decision.py::test_a_property_key_parses_alike_on_the_writer_and_the_reader[A\\tB]", "state": "active"}
+{"kind": "test", "id": "pytest-016481", "node_id": "tests/test_issue_197_process_decision.py::test_a_property_key_parses_alike_on_the_writer_and_the_reader[A\\nB]", "state": "active"}
+{"kind": "test", "id": "pytest-016482", "node_id": "tests/test_issue_197_process_decision.py::test_a_property_key_parses_alike_on_the_writer_and_the_reader[A\\rB]", "state": "active"}
+{"kind": "test", "id": "pytest-016483", "node_id": "tests/test_process_ir_authoring_contract_clean_room.py::test_a_track_process_operand_is_refused_with_a_repair_to_the_process_operand", "state": "active"}
+{"kind": "test", "id": "pytest-016484", "node_id": "tests/test_process_ir_flow_sequence_codec.py::test_the_forward_codec_inherits_the_track_process_refusal", "state": "active"}
+{"kind": "test", "id": "pytest-016485", "node_id": "tests/test_process_ir_flow_sequence_codec.py::test_the_reverse_codec_refuses_a_process_operand_as_unrepresentable", "state": "active"}
+{"kind": "test", "id": "pytest-016486", "node_id": "tests/test_process_ir_models.py::test_every_authored_model_forbids_extras[ProcessOperandV1]", "state": "active"}
+{"kind": "test", "id": "pytest-016487", "node_id": "tests/test_wave_gate_goldens.py::test_golden_manifest_row[golden-000090]", "state": "active"}
