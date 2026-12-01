@@ -4248,17 +4248,6 @@ _MESSAGES_DECISION_TRACK_PROCESS = (
     "property_id"
 )
 
-#: The served remediation, generated from the refused-namespace contract so the two
-#: cannot drift.
-_REMEDIATION_DECISION_TRACK_PROCESS = (
-    "Replace this track operand with a process operand (value_type='process'): set "
-    "name to the bare process property name and carry over default_value if one was "
-    "supplied. A track property_id in the "
-    + decision_track_refused_spellings()
-    + " namespace, in any letter case, never resolves at runtime. See "
-    "get_schema_template(schema_name='process_ir_authoring', "
-    "authoring_entry_id='capability.decision_process_operand')."
-)
 
 #: The one message a process-call placement refusal serves from this table: every prefix
 #: and root verdict supplies a message naming its own rule, so only lineage's hand-off check
@@ -4479,7 +4468,17 @@ _REMEDIATION = {
         "get_schema_template(schema_name='process_ir_authoring', "
         "node_kind='listener')."
     ),
-    PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED: _REMEDIATION_DECISION_TRACK_PROCESS,
+    # Generated from the refused-namespace contract (#197), written inside the table so the
+    # served-text census reads it as table text.
+    PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED: (
+        "Replace this track operand with a process operand (value_type='process'): set "
+        "name to the bare process property name and carry over default_value if one was "
+        "supplied. A track property_id in the "
+        + decision_track_refused_spellings()
+        + " namespace, in any letter case, never resolves at runtime. See "
+        "get_schema_template(schema_name='process_ir_authoring', "
+        "authoring_entry_id='capability.decision_process_operand')."
+    ),
 }
 
 _CUSTOM_ERROR_CODES = {
