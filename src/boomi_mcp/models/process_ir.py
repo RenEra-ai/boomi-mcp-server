@@ -176,6 +176,41 @@ def _find_secret_shaped_key(payload: Any, _path: Tuple[Any, ...] = ()) -> Option
     return None
 
 
+def _is_unencodable(text: str) -> bool:
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return True
+    return False
+
+
+def _find_unencodable_string(payload: Any, _path: Tuple[Any, ...] = ()) -> Optional[Tuple[Any, ...]]:
+    """Return the JSON path of the first string no UTF-8 document can carry, or None.
+
+    A lone surrogate is a Python ``str`` but not Unicode text: every consumer of
+    a parsed document — the canonical hash, the revision binding, the emitted
+    XML — encodes it and fails. So the parser, the one authority on what a
+    document may hold, refuses it at its own pointer, in every field and key at
+    once. A bad KEY is reported at the object holding it, since the key itself
+    cannot appear in a pointer the caller can read.
+    """
+    if isinstance(payload, str):
+        return _path if _is_unencodable(payload) else None
+    if isinstance(payload, dict):
+        for key, value in payload.items():
+            if isinstance(key, str) and _is_unencodable(key):
+                return _path
+            found = _find_unencodable_string(value, _path + (key,))
+            if found is not None:
+                return found
+    elif isinstance(payload, list):
+        for i, item in enumerate(payload):
+            found = _find_unencodable_string(item, _path + (i,))
+            if found is not None:
+                return found
+    return None
+
+
 # ---------------------------------------------------------------------------
 # Diagnostics
 # ---------------------------------------------------------------------------
@@ -4963,6 +4998,12 @@ def parse_process_ir_v1(payload: Any) -> ProcessIRV1:
     if payload.get("version") != PROCESS_IR_VERSION:
         raise ProcessIRValidationError(
             [_diagnostic(PROCESS_IR_SCHEMA_VERSION_UNSUPPORTED, ("version",))]
+        )
+
+    unencodable_path = _find_unencodable_string(payload)
+    if unencodable_path is not None:
+        raise ProcessIRValidationError(
+            [_diagnostic(PROCESS_IR_SCHEMA_INVALID, unencodable_path)]
         )
 
     try:

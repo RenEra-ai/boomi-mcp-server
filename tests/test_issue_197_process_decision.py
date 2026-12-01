@@ -47,6 +47,7 @@ from boomi_mcp.errors import (  # noqa: E402
 )
 from boomi_mcp.models import _process_ir_compat as compat  # noqa: E402
 from boomi_mcp.models.process_ir import (  # noqa: E402
+    ProcessIRV1,
     ProcessIRValidationError,
     ProcessOperandV1,
     TrackOperandV1,
@@ -676,22 +677,46 @@ def test_a_malformed_operand_in_a_plan_is_refused_by_the_public_emitter(update):
     ]
 
 
-@pytest.mark.parametrize("raw", ["\ud800", "ab\udfffcd"])
-def test_a_lone_surrogate_in_a_process_default_fails_with_the_xml_code(raw):
-    """A value no XML document can carry fails the encode before it fails the parse;
-    it must surface as the compiler's XML code, never a raw UnicodeEncodeError."""
-    doc = _doc(_decision({"value_type": "process", "name": "K", "default_value": raw}))
-    with pytest.raises(ProcessIRCompileError) as excinfo:
-        _emit(doc)
-    assert [(d.code, d.path) for d in excinfo.value.diagnostics] == [
-        (PROCESS_IR_COMPILE_XML_INVALID, "")
-    ]
+@pytest.mark.parametrize(
+    "operand, pointer",
+    [
+        ({"value_type": "process", "name": "K", "default_value": "\ud800"},
+         "/body/steps/0/left/default_value"),
+        ({"value_type": "process", "name": "K", "default_value": "ab\udfffcd"},
+         "/body/steps/0/left/default_value"),
+        ({"value_type": "static", "static_value": "\ud800"}, "/body/steps/0/left/static_value"),
+        ({"value_type": "track", "property_id": "dynamicdocument.K", "default_value": "\ud800"},
+         "/body/steps/0/left/default_value"),
+        ({"value_type": "static", "static_value": "x", "\udc00": "y"}, "/body/steps/0/left"),
+    ],
+    ids=["process-default", "process-default-inner", "static", "track-default", "key"],
+)
+def test_a_lone_surrogate_is_refused_by_the_parser_at_its_pointer(operand, pointer):
+    """A lone surrogate is a ``str`` but no document can carry it: the canonical hash,
+    the revision binding and the emitted XML all encode it and fail. The parser refuses
+    it at its own pointer (a bad KEY at the object holding it), and direct compilation
+    serves the same code and pointer."""
+    doc = _doc(_decision(operand))
+    assert _parse_error(doc) == [(PROCESS_IR_SCHEMA_INVALID, pointer)]
+    # Direct compilation re-parses (#178): a model built without the parser (pydantic
+    # alone admits the surrogate here) gets the same verdict.
+    if "\udc00" not in operand:
+        model = ProcessIRV1.model_validate(doc)
+        with pytest.raises(ProcessIRCompileError) as excinfo:
+            compile_process_ir_v1(model, SymbolTableV1())
+        assert [(d.code, d.path) for d in excinfo.value.diagnostics] == [
+            (PROCESS_IR_SCHEMA_INVALID, pointer)
+        ]
 
 
-def test_a_lone_surrogate_in_a_static_operand_fails_with_the_xml_code():
-    doc = _doc(_decision({"value_type": "static", "static_value": "\ud800"}))
+def test_a_lone_surrogate_in_a_hand_built_plan_fails_with_the_xml_code():
+    """A plan that never passed the parser can still carry one; emission refuses it with
+    the compiler's XML code, never a raw UnicodeEncodeError."""
+    plan, symbols = _plan_with_decision_input(
+        left=ProcessOperandV1.model_construct(value_type="process", name="K", default_value="\ud800")
+    )
     with pytest.raises(ProcessIRCompileError) as excinfo:
-        _emit(doc)
+        emit_process(plan, symbols)
     assert [(d.code, d.path) for d in excinfo.value.diagnostics] == [
         (PROCESS_IR_COMPILE_XML_INVALID, "")
     ]
