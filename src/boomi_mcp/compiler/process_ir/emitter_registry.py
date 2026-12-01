@@ -1015,9 +1015,11 @@ def emit_process(
     process_xml = "<process xmlns=\"\"><shapes>" + "".join(parts) + "</shapes></process>"
 
     # Structural cross-check: parse-back, shape count/name/type agree with the plan.
+    # A value no XML document can carry (a lone surrogate, say) fails the encode
+    # before it fails the parse; either way the emitted bytes are not a document.
     try:
         root = ET.fromstring(process_xml)
-    except ET.ParseError:
+    except (ET.ParseError, UnicodeEncodeError):
         raise ProcessIRCompileError(
             [diagnostic(PROCESS_IR_COMPILE_XML_INVALID, "xml_emission", "")]
         ) from None

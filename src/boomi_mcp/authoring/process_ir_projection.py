@@ -1593,8 +1593,9 @@ _CAPABILITY_SUMMARIES: Mapping[str, str] = {
         "when the property is unset, and the empty default is used when it is "
         "omitted. A track operand cannot read a process property: a property_id in "
         "the " + decision_track_refused_spellings() + " namespace, in any letter "
-        "case, is refused, because the runtime does not resolve that read: it "
-        "compares as an empty value whatever the property holds."
+        "case, is refused, because the runtime does not resolve that read, so the "
+        "Decision never compares the property's value (measured without a "
+        "default_value: it compared as an empty value)."
     ),
 }
 

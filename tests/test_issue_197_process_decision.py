@@ -34,7 +34,12 @@ from boomi_mcp.compiler.process_ir.pipeline import (  # noqa: E402
     parse_and_compile_process_ir_v1,
 )
 from boomi_mcp.compiler.process_ir.semantic_validation import lineage  # noqa: E402
+from boomi_mcp.compiler.process_ir.semantic_validation.validation_policy import (  # noqa: E402
+    lookup_policy,
+)
 from boomi_mcp.errors import (  # noqa: E402
+    PROCESS_IR_COMPILE_EMITTER_INPUT_INVALID,
+    PROCESS_IR_COMPILE_XML_INVALID,
     PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED,
     PROCESS_IR_CAPABILITY_UNSUPPORTED,
     PROCESS_IR_SCHEMA_INVALID,
@@ -157,6 +162,39 @@ def test_an_edge_padded_name_is_emitted_stripped():
     wire form and the lineage key both use the stripped name."""
     xml = _emit(_doc(_decision({"value_type": "process", "name": "  K  "})))
     assert 'processproperty="K"' in _decisionvalues(xml)[0]
+
+
+#: Every markup character, in a NAME the bare-name rule admits (no whitespace, no wire
+#: prefix): the identifier is escaped like every other writer of the same key (CDX-197-6).
+_MARKUP_NAME = "a<b>&\"'c"
+
+
+def test_markup_in_the_process_operand_name_round_trips_exactly():
+    xml = _emit(_doc(_decision({"value_type": "process", "name": _MARKUP_NAME})))
+    left = _decisionvalues(xml)[0]
+    assert left == (
+        '<decisionvalue valueType="process"><processparameter '
+        'processproperty="a&lt;b&gt;&amp;&quot;&apos;c" '
+        'processpropertydefaultvalue=""/></decisionvalue>'
+    )
+    # The whole process document parses, and the attribute value is the authored name.
+    ET.fromstring(xml)
+    assert ET.fromstring(left).find("processparameter").attrib["processproperty"] == _MARKUP_NAME
+
+
+@pytest.mark.parametrize("name", [" K ", "\tK\n", "  K"])
+def test_an_edge_padded_process_name_is_admitted_and_emitted_stripped(name):
+    xml = _emit(_doc(_decision({"value_type": "process", "name": name})))
+    element = ET.fromstring(_decisionvalues(xml)[0]).find("processparameter")
+    assert element.attrib["processproperty"] == "K"
+    assert 'processproperty="K"' in xml
+
+
+@pytest.mark.parametrize("name", ["A B", "A\tB", "A\nB", "A\u00a0B"])
+def test_an_interior_whitespace_process_name_is_refused_at_the_parser(name):
+    assert _parse_error(_doc(_decision({"value_type": "process", "name": name}))) == [
+        (PROCESS_IR_SCHEMA_INVALID_CARDINALITY, "/body/steps/0/left/name")
+    ]
 
 
 def test_the_shared_fragment_keeps_the_property_source_bytes():
@@ -369,6 +407,145 @@ def test_parse_and_compile_refuses_before_lowering():
     ]
 
 
+def _at(model, pointer):
+    """The sub-model a JSON pointer addresses in a parsed ProcessIRV1."""
+    node = model
+    for token in [t for t in pointer.split("/") if t]:
+        node = node[int(token)] if token.isdigit() else getattr(node, token)
+    return node
+
+
+def _in_branch_leg(decision):
+    return _doc(
+        {
+            "kind": "branch",
+            "legs": [
+                {"steps": [{"kind": "message", "text": "m"}], "terminal": {"kind": "stop"}},
+                {"steps": [], "terminal": decision},
+            ],
+        }
+    )
+
+
+def _in_true_arm(decision):
+    outer = _decision(dict(_STATIC_TRUE))
+    outer["true_arm"] = {"steps": [], "terminal": decision}
+    return _doc(outer)
+
+
+def _in_false_arm(decision):
+    outer = _decision(dict(_STATIC_TRUE))
+    outer["false_arm"] = {"steps": [], "terminal": decision}
+    return _doc(outer)
+
+
+#: placement -> (document builder around the Decision under test, pointer of that Decision)
+_PLACEMENTS = {
+    "root": (_doc, "/body/steps/0"),
+    "branch_leg_terminal": (_in_branch_leg, "/body/steps/0/legs/1/terminal"),
+    "true_arm_terminal": (_in_true_arm, "/body/steps/0/true_arm/terminal"),
+    "false_arm_terminal": (_in_false_arm, "/body/steps/0/false_arm/terminal"),
+}
+
+
+@pytest.mark.parametrize("policy_name", [None, "flow_sequence", "wrapper_subprocess", "sync_pipeline"])
+@pytest.mark.parametrize("side", ["left", "right"])
+@pytest.mark.parametrize("placement", sorted(_PLACEMENTS))
+def test_the_parser_and_direct_compilation_agree_in_every_placement_and_policy(
+    placement, side, policy_name
+):
+    """The differential over placement x side x validation policy. A refused track
+    operand NESTED in a Branch leg or a Decision arm is refused at its own pointer by
+    the parser, and direct compilation of a mutated model returns the identical
+    (code, pointer) — under strict validation and under every legacy adapter policy
+    (a policy reclassifies post-lowering lineage findings only; it exempts nothing at
+    the grammar boundary). The expected pointer is spelled out, so a refusal that moved
+    to the parent Decision, or to another placement, fails."""
+    build, decision_pointer = _PLACEMENTS[placement]
+
+    def document(operand):
+        if side == "left":
+            return build(_decision(operand, dict(_STATIC_TRUE)))
+        return build(_decision(dict(_STATIC_TRUE), operand))
+
+    expected = [
+        (
+            PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED,
+            "{0}/{1}/property_id".format(decision_pointer, side),
+        )
+    ]
+    failing = {"value_type": "track", "property_id": "DynamicProcess.K"}
+    assert _parse_error(document(failing)) == expected
+
+    legal = parse_process_ir_v1(document({"value_type": "process", "name": "K"}))
+    setattr(
+        _at(legal, decision_pointer),
+        side,
+        TrackOperandV1.model_construct(value_type="track", property_id="DynamicProcess.K"),
+    )
+    policy = None
+    if policy_name is not None:
+        policy = lookup_policy(policy_name)
+        assert policy is not None, policy_name
+    with pytest.raises(ProcessIRCompileError) as compiled:
+        compile_process_ir_v1(legal, SymbolTableV1(), validation_policy=policy)
+    assert [(d.code, d.path) for d in compiled.value.diagnostics] == expected
+    assert [d.phase for d in compiled.value.diagnostics] == ["schema"]
+
+
+def test_the_flat_legacy_surface_serves_the_same_identity():
+    """The legacy flow_sequence surface: its forward codec forwards a track id into the
+    model, so the refusal is the parser's (code, canonical pointer) — identical to the
+    parser on the exported document and to direct compilation under the flow_sequence
+    policy. Its reverse codec has no process operand and refuses it as unrepresentable
+    with PROCESS_IR_SCHEMA_INVALID at the operand's own pointer."""
+    import json
+
+    import test_process_ir_flow_sequence_codec as codec
+
+    config = copy.deepcopy(codec.CASES["decision_branch_map"]["config"])
+    legal_ir = compat.legacy_flow_sequence_to_ir(config)
+    index = len(legal_ir.body.steps) - 1
+    assert legal_ir.body.steps[index].kind == "decision"
+    expected = [
+        (
+            PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED,
+            "/body/steps/{0}/left/property_id".format(index),
+        )
+    ]
+
+    flat = copy.deepcopy(config)
+    codec._decision_of(flat)["left"] = {"value_type": "track", "property_id": "process.K"}
+    with pytest.raises(ProcessIRValidationError) as forward:
+        compat.legacy_flow_sequence_to_ir(flat)
+    assert [(d.code, d.path) for d in forward.value.diagnostics] == expected
+
+    payload = json.loads(canonical_process_ir_json(legal_ir))
+    payload["body"]["steps"][index]["left"] = {"value_type": "track", "property_id": "process.K"}
+    assert _parse_error(payload) == expected
+
+    mutated = parse_process_ir_v1(json.loads(canonical_process_ir_json(legal_ir)))
+    mutated.body.steps[index].left = TrackOperandV1.model_construct(
+        value_type="track", property_id="process.K"
+    )
+    with pytest.raises(ProcessIRCompileError) as direct:
+        compile_process_ir_v1(
+            mutated, SymbolTableV1(), validation_policy=lookup_policy("flow_sequence")
+        )
+    assert [(d.code, d.path) for d in direct.value.diagnostics] == expected
+
+    # Reverse: the process operand has no flat spelling.
+    payload = json.loads(canonical_process_ir_json(legal_ir))
+    payload["body"]["steps"][index]["left"] = {"value_type": "process", "name": "K"}
+    with pytest.raises(ProcessIRValidationError) as reverse:
+        compat.ir_to_legacy_flow_sequence(
+            parse_process_ir_v1(payload), codec.build_context(with_fallback=True)
+        )
+    assert [(d.code, d.path) for d in reverse.value.diagnostics] == [
+        (PROCESS_IR_SCHEMA_INVALID, "/body/steps/{0}/left".format(index))
+    ]
+
+
 def test_the_refusal_predicate_reuses_the_one_prefix():
     assert DPP_PROPERTY_PREFIX == "process."
     assert is_decision_track_process_id(" process.K ")
@@ -455,6 +632,78 @@ def test_the_emitter_precondition_holds_a_hand_built_plan(operand, message):
         right = TrackOperandV1.model_construct(value_type="track", property_id="dynamicdocument.F")
 
     assert emitter_registry._pre_decision(_Input()) == message
+
+
+def _plan_with_decision_input(**update):
+    """The real plan of a one-Decision process with the Decision's emitter input rebuilt
+    around ``update`` (``model_copy`` skips validation: a hand-built plan that never
+    passed the parser), plus its symbols."""
+    symbols = SymbolTableV1()
+    doc = _doc(_decision({"value_type": "process", "name": "K"}))
+    _ir, _cfg, plan = parse_and_compile_process_ir_v1(doc, symbols)
+    (target,) = [n for n in plan.nodes if n.emitter_input.emitter_kind == "decision"]
+    changed = target.model_copy(update={"emitter_input": target.emitter_input.model_copy(update=update)})
+    nodes = tuple(changed if node is target else node for node in plan.nodes)
+    return plan.model_copy(update={"nodes": nodes}), symbols
+
+
+def test_the_unmutated_plan_emits_through_the_public_entry_point():
+    plan, symbols = _plan_with_decision_input()
+    assert 'processproperty="K"' in emit_process(plan, symbols).process_xml
+
+
+@pytest.mark.parametrize(
+    "update",
+    [
+        {"left": ProcessOperandV1.model_construct(value_type="process", name="A B")},
+        {"left": ProcessOperandV1.model_construct(value_type="process", name="process.K")},
+        {"left": ProcessOperandV1.model_construct(value_type="process", name=None)},
+        {"right": TrackOperandV1.model_construct(value_type="track", property_id="process.K")},
+        {"right": TrackOperandV1.model_construct(value_type="track", property_id="  ")},
+        {"left": _Unknown()},
+    ],
+    ids=["interior-space", "wire-prefix", "not-a-string", "track-process", "blank-track", "unknown-kind"],
+)
+def test_a_malformed_operand_in_a_plan_is_refused_by_the_public_emitter(update):
+    """The private precondition, reached the way a caller reaches it: ``emit_process``
+    over a plan whose Decision operand is malformed refuses the whole emission with
+    EMITTER_INPUT_INVALID at the Decision's own pointer and produces no XML."""
+    plan, symbols = _plan_with_decision_input(**update)
+    with pytest.raises(ProcessIRCompileError) as excinfo:
+        emit_process(plan, symbols)
+    assert [(d.code, d.path) for d in excinfo.value.diagnostics] == [
+        (PROCESS_IR_COMPILE_EMITTER_INPUT_INVALID, "/body/steps/0")
+    ]
+
+
+@pytest.mark.parametrize("raw", ["\ud800", "ab\udfffcd"])
+def test_a_lone_surrogate_in_a_process_default_fails_with_the_xml_code(raw):
+    """A value no XML document can carry fails the encode before it fails the parse;
+    it must surface as the compiler's XML code, never a raw UnicodeEncodeError."""
+    doc = _doc(_decision({"value_type": "process", "name": "K", "default_value": raw}))
+    with pytest.raises(ProcessIRCompileError) as excinfo:
+        _emit(doc)
+    assert [(d.code, d.path) for d in excinfo.value.diagnostics] == [
+        (PROCESS_IR_COMPILE_XML_INVALID, "")
+    ]
+
+
+def test_a_lone_surrogate_in_a_static_operand_fails_with_the_xml_code():
+    doc = _doc(_decision({"value_type": "static", "static_value": "\ud800"}))
+    with pytest.raises(ProcessIRCompileError) as excinfo:
+        _emit(doc)
+    assert [(d.code, d.path) for d in excinfo.value.diagnostics] == [
+        (PROCESS_IR_COMPILE_XML_INVALID, "")
+    ]
+
+
+def test_a_well_formed_astral_default_still_emits():
+    """Control for the two refusals above: only an unencodable value is refused, so a
+    character outside the BMP (a valid surrogate PAIR in UTF-16) round-trips."""
+    raw = "x\U0001F600y"
+    xml = _emit(_doc(_decision({"value_type": "process", "name": "K", "default_value": raw})))
+    element = ET.fromstring(_decisionvalues(xml)[0]).find("processparameter")
+    assert element.attrib["processpropertydefaultvalue"] == raw
 
 
 # ---------------------------------------------------------------------------
@@ -569,8 +818,8 @@ def test_the_later_leg_witness_fails_without_the_process_read(monkeypatch):
 
 def _non_strict_call_cells():
     """The served child-call oracle's cells for the Decision read, which #197 moved to
-    the process operand. Each row: caller, read position, call mode, then the
-    caller's verdict, the child contract and the child's verdict."""
+    the process operand, PER CELL: ``{(caller, read position, call mode): (the caller's
+    errors, the child's errors)}`` with each error a ``(code, pointer)`` pair."""
     from boomi_mcp.authoring.contract import _child_call_state_oracle
 
     rows = [
@@ -578,32 +827,89 @@ def _non_strict_call_cells():
         if row[1].startswith("the_property_non_strictly")
     ]
     assert len(rows) == 48, len(rows)
-    codes = {}
-    for row in rows:
-        for code, _path in row[3]["errors"] + row[5]["errors"]:
-            codes[code] = codes.get(code, 0) + 1
-    clean = sum(1 for row in rows if not (row[3]["errors"] + row[5]["errors"]))
-    return clean, codes
+    cells = {
+        (row[0], row[1], row[2]): (
+            tuple(tuple(error) for error in row[3]["errors"]),
+            tuple(tuple(error) for error in row[5]["errors"]),
+        )
+        for row in rows
+    }
+    assert len(cells) == 48
+    return cells
+
+
+_BRANCH_ORDER = "PROCESS_IR_SEMANTIC_LINEAGE_BRANCH_ORDER_INVALID"
+_READ_BEFORE_WRITE_CODE = "PROCESS_IR_SEMANTIC_LINEAGE_PROPERTY_READ_BEFORE_WRITE"
+_ENTRY_CONTEXT = "PROCESS_IR_CAPABILITY_ENTRY_CONTEXT_UNSUPPORTED"
+_AFTER = "the_property_non_strictly_after_the_call"
+_BEFORE = "the_property_non_strictly_before_the_call"
+
+#: Every cell with a refusal: (caller, read position, call mode) -> (code, pointer). The
+#: other 31 of the 48 cells are clean, and the CHILD's own verdict is clean in all 48 —
+#: each refusal is at the caller's call site (the call is leg 0 when it runs before the
+#: writer and leg 1 after it), never at the child's Decision.
+#:
+#: Source of the expected values: the served oracle run at the step-0 baseline
+#: (``42982ef``, the ``track process.K`` spelling) in a detached worktree; every one of
+#: the 48 cells, pointers included, equals the process-operand run on this tree.
+_EXPECTED_REFUSED_CELLS = {
+    ("fills_the_cache_on_a_proved_path", _AFTER, "unwaited"):
+        (_ENTRY_CONTEXT, "/body/steps/0/legs/0/terminal/wait"),
+    ("fills_the_cache_on_a_proved_path", _BEFORE, "unwaited"):
+        (_ENTRY_CONTEXT, "/body/steps/0/legs/1/terminal/wait"),
+    ("writes_a_property_after_an_uninspectable_step", _AFTER, "waited_abort"):
+        (_READ_BEFORE_WRITE_CODE, "/body/steps/0/legs/1/terminal"),
+    ("writes_a_property_after_an_uninspectable_step", _AFTER, "waited_continue"):
+        (_READ_BEFORE_WRITE_CODE, "/body/steps/0/legs/1/terminal"),
+    ("writes_a_property_after_an_uninspectable_step", _BEFORE, "waited_abort"):
+        (_BRANCH_ORDER, "/body/steps/0/legs/0/terminal"),
+    ("writes_a_property_after_an_uninspectable_step", _BEFORE, "waited_continue"):
+        (_BRANCH_ORDER, "/body/steps/0/legs/0/terminal"),
+    ("writes_a_property_behind_a_retrieve_of_a_cache_it_filled", _AFTER, "unwaited"):
+        (_ENTRY_CONTEXT, "/body/steps/0/legs/0/terminal/wait"),
+    ("writes_a_property_behind_a_retrieve_of_a_cache_it_filled", _AFTER, "waited_continue"):
+        (_READ_BEFORE_WRITE_CODE, "/body/steps/0/legs/1/terminal"),
+    ("writes_a_property_behind_a_retrieve_of_a_cache_it_filled", _BEFORE, "unwaited"):
+        (_ENTRY_CONTEXT, "/body/steps/0/legs/1/terminal/wait"),
+    ("writes_a_property_behind_a_retrieve_of_a_cache_it_filled", _BEFORE, "waited_abort"):
+        (_BRANCH_ORDER, "/body/steps/0/legs/0/terminal"),
+    ("writes_a_property_behind_a_retrieve_of_a_cache_it_filled", _BEFORE, "waited_continue"):
+        (_BRANCH_ORDER, "/body/steps/0/legs/0/terminal"),
+    ("writes_a_property_on_a_proved_and_an_unproved_path", _AFTER, "waited_continue"):
+        (_READ_BEFORE_WRITE_CODE, "/body/steps/0/legs/1/terminal"),
+    ("writes_a_property_on_a_proved_and_an_unproved_path", _BEFORE, "waited_abort"):
+        (_BRANCH_ORDER, "/body/steps/0/legs/0/terminal"),
+    ("writes_a_property_on_a_proved_and_an_unproved_path", _BEFORE, "waited_continue"):
+        (_BRANCH_ORDER, "/body/steps/0/legs/0/terminal"),
+    ("writes_a_property_on_every_completion", _AFTER, "waited_continue"):
+        (_READ_BEFORE_WRITE_CODE, "/body/steps/0/legs/1/terminal"),
+    ("writes_a_property_on_every_completion", _BEFORE, "waited_abort"):
+        (_BRANCH_ORDER, "/body/steps/0/legs/0/terminal"),
+    ("writes_a_property_on_every_completion", _BEFORE, "waited_continue"):
+        (_BRANCH_ORDER, "/body/steps/0/legs/0/terminal"),
+}
 
 
 def test_the_cross_process_cells_keep_the_track_form_verdicts():
     """Measured at the step-0 baseline with the ``track process.K`` spelling: 31 of the
     48 cells clean, 8 branch-order, 5 read-before-write and 4 entry-context refusals.
-    The process operand reproduces every one."""
-    clean, codes = _non_strict_call_cells()
-    assert (clean, codes) == (
-        31,
-        {
-            "PROCESS_IR_SEMANTIC_LINEAGE_BRANCH_ORDER_INVALID": 8,
-            "PROCESS_IR_SEMANTIC_LINEAGE_PROPERTY_READ_BEFORE_WRITE": 5,
-            "PROCESS_IR_CAPABILITY_ENTRY_CONTEXT_UNSUPPORTED": 4,
-        },
+    The process operand reproduces every one, CELL BY CELL with its pointer: a refusal
+    that moved from the caller's call site to the child's Decision, or two cells that
+    swapped verdicts, fails here even when the totals still agree."""
+    cells = _non_strict_call_cells()
+    assert {key: value for key, value in cells.items() if value != ((), ())} == {
+        key: ((expected,), ()) for key, expected in _EXPECTED_REFUSED_CELLS.items()
+    }
+    refused = [code for code, _pointer in _EXPECTED_REFUSED_CELLS.values()]
+    assert (len(cells) - len(refused), {c: refused.count(c) for c in set(refused)}) == (
+        31, {_BRANCH_ORDER: 8, _READ_BEFORE_WRITE_CODE: 5, _ENTRY_CONTEXT: 4},
     )
 
 
 def test_the_cross_process_cells_observe_the_process_read(monkeypatch):
     """Non-vacuity: with the process operand registering no read, the lineage refusals
-    of those cells disappear — the verdicts above come from the new read."""
+    of those cells disappear — the verdicts above come from the new read. What remains
+    is exactly the entry-context cells, which do not depend on the read."""
     original = lineage._reads_of
 
     def without_process_reads(semantic):
@@ -618,9 +924,12 @@ def test_the_cross_process_cells_observe_the_process_read(monkeypatch):
         return tuple(read for read in reads if read[0] not in dropped)
 
     monkeypatch.setattr(lineage, "_reads_of", without_process_reads)
-    _clean, codes = _non_strict_call_cells()
-    assert "PROCESS_IR_SEMANTIC_LINEAGE_BRANCH_ORDER_INVALID" not in codes, codes
-    assert "PROCESS_IR_SEMANTIC_LINEAGE_PROPERTY_READ_BEFORE_WRITE" not in codes, codes
+    cells = _non_strict_call_cells()
+    assert {key: value for key, value in cells.items() if value != ((), ())} == {
+        key: ((expected,), ())
+        for key, expected in _EXPECTED_REFUSED_CELLS.items()
+        if expected[0] == _ENTRY_CONTEXT
+    }
 
 
 @pytest.mark.parametrize("raw", ["a\nb", "a\tb", "a\rb", "  lead\n\ttrail  ", "x\r\ny"])
@@ -640,7 +949,10 @@ def test_the_served_contract_does_not_promise_an_arm():
 
     entries = {e.contract_entry_id: e for e in build_process_ir_authoring_entries()}
     summary = entries["capability.decision_process_operand"].summary
-    assert "compares as an empty value" in summary
+    # The served wording (reworded in this tree's uncommitted src edit) states the
+    # resolution fact and scopes the measurement: no fixed arm is promised.
+    assert "never compares the property's value" in summary
+    assert "measured without a default_value: it compared as an empty value" in summary
     texts = [summary] + list(entries["node.decision"].ordering_facts)
     spec = next(
         s for s in (ERROR_TAXONOMY.values() if hasattr(ERROR_TAXONOMY, "values") else ERROR_TAXONOMY)

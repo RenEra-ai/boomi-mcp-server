@@ -751,16 +751,71 @@ def test_a_track_process_operand_is_refused_with_a_repair_to_the_process_operand
     for artifact in _UNSERVED_ARTIFACTS:
         assert artifact not in blob, artifact
 
+    # The compile tool refuses the same operand with the SAME code at the SAME pointer,
+    # and the remediation cites the entry that resolves (exact values, not "appears
+    # somewhere in the response").
     compiled = build("compile", {"authoring_request": request})
     assert compiled["_success"] is False
-    assert code in json.dumps(compiled)
+    assert compiled["mutation_performed"] is False
+    refused_pointer = "/intent/units/0/process_ir/body/steps/0/left/property_id"
+    assert compiled["validation_errors"] == [{"path": refused_pointer, "code": code}], compiled
+    (compiled_diagnostic,) = compiled["authoring_diagnostics"]
+    assert (compiled_diagnostic["code"], compiled_diagnostic["path"]) == (code, refused_pointer)
+    citation = (
+        "get_schema_template(schema_name='process_ir_authoring', "
+        "authoring_entry_id='capability.decision_process_operand')"
+    )
+    assert citation in compiled_diagnostic["remediation"], compiled_diagnostic
+    assert compiled_diagnostic["remediation"] == diagnostic["remediation"]
+    assert compiled_diagnostic["authoring_contract_entry_ids"] == [
+        "diagnostic.process_ir_capability_decision_track_process_unsupported"
+    ]
 
     (node,) = resolve_entry("node.decision")
     assert "capability.decision_process_operand" in node["related_entry_ids"], node
     assert any("process operand" in fact for fact in node["ordering_facts"]), node
 
-    repaired = build("compile", {"authoring_request": with_left(
-        {"value_type": "process", "name": "K"})})
+    # The operand grammar comes from the PUBLIC served schema and capability entry, not
+    # from this test: the Decision's two sides admit ProcessOperandV1 through the
+    # served discriminator, and the repaired operand is built from that definition.
+    schema = schema_template(schema_name="ProcessIRV1")["json_schema"]
+    operand_def = schema["$defs"]["ProcessOperandV1"]
+    assert operand_def["additionalProperties"] is False
+    assert operand_def["properties"]["value_type"] == {
+        "const": "process", "title": "Value Type", "type": "string"}
+    assert operand_def["required"] == ["value_type", "name"]
+    assert sorted(operand_def["properties"]) == ["default_value", "name", "value_type"]
+    for side in ("left", "right"):
+        side_schema = schema["$defs"]["DecisionNodeV1"]["properties"][side]
+        assert {"$ref": "#/$defs/ProcessOperandV1"} in side_schema["oneOf"], side
+        assert side_schema["discriminator"]["mapping"]["process"] == "#/$defs/ProcessOperandV1"
+        assert side_schema["discriminator"]["propertyName"] == "value_type"
+    # The served capability summary spells the same three fields the schema declares.
+    for field in operand_def["properties"]:
+        assert "'{0}'".format(field) in capability["summary"], (field, capability["summary"])
+    repaired_operand = {
+        "value_type": operand_def["properties"]["value_type"]["const"],
+        "name": "K",
+    }
+    assert set(repaired_operand) == set(operand_def["required"])
+
+    # The three generated placement-to-Decision links: every terminal slot node.decision
+    # is admitted in links back to it, and no step-slot placement does.
+    terminal_contexts = [
+        placement["context"] for placement in node["placements"]
+        if placement["slot"] == "terminal" and placement["source_state"] == "admitted"
+    ]
+    assert sorted(terminal_contexts) == [
+        "branch_path", "decision_false_arm", "decision_true_arm"], node["placements"]
+    for context in terminal_contexts:
+        placement_id = "placement.{0}.terminal".format(context)
+        (placement_entry,) = resolve_entry(placement_id)
+        assert "node.decision" in placement_entry["related_entry_ids"], placement_entry
+    for context in terminal_contexts:
+        (step_entry,) = resolve_entry("placement.{0}.step".format(context))
+        assert "node.decision" not in step_entry["related_entry_ids"], step_entry
+
+    repaired = build("compile", {"authoring_request": with_left(repaired_operand)})
     assert repaired["_success"] is True, (
         repaired.get("error"),
         [d.get("code") for d in (repaired.get("authoring_diagnostics") or [])],

@@ -10435,12 +10435,20 @@ def test_a_non_strict_process_property_read_earns_its_twins_branch_order_error()
     writes = {"steps": [{"kind": "set_dpp", "name": "X", "source_values": [{"value_type": "static", "value": "v"}]}],
               "terminal": _STOP}
     call = {"steps": [], "terminal": _call("CACHE_CHILD", wait=True, abort_on_error=True)}
-    for order, expected_twin in (("before", set()), ("after", {PROCESS_IR_SEMANTIC_LINEAGE_BRANCH_ORDER_INVALID})):
+    # Exact (code, pointer) pairs, not a set of codes: a refusal that moved from the caller's
+    # call site to the child's Decision, or onto another leg, must fail. The call is leg 0 when
+    # it runs BEFORE the writer, and the twin's Decision (the child's first leg, flattened in
+    # place) sits at that same leg-0 terminal.
+    for order, expected_twin in (
+        ("before", []),
+        ("after", [(PROCESS_IR_SEMANTIC_LINEAGE_BRANCH_ORDER_INVALID, "/body/steps/0/legs/0/terminal")]),
+    ):
         legs = [writes, call] if order == "before" else [call, writes]
         roots = [("PARENT", _legs(*legs)), ("CACHE_CHILD", child)]
         flat_legs = [leg for item in legs for leg in (child_legs if item is call else [item])]
-        assert _b28_verdict(roots, "CACHE_CHILD", True)[0] == [] and _b30_codes(_b28_verdict(roots, "PARENT", True)[0]) == expected_twin, order
-        assert _b30_codes(_b28_verdict([("PARENT", _doc({"kind": "branch", "legs": flat_legs}))], "PARENT", True)[0]) \
+        assert _b28_verdict(roots, "CACHE_CHILD", True)[0] == [], order
+        assert _b28_verdict(roots, "PARENT", True)[0] == expected_twin, order
+        assert _b28_verdict([("PARENT", _doc({"kind": "branch", "legs": flat_legs}))], "PARENT", True)[0] \
             == expected_twin, order
 
 

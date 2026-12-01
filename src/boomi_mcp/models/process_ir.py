@@ -1244,7 +1244,8 @@ class ProcessOperandV1(_ProcessIRBase):
     """A Decision operand read from a dynamic PROCESS property (#197).
 
     ``name`` is the BARE property name — the same rule as ``set_dpp.name``: no
-    wire prefix, no whitespace. It is emitted as the platform's process-parameter
+    wire prefix and no internal whitespace; surrounding whitespace is stripped.
+    It is emitted as the platform's process-parameter
     form, the only form under which a Decision resolves a process property.
     ``default_value`` is the value compared when the property is unset; when it
     is omitted the empty default is emitted. Like every Decision operand the read
