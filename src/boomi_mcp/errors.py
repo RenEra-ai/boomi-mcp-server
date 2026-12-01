@@ -256,8 +256,9 @@ PROCESS_IR_SEMANTIC_LISTENER_INBOUND_CONTRACT_UNSATISFIED = (
 )
 
 # #197 M12.27 — a Decision ``track`` operand whose id names a dynamic PROCESS
-# property (``process.K``). The runtime does not resolve that tracked read, so the
-# Decision silently takes its false arm; the platform reads a process property
+# property (``process.K``). The runtime does not resolve that tracked read — it
+# compares as an empty value (measured: an equals-"true" Decision took its false
+# arm every time); the platform reads a process property
 # only through the process-parameter form, which the ``process`` operand emits.
 # Refused at the parser, so direct compilation (which re-parses, #178) serves the
 # same code and pointer. Joins the existing CAPABILITY_* family.
@@ -1675,9 +1676,10 @@ ERROR_TAXONOMY: Dict[str, ErrorCodeSpec] = {
             retryable=False,
             summary=(
                 "A Decision track operand names a dynamic process property "
-                "(property_id 'process.<name>'). The runtime does not resolve that "
-                "tracked read, so the Decision would always take its false arm; "
-                "author a process operand (value_type 'process') instead."
+                "(a property_id in the 'process.' or 'dynamicprocess.' namespace, in "
+                "any letter case). The runtime does not resolve that tracked read: it "
+                "compares as an empty value whatever the property holds. Author a "
+                "process operand (value_type 'process') instead."
             ),
             owner="#197",
         ),

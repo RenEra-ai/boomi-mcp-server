@@ -720,6 +720,16 @@ def render_property_source_value(key: int, source: RenderPropertySource) -> str:
     )
 
 
+_ATTRIBUTE_WHITESPACE_REFERENCES = (("\t", "&#9;"), ("\n", "&#10;"), ("\r", "&#13;"))
+
+
+def _escape_xml_attribute_whitespace(text: str) -> str:
+    """Encode the whitespace XML attribute normalization would turn into spaces."""
+    for char, reference in _ATTRIBUTE_WHITESPACE_REFERENCES:
+        text = text.replace(char, reference)
+    return text
+
+
 def _render_process_parameter(name: Optional[str], default_value: Optional[str]) -> str:
     """The platform's process-parameter fragment, shared by every reader of a DPP.
 
@@ -727,9 +737,15 @@ def _render_process_parameter(name: Optional[str], default_value: Optional[str])
     and a Decision ``<decisionvalue>`` read a process property through the same
     element, so they cannot drift. The name is stripped and both attributes are
     XML-escaped; an omitted default is the empty default.
+
+    The default is also encoded for ATTRIBUTE-VALUE NORMALIZATION (#197, CDX-197-2):
+    an XML parser replaces a literal tab, newline or carriage return inside an
+    attribute with a space, so a default of ``"a\nb"`` would reach the runtime as
+    ``"a b"`` and an unset property would compare against a value nobody authored.
+    Character references survive normalization.
     """
     escaped_name = _escape_xml(str(name or "").strip())
-    escaped_default = _escape_xml(default_value or "")
+    escaped_default = _escape_xml_attribute_whitespace(_escape_xml(default_value or ""))
     return (
         f'<processparameter processproperty="{escaped_name}" '
         f'processpropertydefaultvalue="{escaped_default}"/>'

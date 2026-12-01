@@ -621,3 +621,31 @@ def test_the_cross_process_cells_observe_the_process_read(monkeypatch):
     _clean, codes = _non_strict_call_cells()
     assert "PROCESS_IR_SEMANTIC_LINEAGE_BRANCH_ORDER_INVALID" not in codes, codes
     assert "PROCESS_IR_SEMANTIC_LINEAGE_PROPERTY_READ_BEFORE_WRITE" not in codes, codes
+
+
+@pytest.mark.parametrize("raw", ["a\nb", "a\tb", "a\rb", "  lead\n\ttrail  ", "x\r\ny"])
+def test_a_default_survives_xml_attribute_normalization(raw):
+    """CDX-197-2: an XML parser turns a literal tab, newline or carriage return in an
+    attribute into a space. The emitted default must round-trip to the authored value."""
+    xml = _emit(_doc(_decision({"value_type": "process", "name": "K", "default_value": raw})))
+    element = ET.fromstring(_decisionvalues(xml)[0]).find("processparameter")
+    assert element.attrib["processpropertydefaultvalue"] == raw
+
+
+def test_the_served_contract_does_not_promise_an_arm():
+    """CDX-197-3: an unresolved read compares as empty, so which arm runs depends on the
+    comparison; the served text states the resolution fact, never a fixed arm."""
+    from boomi_mcp.authoring.process_ir_projection import build_process_ir_authoring_entries
+    from boomi_mcp.errors import ERROR_TAXONOMY
+
+    entries = {e.contract_entry_id: e for e in build_process_ir_authoring_entries()}
+    summary = entries["capability.decision_process_operand"].summary
+    assert "compares as an empty value" in summary
+    texts = [summary] + list(entries["node.decision"].ordering_facts)
+    spec = next(
+        s for s in (ERROR_TAXONOMY.values() if hasattr(ERROR_TAXONOMY, "values") else ERROR_TAXONOMY)
+        if getattr(s, "code", None) == PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED
+    )
+    texts.append(spec.summary)
+    for text in texts:
+        assert "always take" not in text, text

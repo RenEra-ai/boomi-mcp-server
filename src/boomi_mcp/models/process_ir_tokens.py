@@ -86,8 +86,8 @@ def decision_track_namespace(property_id: str) -> str:
 def is_decision_track_process_id(property_id: str) -> bool:
     """Whether a Decision ``track`` operand id names a dynamic process property.
 
-    Such an operand is refused (#197): the runtime does not resolve it, so the
-    Decision silently takes its false arm. See
+    Such an operand is refused (#197): the runtime does not resolve it — it
+    compares as an empty value whatever the property holds. See
     :data:`DECISION_TRACK_REFUSED_NAMESPACES` for the measured members.
     """
     return decision_track_namespace(property_id) in DECISION_TRACK_REFUSED_NAMESPACES
