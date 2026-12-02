@@ -1428,3 +1428,21 @@ def test_a_sibling_error_keeps_its_rendered_message_verbatim():
     assert "{1}" in served[1] and "{{1}}" not in served[1]
     assert mixed[path] == served
     assert mixed["/body/steps/0/legs/0/steps/0/text"][0] == PROCESS_IR_SCHEMA_INVALID
+
+
+@pytest.mark.parametrize("right", [dict(_STATIC_TRUE), {"value_type": "process", "name": "K\ud800"}],
+                         ids=["alone", "beside-utf8-refusal"])
+def test_an_invalid_union_tag_is_never_echoed_on_the_integration_route(right):
+    """ARCH-197-7: pydantic's ``union_tag_invalid`` message carries the caller's tag; the
+    integration route's served text names the discriminator and the expected tags only,
+    alone and beside a sibling UTF-8 refusal."""
+    from boomi_mcp.categories import integration_builder
+    from boomi_mcp.models.process_component import ProcessAuthoringUnitV1
+
+    doc = _doc(_decision({"value_type": "SECRETMARKER123"}, right))
+    with pytest.raises(ValidationError) as excinfo:
+        ProcessAuthoringUnitV1.model_validate({"envelope": {}, "process_ir": doc})
+    served = integration_builder._validation_error_message(excinfo.value)
+    assert "SECRETMARKER123" not in served
+    assert "does not match any of the expected tags" in served
+    assert "[type=union_tag_invalid]" in served

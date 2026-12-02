@@ -6910,6 +6910,24 @@ def _validation_location(row: Mapping[str, Any]) -> str:
     return ".".join(str(part) for part in parts)
 
 
+def _value_free_message(row: Mapping[str, Any]) -> str:
+    """One error row's ``msg`` without any caller content in it.
+
+    pydantic-core's ``union_tag_invalid`` interpolates the AUTHORED tag into its
+    message ("Input tag '<what the caller sent>' found using ..."), so serving
+    ``msg`` verbatim echoed caller text on this route since before #197
+    (ARCH-197-7; measured at 42982ef). Its message is rebuilt from the context
+    the schema owns — the discriminator and the expected tags — never the tag.
+    """
+    if row.get("type") == "union_tag_invalid":
+        context = row.get("ctx") if isinstance(row.get("ctx"), Mapping) else {}
+        return "Input tag found using {0} does not match any of the expected tags: {1}".format(
+            context.get("discriminator", "the discriminator"),
+            context.get("expected_tags", ""),
+        )
+    return str(row.get("msg", ""))
+
+
 def _validation_error_message(exc) -> str:
     """THE way an exception becomes served text. Never `str(exc)` at a call site.
 
@@ -6950,7 +6968,7 @@ def _validation_error_message(exc) -> str:
     rendered = [
         "{0}: {1} [type={2}]".format(
             _validation_location(row) or "(root)",
-            row.get("msg", ""),
+            _value_free_message(row),
             row.get("type", ""),
         )
         for row in errors
