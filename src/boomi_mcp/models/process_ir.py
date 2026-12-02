@@ -193,64 +193,97 @@ def _is_unencodable(text: str) -> bool:
     return False
 
 
+#: The discriminator fields of the ProcessIR unions: a node's ``kind`` and an
+#: operand's ``value_type``. Pydantic writes the value of one of these into an
+#: error ``loc`` after every union position; :func:`_loc_to_path` strips it again.
+_DISCRIMINATOR_FIELDS = ("kind", "value_type")
+
+
+def _union_tag(model: BaseModel) -> Optional[str]:
+    for field in _DISCRIMINATOR_FIELDS:
+        value = getattr(model, field, None)
+        if isinstance(value, str) and value.lower() in _DISCRIMINATOR_TAGS:
+            return value
+    return None
+
+
 def _find_unencodable_string(
-    payload: Any,
-    _path: Tuple[Any, ...] = (),
-    _active: Optional[FrozenSet[int]] = None,
+    value: Any,
+    _loc: Tuple[Any, ...] = (),
 ) -> Optional[Tuple[Any, ...]]:
-    """Return the JSON path of the first string no UTF-8 document can carry, or None.
+    """The pydantic-style ``loc`` of the first string in a VALIDATED value that no
+    UTF-8 document can carry, or None.
 
     A lone surrogate is a Python ``str`` but not Unicode text: every consumer of
     a parsed document — the canonical hash, the revision binding, the emitted
-    XML — encodes it and fails. :class:`ProcessIRV1` refuses it at its own
-    pointer, in every field and key at once. A bad KEY is reported at the object
-    holding it, since the key itself cannot appear in a pointer the caller can
-    read.
+    XML — encodes it and fails, so :class:`ProcessIRV1` refuses it.
 
-    Containers already on the active path are not re-entered (CDX-197-19): a
-    Python caller can hand in a cycle, and the walk must leave such a shape to
-    the schema rules that refuse it, never recurse until the interpreter does.
-    Only plain containers and models are walked, never a generic iterable, so a
-    one-shot iterator is not drained before pydantic reads it.
+    Only VALIDATED values are walked (CDX-197-21/22): their shape is the
+    schema's, so the walk is as deep as the model and never echoes a key the
+    schema did not accept. The location is written the way pydantic writes its
+    own: a union position carries its discriminator tag, which
+    :func:`_loc_to_path` strips for the authored pointer — so the integration
+    routes serve one location style for every error (QA-197-r13-01) and the
+    parser serves the same authored pointer it serves for any other error.
+    A string-keyed mapping, should a model ever declare one, is reported at the
+    mapping itself, so an authored key is never part of the location.
     """
-    if isinstance(payload, str):
-        return _path if _is_unencodable(payload) else None
-    if not isinstance(payload, (dict, list, tuple, BaseModel)):
+    if isinstance(value, str):
+        return _loc if _is_unencodable(value) else None
+    if isinstance(value, Mapping):
+        for item in list(value.keys()) + list(value.values()):
+            if _find_unencodable_string(item, ()) is not None:
+                return _loc
         return None
-    active = _active or frozenset()
-    if id(payload) in active:
-        return None
-    active = active | {id(payload)}
-    if isinstance(payload, dict):
-        for key, value in payload.items():
-            if isinstance(key, str) and _is_unencodable(key):
-                return _path
-            found = _find_unencodable_string(value, _path + (key,), active)
+    if isinstance(value, (list, tuple)):
+        for index, item in enumerate(value):
+            found = _find_unencodable_string(item, _loc + (index,))
             if found is not None:
                 return found
-    elif isinstance(payload, (list, tuple)):
-        for i, item in enumerate(payload):
-            found = _find_unencodable_string(item, _path + (i,), active)
-            if found is not None:
-                return found
-    else:
-        # A node model: walk its declared fields, by the authored field name.
-        for name in type(payload).model_fields:
-            found = _find_unencodable_string(getattr(payload, name, None), _path + (name,), active)
+        return None
+    if isinstance(value, BaseModel):
+        tag = _union_tag(value)
+        if tag is not None and _loc and (
+            isinstance(_loc[-1], int) or _loc[-1] in _UNION_FIELD_NAMES
+        ):
+            _loc = _loc + (tag,)
+        for name in type(value).model_fields:
+            found = _find_unencodable_string(getattr(value, name, None), _loc + (name,))
             if found is not None:
                 return found
     return None
 
 
-def _refuse_unencodable_string(value: Any) -> None:
+def _unencodable_error(loc: Tuple[Any, ...]) -> PydanticCustomError:
     """THE refusal for an unencodable string, raised from one place for every path."""
-    at = _find_unencodable_string(value)
-    if at is not None:
-        raise PydanticCustomError(  # noqa: EM101
-            PROCESS_IR_UNENCODABLE_STRING_ERROR_TYPE,
-            "string cannot be encoded as UTF-8 (a lone surrogate)",
-            {"offending_path": tuple(at)},
-        )
+    return PydanticCustomError(  # noqa: EM101
+        PROCESS_IR_UNENCODABLE_STRING_ERROR_TYPE,
+        "string cannot be encoded as UTF-8 (a lone surrogate)",
+        {"offending_path": tuple(loc)},
+    )
+
+
+def _unencodable_error_loc(error: Mapping[str, Any]) -> Optional[Tuple[Any, ...]]:
+    """Where a pydantic-core error row is really about an unencodable string, or None.
+
+    A constrained string field rejects one with its own ``string_unicode``; a
+    literal or tag slot rejects one with its usual error but carries the text in
+    ``input``/``ctx``; an unknown KEY carries it in the ``loc``. Each is reported
+    at the location pydantic validated, truncated before an unencodable key.
+    """
+    loc = tuple(error.get("loc") or ())
+    for index, part in enumerate(loc):
+        if isinstance(part, str) and _is_unencodable(part):
+            return loc[:index]
+    if error.get("type") == "string_unicode":
+        return loc
+    texts = [error.get("input")]
+    context = error.get("ctx")
+    if isinstance(context, Mapping):
+        texts.extend(context.values())
+    if any(isinstance(text, str) and _is_unencodable(text) for text in texts):
+        return loc
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -4080,23 +4113,29 @@ class ProcessIRV1(_ProcessIRBase):
     # #197: the invariant lives on the MODEL, the one authority every route
     # constructs — the parser, a nested ``process_ir`` field of an integration or
     # authoring unit, and the compile entry's re-parse (CDX-197-17,
-    # QA-197-r11-02). It runs TWICE, through one refusal:
+    # QA-197-r11-02). It wraps validation and reads only what pydantic itself
+    # validated — never the raw input, whose unvalidated keys and depth are the
+    # caller's (CDX-197-21/22):
     #
-    # * BEFORE field validation, on the raw input. A constrained string field
-    #   (``min_length``) is rejected by pydantic-core's own ``string_unicode``
-    #   check first, which carries no code of ours (QA-197-r12-01).
-    # * AFTER, on the validated values, for what the raw walk cannot see without
-    #   draining it: a one-shot iterator pydantic has since materialized.
-    @model_validator(mode="before")
+    # * a pydantic-core error that is about an unencodable string (a constrained
+    #   field's ``string_unicode``, QA-197-r12-01) is served as this refusal;
+    # * a model that validated clean is walked for the strings an unconstrained
+    #   field admits.
+    @model_validator(mode="wrap")
     @classmethod
-    def _check_raw_strings_are_encodable(cls, data: Any) -> Any:
-        _refuse_unencodable_string(data)
-        return data
-
-    @model_validator(mode="after")
-    def _check_every_string_is_encodable(self) -> "ProcessIRV1":
-        _refuse_unencodable_string(self)
-        return self
+    def _check_every_string_is_encodable(cls, data: Any, handler: Any) -> "ProcessIRV1":
+        try:
+            model = handler(data)
+        except ValidationError as exc:
+            for error in exc.errors():
+                loc = _unencodable_error_loc(error)
+                if loc is not None:
+                    raise _unencodable_error(loc) from None
+            raise
+        loc = _find_unencodable_string(model)
+        if loc is not None:
+            raise _unencodable_error(loc)
+        return model
 
 
 # ---------------------------------------------------------------------------

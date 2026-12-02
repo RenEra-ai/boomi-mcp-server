@@ -47,6 +47,7 @@ from boomi_mcp.errors import (  # noqa: E402
     PROCESS_IR_SCHEMA_INVALID_CARDINALITY,
 )
 from boomi_mcp.models import _process_ir_compat as compat  # noqa: E402
+from boomi_mcp.models import process_ir as process_ir_module  # noqa: E402
 from boomi_mcp.models.process_ir import (  # noqa: E402
     PROCESS_IR_UNENCODABLE_STRING_ERROR_TYPE,
     ProcessIRV1,
@@ -709,7 +710,11 @@ def test_a_lone_surrogate_is_refused_by_the_parser_at_its_pointer(operand, point
         ProcessIRV1.model_validate(doc)
     [error] = excinfo.value.errors()
     assert error["type"] == PROCESS_IR_UNENCODABLE_STRING_ERROR_TYPE
-    assert "/" + "/".join(str(p) for p in error["ctx"]["offending_path"]) == pointer
+    # Pydantic's own location style (a union position carries its tag); the parser's
+    # tag-stripping normalization turns it into the authored pointer.
+    offending = tuple(error["ctx"]["offending_path"])
+    assert offending[:4] == ("body", "steps", 0, "decision")
+    assert "/" + "/".join(str(p) for p in process_ir_module._loc_to_path(offending)) == pointer
     # A model validated clean and mutated afterwards reaches the compile entry's
     # re-parse (#178), which serves the parser's verdict.
     clean = copy.deepcopy(operand)
@@ -783,7 +788,10 @@ def test_a_lone_surrogate_in_a_nested_process_ir_is_named_on_the_integration_rou
     assert PROCESS_IR_UNENCODABLE_STRING_ERROR_TYPE in types
     # QA-197-r12-02: the served location names the field, not just the holder.
     served = integration_builder._validation_error_message(excinfo.value)
-    assert "process_ir.body.steps.0.left.default_value: string cannot be encoded" in served
+    assert (
+        "process_ir.body.steps.0.decision.left.process.default_value: string cannot be encoded"
+        in served
+    )
 
 
 @pytest.mark.parametrize(
@@ -1186,3 +1194,88 @@ def test_a_property_key_parses_alike_on_the_writer_and_the_reader(name):
     ddp_source = ET.fromstring(rendering.render_property_source_value(
         1, rendering.RenderPropertySource(value_type="ddp", property_name=name)))
     assert ddp_source.find("trackparameter").attrib["propertyId"] == ddp_written
+
+
+# ---------------------------------------------------------------------------
+# B13: the refusal reads only what pydantic validated
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("placement", sorted(_PLACEMENTS))
+@pytest.mark.parametrize(
+    "operand, field",
+    [
+        ({"value_type": "process", "name": "K"}, "default_value"),
+        ({"value_type": "static", "static_value": "x"}, "static_value"),
+    ],
+    ids=["process", "static"],
+)
+def test_the_refusal_location_is_written_the_way_pydantic_writes_its_own(
+    placement, operand, field
+):
+    """QA-197-r13-01: one response, one location style. The surrogate's location equals
+    the loc pydantic itself reports for a wrong-typed value in the same field, tags
+    and all; the parser's normalization of it is the authored pointer."""
+    build, decision_pointer = _PLACEMENTS[placement]
+    with pytest.raises(ValidationError) as typed:
+        ProcessIRV1.model_validate(build(_decision(dict(operand, **{field: 5}))))
+    [pydantic_loc] = [
+        tuple(e["loc"]) for e in typed.value.errors() if tuple(e["loc"])[-1] == field
+    ]
+    with pytest.raises(ValidationError) as excinfo:
+        ProcessIRV1.model_validate(build(_decision(dict(operand, **{field: "\ud800"}))))
+    [error] = excinfo.value.errors()
+    assert tuple(error["ctx"]["offending_path"]) == pydantic_loc
+    pointer = "{0}/left/{1}".format(decision_pointer, field)
+    assert _parse_error(build(_decision(dict(operand, **{field: "\ud800"})))) == [
+        (PROCESS_IR_SCHEMA_INVALID, pointer)
+    ]
+
+
+def test_an_unvalidated_key_never_reaches_a_served_location():
+    """CDX-197-21 / QA-197-r13-02: a surrogate inside the VALUE of an unknown key is not
+    walked; the schema refuses the unknown key exactly as it did before #197, and no
+    nested authored key is served on the integration route or the parser."""
+    from boomi_mcp.categories import integration_builder
+    from boomi_mcp.models.process_component import ProcessAuthoringUnitV1
+
+    decision = _decision(dict(_STATIC_TRUE))
+    decision["CANARYOUTER"] = {"CANARYINNER": "\ud800"}
+    doc = _doc(decision)
+    diagnostics = _parse_error(doc)
+    assert all("CANARYINNER" not in path for _code, path in diagnostics)
+    with pytest.raises(ValidationError) as excinfo:
+        ProcessAuthoringUnitV1.model_validate({"envelope": {}, "process_ir": doc})
+    served = integration_builder._validation_error_message(excinfo.value)
+    assert "CANARYINNER" not in served
+    assert "CANARYOUTER: Extra inputs are not permitted" in served
+
+
+def test_a_deeply_nested_malformed_value_is_refused_by_the_schema_not_the_stack():
+    """CDX-197-22: the model walks nothing unvalidated, so a deep malformed value on the
+    nested integration route is pydantic's to refuse, at the field, as before #197.
+    (The parser's own secret-key scan predates #197 and is not this rule.)"""
+    from boomi_mcp.models.process_component import ProcessAuthoringUnitV1
+
+    deep = "\ud800"
+    for _ in range(5000):
+        deep = [deep]
+    decision = _decision(dict(_STATIC_TRUE))
+    decision["label"] = deep
+    with pytest.raises(ValidationError) as excinfo:
+        ProcessAuthoringUnitV1.model_validate({"envelope": {}, "process_ir": _doc(decision)})
+    process_ir_errors = [
+        e for e in excinfo.value.errors() if tuple(e["loc"])[:1] == ("process_ir",)
+    ]
+    assert [tuple(e["loc"])[-1] for e in process_ir_errors] == ["label"]
+    assert PROCESS_IR_UNENCODABLE_STRING_ERROR_TYPE not in {e["type"] for e in process_ir_errors}
+
+
+def test_an_authored_key_spelled_like_a_tag_is_not_stripped_from_a_pointer():
+    """CDX-197-23: the refusal's location never carries an authored key, so an unknown
+    key named after a discriminator tag is served by the schema's own extra-key rule,
+    with the key kept, and nothing below it."""
+    left = {"value_type": "static", "static_value": "x", "process": {"example": "\ud800"}}
+    diagnostics = _parse_error(_doc(_decision(left)))
+    assert diagnostics and all(not path.endswith("/example") for _code, path in diagnostics)
+    assert any(path.endswith("/left/process") for _code, path in diagnostics)
