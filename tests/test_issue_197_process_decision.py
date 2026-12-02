@@ -1402,3 +1402,29 @@ def test_the_utf8_refusal_keeps_every_sibling_error_of_the_same_pass():
     assert sorted((d.code, d.path) for d in excinfo.value.diagnostics) == sorted(expected)
     track = [d for d in excinfo.value.diagnostics if d.path.endswith("/property_id")]
     assert track and track[0].remediation
+
+
+def test_a_sibling_error_keeps_its_rendered_message_verbatim():
+    """CDX-197-31 / QA-197-r16-01: a sibling row rebuilt beside the UTF-8 refusal serves
+    exactly the message it serves alone — the Exception template rule keeps ``{1}``."""
+    def with_terminal(text):
+        doc = _in_branch_leg(_decision(dict(_STATIC_TRUE)))
+        doc["body"]["steps"][0]["legs"][1]["terminal"]["true_arm"]["terminal"] = {
+            "kind": "exception",
+            "message_template": "ARM_TRUE",
+            "parameter_source": "current_document",
+        }
+        doc["body"]["steps"][0]["legs"][0]["steps"][0]["text"] = text
+        return doc
+
+    def full(doc):
+        with pytest.raises(ProcessIRValidationError) as excinfo:
+            parse_process_ir_v1(doc)
+        return {d.path: (d.code, d.message) for d in excinfo.value.diagnostics}
+
+    alone = full(with_terminal("reader"))
+    mixed = full(with_terminal("reader\ud800"))
+    [(path, served)] = alone.items()
+    assert "{1}" in served[1] and "{{1}}" not in served[1]
+    assert mixed[path] == served
+    assert mixed["/body/steps/0/legs/0/steps/0/text"][0] == PROCESS_IR_SCHEMA_INVALID

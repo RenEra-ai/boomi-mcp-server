@@ -356,8 +356,11 @@ def _line_error(error: Mapping[str, Any]) -> Dict[str, Any]:
     try:
         ValidationError.from_exception_data("probe", [builtin])
     except (KeyError, TypeError, ValueError):
-        # One of OUR custom types: rebuilt from its own (already formatted) message.
-        message = str(error.get("msg", "")).replace("{", "{{").replace("}", "}}")
+        # One of OUR custom types: rebuilt from its own already-rendered message,
+        # VERBATIM. pydantic-core substitutes only ``{key}`` for keys present in the
+        # context — every one of which the original rendering already replaced — and
+        # has no ``{{`` escape, so escaping served ``{{1}}`` for ``{1}`` (CDX-197-31).
+        message = str(error.get("msg", ""))
         return {"type": PydanticCustomError(str(error.get("type")), message, context), **row}
     return builtin
 
