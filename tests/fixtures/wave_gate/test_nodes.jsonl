@@ -1,4 +1,4 @@
-{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15554, "minimum_collected": 15554, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
+{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15580, "minimum_collected": 15580, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
 {"kind": "test", "id": "pytest-000001", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_get_returns_strict_schema_without_xml", "state": "active"}
 {"kind": "test", "id": "pytest-000002", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_list_includes_api_to_api_sync", "state": "active"}
 {"kind": "test", "id": "pytest-000003", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_schema_template_resolves", "state": "active"}
@@ -16576,3 +16576,29 @@
 {"kind": "test", "id": "pytest-016575", "node_id": "tests/test_issue_197_process_decision.py::test_a_lone_surrogate_is_refused_by_the_parser_at_its_pointer[key]", "state": "active"}
 {"kind": "test", "id": "pytest-016576", "node_id": "tests/test_issue_197_process_decision.py::test_a_lone_surrogate_in_a_hand_built_plan_fails_with_the_xml_code", "state": "active"}
 {"kind": "test", "id": "pytest-016577", "node_id": "tests/test_issue_197_process_decision.py::test_a_well_formed_astral_default_still_emits", "state": "active"}
+{"kind": "test", "id": "pytest-016578", "node_id": "tests/test_issue_197_process_decision.py::test_a_lone_surrogate_in_a_tuple_or_prebuilt_node_is_refused_by_both_compile_entries", "state": "active"}
+{"kind": "test", "id": "pytest-016579", "node_id": "tests/test_issue_197_process_decision.py::test_a_str_subclass_with_an_overridden_encode_is_judged_by_its_text", "state": "active"}
+{"kind": "test", "id": "pytest-016580", "node_id": "tests/test_issue_197_process_decision.py::test_a_lone_surrogate_in_a_nested_process_ir_is_named_on_the_integration_routes", "state": "active"}
+{"kind": "test", "id": "pytest-016581", "node_id": "tests/test_issue_197_process_decision.py::test_a_lone_surrogate_in_a_constrained_field_gets_the_named_refusal_on_every_route[process-name]", "state": "active"}
+{"kind": "test", "id": "pytest-016582", "node_id": "tests/test_issue_197_process_decision.py::test_a_lone_surrogate_in_a_constrained_field_gets_the_named_refusal_on_every_route[track-property-id]", "state": "active"}
+{"kind": "test", "id": "pytest-016583", "node_id": "tests/test_issue_197_process_decision.py::test_a_cyclic_python_input_reaches_the_schema_rules_instead_of_recursing", "state": "active"}
+{"kind": "test", "id": "pytest-016584", "node_id": "tests/test_issue_197_process_decision.py::test_every_route_serves_one_diagnostic_for_a_lone_surrogate", "state": "active"}
+{"kind": "test", "id": "pytest-016585", "node_id": "tests/test_issue_197_process_decision.py::test_the_refusal_location_is_written_the_way_pydantic_writes_its_own[process-branch_leg_terminal]", "state": "active"}
+{"kind": "test", "id": "pytest-016586", "node_id": "tests/test_issue_197_process_decision.py::test_the_refusal_location_is_written_the_way_pydantic_writes_its_own[process-false_arm_terminal]", "state": "active"}
+{"kind": "test", "id": "pytest-016587", "node_id": "tests/test_issue_197_process_decision.py::test_the_refusal_location_is_written_the_way_pydantic_writes_its_own[process-root]", "state": "active"}
+{"kind": "test", "id": "pytest-016588", "node_id": "tests/test_issue_197_process_decision.py::test_the_refusal_location_is_written_the_way_pydantic_writes_its_own[process-true_arm_terminal]", "state": "active"}
+{"kind": "test", "id": "pytest-016589", "node_id": "tests/test_issue_197_process_decision.py::test_the_refusal_location_is_written_the_way_pydantic_writes_its_own[static-branch_leg_terminal]", "state": "active"}
+{"kind": "test", "id": "pytest-016590", "node_id": "tests/test_issue_197_process_decision.py::test_the_refusal_location_is_written_the_way_pydantic_writes_its_own[static-false_arm_terminal]", "state": "active"}
+{"kind": "test", "id": "pytest-016591", "node_id": "tests/test_issue_197_process_decision.py::test_the_refusal_location_is_written_the_way_pydantic_writes_its_own[static-root]", "state": "active"}
+{"kind": "test", "id": "pytest-016592", "node_id": "tests/test_issue_197_process_decision.py::test_the_refusal_location_is_written_the_way_pydantic_writes_its_own[static-true_arm_terminal]", "state": "active"}
+{"kind": "test", "id": "pytest-016593", "node_id": "tests/test_issue_197_process_decision.py::test_an_unvalidated_key_never_reaches_a_served_location", "state": "active"}
+{"kind": "test", "id": "pytest-016594", "node_id": "tests/test_issue_197_process_decision.py::test_a_deeply_nested_malformed_value_is_refused_by_the_schema_not_the_stack", "state": "active"}
+{"kind": "test", "id": "pytest-016595", "node_id": "tests/test_issue_197_process_decision.py::test_an_authored_key_spelled_like_a_tag_is_not_stripped_from_a_pointer", "state": "active"}
+{"kind": "test", "id": "pytest-016596", "node_id": "tests/test_issue_197_process_decision.py::test_the_discriminators_are_read_from_the_models", "state": "active"}
+{"kind": "test", "id": "pytest-016597", "node_id": "tests/test_issue_197_process_decision.py::test_an_operation_union_location_matches_pydantic", "state": "active"}
+{"kind": "test", "id": "pytest-016598", "node_id": "tests/test_issue_197_process_decision.py::test_a_cyclic_prebuilt_model_is_walked_without_recursing", "state": "active"}
+{"kind": "test", "id": "pytest-016599", "node_id": "tests/test_issue_197_process_decision.py::test_a_deep_or_cyclic_payload_never_reaches_the_recursion_limit_in_the_parser", "state": "active"}
+{"kind": "test", "id": "pytest-016600", "node_id": "tests/test_issue_197_process_decision.py::test_a_lone_surrogate_in_a_discriminator_is_the_utf8_refusal[node-kind]", "state": "active"}
+{"kind": "test", "id": "pytest-016601", "node_id": "tests/test_issue_197_process_decision.py::test_a_lone_surrogate_in_a_discriminator_is_the_utf8_refusal[operand-value-type]", "state": "active"}
+{"kind": "test", "id": "pytest-016602", "node_id": "tests/test_issue_197_process_decision.py::test_undecodable_bytes_are_not_called_a_lone_surrogate", "state": "active"}
+{"kind": "test", "id": "pytest-016603", "node_id": "tests/test_issue_197_process_decision.py::test_an_unknown_key_with_a_surrogate_value_stays_the_unknown_field_refusal", "state": "active"}
