@@ -53,6 +53,7 @@ from collections.abc import (
 from types import MappingProxyType
 from typing import (
     Any,
+    Dict,
     ForwardRef,
     FrozenSet,
     List,
@@ -343,6 +344,44 @@ def _unencodable_error(loc: Tuple[Any, ...]) -> PydanticCustomError:
         "string cannot be encoded as UTF-8 (a lone surrogate)",
         {"offending_path": tuple(loc)},
     )
+
+
+def _line_error(error: Mapping[str, Any]) -> Dict[str, Any]:
+    """One pydantic error row as a line error :meth:`ValidationError.from_exception_data` accepts."""
+    row: Dict[str, Any] = {"loc": tuple(error.get("loc") or ()), "input": error.get("input")}
+    context = error.get("ctx")
+    builtin = {"type": error.get("type"), **row}
+    if context:
+        builtin["ctx"] = context
+    try:
+        ValidationError.from_exception_data("probe", [builtin])
+    except (KeyError, TypeError, ValueError):
+        # One of OUR custom types: rebuilt from its own (already formatted) message.
+        message = str(error.get("msg", "")).replace("{", "{{").replace("}", "}}")
+        return {"type": PydanticCustomError(str(error.get("type")), message, context), **row}
+    return builtin
+
+
+def _with_unencodable_refusals(exc: ValidationError) -> Optional[ValidationError]:
+    """The same error batch with each unencodable-string row replaced by THE refusal, or None.
+
+    ARCH-197-6: raising the refusal ALONE dropped every sibling error pydantic had
+    found in the same pass — a Decision whose other operand is refused lost that
+    refusal, its pointer and its remediation. Every other row is kept, in order.
+    """
+    errors = exc.errors()
+    rows: List[Dict[str, Any]] = []
+    replaced = False
+    for error in errors:
+        loc = _unencodable_error_loc(error)
+        if loc is None:
+            rows.append(_line_error(error))
+        else:
+            replaced = True
+            rows.append({"type": _unencodable_error(loc), "loc": (), "input": error.get("input")})
+    if not replaced:
+        return None
+    return ValidationError.from_exception_data(exc.title, rows)
 
 
 def _unencodable_error_loc(error: Mapping[str, Any]) -> Optional[Tuple[Any, ...]]:
@@ -4217,11 +4256,10 @@ class ProcessIRV1(_ProcessIRBase):
         try:
             model = handler(data)
         except ValidationError as exc:
-            for error in exc.errors():
-                loc = _unencodable_error_loc(error)
-                if loc is not None:
-                    raise _unencodable_error(loc) from None
-            raise
+            rebuilt = _with_unencodable_refusals(exc)
+            if rebuilt is None:
+                raise
+            raise rebuilt from None
         loc = _find_unencodable_string(model)
         if loc is not None:
             raise _unencodable_error(loc)

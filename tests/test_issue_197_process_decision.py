@@ -1380,3 +1380,25 @@ def test_an_unknown_key_with_a_surrogate_value_stays_the_unknown_field_refusal()
     assert _parse_error(doc) == [
         (PROCESS_IR_SCHEMA_UNKNOWN_FIELD, "/body/steps/0/legs/1/process")
     ]
+
+
+def test_the_utf8_refusal_keeps_every_sibling_error_of_the_same_pass():
+    """ARCH-197-6: a lone surrogate in one operand must not hide the other operand's
+    refusal. Both diagnostics are served, each with its own code, pointer and remediation,
+    on the parser and on the public compile entry."""
+    doc = _doc(
+        _decision(
+            {"value_type": "track", "property_id": "process.K"},
+            {"value_type": "process", "name": "K\ud800"},
+        )
+    )
+    expected = [
+        (PROCESS_IR_CAPABILITY_DECISION_TRACK_PROCESS_UNSUPPORTED, "/body/steps/0/left/property_id"),
+        (PROCESS_IR_SCHEMA_INVALID, "/body/steps/0/right/name"),
+    ]
+    assert sorted(_parse_error(doc)) == sorted(expected)
+    with pytest.raises(ProcessIRCompileError) as excinfo:
+        parse_and_compile_process_ir_v1(doc, SymbolTableV1())
+    assert sorted((d.code, d.path) for d in excinfo.value.diagnostics) == sorted(expected)
+    track = [d for d in excinfo.value.diagnostics if d.path.endswith("/property_id")]
+    assert track and track[0].remediation
