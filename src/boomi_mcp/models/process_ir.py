@@ -146,6 +146,33 @@ _FORBIDDEN_SECRET_KEY_SUBSTRINGS: Tuple[str, ...] = (
 )
 
 
+#: End-of-children marker for the iterative walks below.
+_WALK_DONE = object()
+
+
+def _secret_children(container: Any, path: Tuple[Any, ...]):
+    """One container's children for :func:`_find_secret_shaped_key`, in order.
+
+    Yields ``(True, path)`` for a secret-shaped key holding a value, else
+    ``(False, (value, path))`` for a child to descend into.
+    """
+    if isinstance(container, dict):
+        for key, value in container.items():
+            if isinstance(key, str):
+                lowered = key.lower()
+                if any(sub in lowered for sub in _FORBIDDEN_SECRET_KEY_SUBSTRINGS):
+                    if isinstance(value, str):
+                        if value:
+                            yield True, path + (key,)
+                    elif isinstance(value, (dict, list)):
+                        yield True, path + (key,)
+                    continue
+            yield False, (value, path + (key,))
+    else:
+        for index, item in enumerate(container):
+            yield False, (item, path + (index,))
+
+
 def _find_secret_shaped_key(payload: Any, _path: Tuple[Any, ...] = ()) -> Optional[Tuple[Any, ...]]:
     """Return the JSON path of the first secret-shaped key, or None.
 
@@ -153,26 +180,30 @@ def _find_secret_shaped_key(payload: Any, _path: Tuple[Any, ...] = ()) -> Option
     case-insensitive substring match on dict keys; a match flags a non-empty
     string value or any dict/list container value; empty strings and bare
     scalars (None/bool/int) are skipped; non-matching subtrees are recursed.
+
+    Iterative, and a container already on the active path is not re-entered
+    (#197, the CDX-197-19/24 sibling sweep): authored input may be arbitrarily
+    deep, and a Python caller may hand in a cycle; neither may reach the
+    interpreter's recursion limit before the schema refuses the shape.
     """
-    if isinstance(payload, dict):
-        for key, value in payload.items():
-            if isinstance(key, str):
-                lowered = key.lower()
-                if any(sub in lowered for sub in _FORBIDDEN_SECRET_KEY_SUBSTRINGS):
-                    if isinstance(value, str):
-                        if value:
-                            return _path + (key,)
-                    elif isinstance(value, (dict, list)):
-                        return _path + (key,)
-                    continue
-            found = _find_secret_shaped_key(value, _path + (key,))
-            if found is not None:
-                return found
-    elif isinstance(payload, list):
-        for i, item in enumerate(payload):
-            found = _find_secret_shaped_key(item, _path + (i,))
-            if found is not None:
-                return found
+    if not isinstance(payload, (dict, list)):
+        return None
+    active = {id(payload)}
+    stack = [(_secret_children(payload, _path), id(payload))]
+    while stack:
+        children, ident = stack[-1]
+        step = next(children, _WALK_DONE)
+        if step is _WALK_DONE:
+            stack.pop()
+            active.discard(ident)
+            continue
+        hit, payload_or_path = step
+        if hit:
+            return payload_or_path
+        value, path = payload_or_path
+        if isinstance(value, (dict, list)) and id(value) not in active:
+            active.add(id(value))
+            stack.append((_secret_children(value, path), id(value)))
     return None
 
 
@@ -193,18 +224,69 @@ def _is_unencodable(text: str) -> bool:
     return False
 
 
-#: The discriminator fields of the ProcessIR unions: a node's ``kind`` and an
-#: operand's ``value_type``. Pydantic writes the value of one of these into an
-#: error ``loc`` after every union position; :func:`_loc_to_path` strips it again.
-_DISCRIMINATOR_FIELDS = ("kind", "value_type")
+def _collect_discriminators(annotation: Any, found: set) -> None:
+    discriminator = getattr(annotation, "discriminator", None)
+    if isinstance(discriminator, str):
+        found.add(discriminator)
+    for meta in getattr(annotation, "__metadata__", ()):
+        _collect_discriminators(meta, found)
+    for arg in get_args(annotation):
+        if not isinstance(arg, (str, int, bool)) and arg is not None:
+            _collect_discriminators(arg, found)
+
+
+_DECLARED_DISCRIMINATORS: Optional[Tuple[str, ...]] = None
+
+
+def _declared_discriminators() -> Tuple[str, ...]:
+    """Every ``Field(discriminator=...)`` the ProcessIR models declare, in name order.
+
+    Derived from the models, never listed by hand (QA-197-r13-01 and CDX-197-26
+    were one hand-model missing ``operation``): pydantic writes the value of one
+    of these into an error ``loc`` after every union position.
+    """
+    global _DECLARED_DISCRIMINATORS
+    if _DECLARED_DISCRIMINATORS is None:
+        found: set = set()
+        pending = [_ProcessIRBase]
+        seen = set()
+        while pending:
+            model = pending.pop()
+            if model in seen:
+                continue
+            seen.add(model)
+            pending.extend(model.__subclasses__())
+            for field in model.model_fields.values():
+                _collect_discriminators(field, found)
+                _collect_discriminators(field.annotation, found)
+        _DECLARED_DISCRIMINATORS = tuple(sorted(found))
+    return _DECLARED_DISCRIMINATORS
 
 
 def _union_tag(model: BaseModel) -> Optional[str]:
-    for field in _DISCRIMINATOR_FIELDS:
+    for field in _declared_discriminators():
         value = getattr(model, field, None)
         if isinstance(value, str) and value.lower() in _DISCRIMINATOR_TAGS:
             return value
     return None
+
+
+def _encodable_children(value: Any, loc: Tuple[Any, ...], report: Optional[Tuple[Any, ...]]):
+    """One validated value's children for :func:`_find_unencodable_string`, in order."""
+    if isinstance(value, Mapping):
+        # A mapping's keys are authored: anything inside it is reported AT it.
+        at = report if report is not None else loc
+        for item in list(value.keys()) + list(value.values()):
+            yield item, loc, at
+    elif isinstance(value, (list, tuple)):
+        for index, item in enumerate(value):
+            yield item, loc + (index,), report
+    else:
+        tag = _union_tag(value)
+        if tag is not None and loc and (isinstance(loc[-1], int) or loc[-1] in _UNION_FIELD_NAMES):
+            loc = loc + (tag,)
+        for name in type(value).model_fields:
+            yield getattr(value, name, None), loc + (name,), report
 
 
 def _find_unencodable_string(
@@ -219,38 +301,38 @@ def _find_unencodable_string(
     XML — encodes it and fails, so :class:`ProcessIRV1` refuses it.
 
     Only VALIDATED values are walked (CDX-197-21/22): their shape is the
-    schema's, so the walk is as deep as the model and never echoes a key the
-    schema did not accept. The location is written the way pydantic writes its
-    own: a union position carries its discriminator tag, which
-    :func:`_loc_to_path` strips for the authored pointer — so the integration
-    routes serve one location style for every error (QA-197-r13-01) and the
-    parser serves the same authored pointer it serves for any other error.
+    schema's, so the walk never echoes a key the schema did not accept. The
+    location is written the way pydantic writes its own — a union position
+    carries its discriminator tag, which :func:`_loc_to_path` strips for the
+    authored pointer — so the integration routes serve one location style.
     A string-keyed mapping, should a model ever declare one, is reported at the
     mapping itself, so an authored key is never part of the location.
+
+    Iterative, and a value already on the active path is not re-entered
+    (CDX-197-19/24): pydantic reuses a prebuilt node without revalidating it, so
+    a Python caller can hand in a cycle or a deep chain the schema never saw.
     """
     if isinstance(value, str):
         return _loc if _is_unencodable(value) else None
-    if isinstance(value, Mapping):
-        for item in list(value.keys()) + list(value.values()):
-            if _find_unencodable_string(item, ()) is not None:
-                return _loc
+    walkable = (Mapping, list, tuple, BaseModel)
+    if not isinstance(value, walkable):
         return None
-    if isinstance(value, (list, tuple)):
-        for index, item in enumerate(value):
-            found = _find_unencodable_string(item, _loc + (index,))
-            if found is not None:
-                return found
-        return None
-    if isinstance(value, BaseModel):
-        tag = _union_tag(value)
-        if tag is not None and _loc and (
-            isinstance(_loc[-1], int) or _loc[-1] in _UNION_FIELD_NAMES
-        ):
-            _loc = _loc + (tag,)
-        for name in type(value).model_fields:
-            found = _find_unencodable_string(getattr(value, name, None), _loc + (name,))
-            if found is not None:
-                return found
+    active = {id(value)}
+    stack = [(_encodable_children(value, _loc, None), id(value))]
+    while stack:
+        children, ident = stack[-1]
+        step = next(children, _WALK_DONE)
+        if step is _WALK_DONE:
+            stack.pop()
+            active.discard(ident)
+            continue
+        child, loc, report = step
+        if isinstance(child, str):
+            if _is_unencodable(child):
+                return report if report is not None else loc
+        elif isinstance(child, walkable) and id(child) not in active:
+            active.add(id(child))
+            stack.append((_encodable_children(child, loc, report), id(child)))
     return None
 
 
@@ -266,23 +348,31 @@ def _unencodable_error(loc: Tuple[Any, ...]) -> PydanticCustomError:
 def _unencodable_error_loc(error: Mapping[str, Any]) -> Optional[Tuple[Any, ...]]:
     """Where a pydantic-core error row is really about an unencodable string, or None.
 
-    A constrained string field rejects one with its own ``string_unicode``; a
-    literal or tag slot rejects one with its usual error but carries the text in
-    ``input``/``ctx``; an unknown KEY carries it in the ``loc``. Each is reported
-    at the location pydantic validated, truncated before an unencodable key.
+    Decided on the ORIGINAL authored text only — never on the error type alone:
+    pydantic's ``string_unicode`` also covers bytes it cannot decode, which are
+    not lone surrogates (CDX-197-27), and it rewrites a bad union tag to U+FFFD
+    in ``ctx`` while keeping the original under the declared discriminator in
+    ``input`` (CDX-197-25). Reported at the location pydantic validated:
+    truncated before an unencodable KEY, extended by the discriminator field for
+    a bad tag. An unknown key with an unencodable VALUE stays the schema's own
+    unknown-field refusal (QA-197-r14-02): its value was never validated.
     """
     loc = tuple(error.get("loc") or ())
     for index, part in enumerate(loc):
         if isinstance(part, str) and _is_unencodable(part):
             return loc[:index]
-    if error.get("type") == "string_unicode":
-        return loc
-    texts = [error.get("input")]
+    error_type = error.get("type")
+    if error_type == "extra_forbidden":
+        return None
+    authored = error.get("input")
+    if isinstance(authored, str):
+        return loc if _is_unencodable(authored) else None
     context = error.get("ctx")
-    if isinstance(context, Mapping):
-        texts.extend(context.values())
-    if any(isinstance(text, str) and _is_unencodable(text) for text in texts):
-        return loc
+    if error_type == "union_tag_invalid" and isinstance(context, Mapping) and isinstance(authored, Mapping):
+        field = str(context.get("discriminator", "")).strip("'\"")
+        tag = authored.get(field)
+        if isinstance(tag, str) and _is_unencodable(tag):
+            return loc + (field,)
     return None
 
 

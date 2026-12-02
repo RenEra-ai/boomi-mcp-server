@@ -45,6 +45,7 @@ from boomi_mcp.errors import (  # noqa: E402
     PROCESS_IR_CAPABILITY_UNSUPPORTED,
     PROCESS_IR_SCHEMA_INVALID,
     PROCESS_IR_SCHEMA_INVALID_CARDINALITY,
+    PROCESS_IR_SCHEMA_UNKNOWN_FIELD,
 )
 from boomi_mcp.models import _process_ir_compat as compat  # noqa: E402
 from boomi_mcp.models import process_ir as process_ir_module  # noqa: E402
@@ -1279,3 +1280,103 @@ def test_an_authored_key_spelled_like_a_tag_is_not_stripped_from_a_pointer():
     diagnostics = _parse_error(_doc(_decision(left)))
     assert diagnostics and all(not path.endswith("/example") for _code, path in diagnostics)
     assert any(path.endswith("/left/process") for _code, path in diagnostics)
+
+
+# ---------------------------------------------------------------------------
+# B14: guarded walks, derived discriminators, original-text checks
+# ---------------------------------------------------------------------------
+
+
+def test_the_discriminators_are_read_from_the_models():
+    """CDX-197-26: the tag lookup is derived from every ``Field(discriminator=...)`` the
+    models declare, so a union keyed on a third field (``operation``) is not missed."""
+    assert process_ir_module._declared_discriminators() == ("kind", "operation", "value_type")
+
+
+def _data_process_doc(script):
+    doc = _in_branch_leg(_decision(dict(_STATIC_TRUE)))
+    doc["body"]["steps"][0]["legs"][0]["steps"] = [
+        {"kind": "data_process", "steps": [{"operation": "custom_scripting", "script": script}]}
+    ]
+    return doc
+
+
+def test_an_operation_union_location_matches_pydantic():
+    """CDX-197-26 witness: a surrogate reached by the validated walk inside a Data
+    Process operation carries the operation's tag, exactly like pydantic's own loc."""
+    with pytest.raises(ValidationError) as typed:
+        ProcessIRV1.model_validate(_data_process_doc(5))
+    [pydantic_loc] = [tuple(e["loc"]) for e in typed.value.errors() if tuple(e["loc"])[-1] == "script"]
+    model = ProcessIRV1.model_validate(_data_process_doc("ok"))
+    object.__setattr__(model.body.steps[0].legs[0].steps[0].steps[0], "script", "\ud800")
+    with pytest.raises(ValidationError) as excinfo:
+        ProcessIRV1.model_validate({"version": "1", "body": model.body})
+    [error] = excinfo.value.errors()
+    assert tuple(error["ctx"]["offending_path"]) == pydantic_loc
+
+
+def test_a_cyclic_prebuilt_model_is_walked_without_recursing():
+    """CDX-197-24: pydantic reuses a prebuilt body without revalidating it, so a node
+    that refers to itself reaches the walk. The walk skips the cyclic edge and still
+    finds the surrogate in a later sibling."""
+    model = ProcessIRV1.model_validate(_in_branch_leg(_decision(dict(_STATIC_TRUE))))
+    first = model.body.steps[0].legs[0].steps[0]
+    later = model.body.steps[0].legs[1].terminal
+    object.__setattr__(first, "text", first)
+    object.__setattr__(later.left, "static_value", "\ud800")
+    with pytest.raises(ValidationError) as excinfo:
+        ProcessIRV1.model_validate({"version": "1", "body": model.body})
+    [error] = excinfo.value.errors()
+    assert error["type"] == PROCESS_IR_UNENCODABLE_STRING_ERROR_TYPE
+    assert process_ir_module._loc_to_path(tuple(error["ctx"]["offending_path"])) == (
+        "body", "steps", 0, "legs", 1, "terminal", "left", "static_value",
+    )
+
+
+def test_a_deep_or_cyclic_payload_never_reaches_the_recursion_limit_in_the_parser():
+    """The sibling sweep: the parser's secret-key scan is iterative and cycle-guarded
+    too, so deep or cyclic authored input is the schema's to refuse."""
+    deep = "\ud800"
+    for _ in range(5000):
+        deep = [deep]
+    decision = _decision(dict(_STATIC_TRUE))
+    decision["label"] = deep
+    assert _parse_error(_doc(decision)) == [(PROCESS_IR_SCHEMA_INVALID, "/body/steps/0/label")]
+    cyclic = _decision(dict(_STATIC_TRUE))
+    cyclic["label"] = {"loop": None}
+    cyclic["label"]["loop"] = cyclic["label"]
+    assert _parse_error(_doc(cyclic)) == [(PROCESS_IR_SCHEMA_INVALID, "/body/steps/0/label")]
+    assert process_ir_module._find_secret_shaped_key(cyclic["label"]) is None
+
+
+@pytest.mark.parametrize(
+    "build, pointer",
+    [
+        (lambda: _doc({"kind": "stop\ud800"}), "/body/steps/0/kind"),
+        (lambda: _doc(_decision({"value_type": "\ud800"})), "/body/steps/0/left/value_type"),
+    ],
+    ids=["node-kind", "operand-value-type"],
+)
+def test_a_lone_surrogate_in_a_discriminator_is_the_utf8_refusal(build, pointer):
+    """CDX-197-25 / QA-197-r14-01: pydantic rewrites a bad tag to U+FFFD in its context;
+    the original under the declared discriminator decides, at the discriminator field."""
+    assert _parse_error(build()) == [(PROCESS_IR_SCHEMA_INVALID, pointer)]
+
+
+def test_undecodable_bytes_are_not_called_a_lone_surrogate():
+    """CDX-197-27: pydantic's ``string_unicode`` also covers bytes it cannot decode; the
+    refusal is decided on the original text, so bytes keep pydantic's own error."""
+    doc = _doc(_decision({"value_type": "process", "name": b"\xff"}))
+    with pytest.raises(ValidationError) as excinfo:
+        ProcessIRV1.model_validate(doc)
+    assert PROCESS_IR_UNENCODABLE_STRING_ERROR_TYPE not in {e["type"] for e in excinfo.value.errors()}
+
+
+def test_an_unknown_key_with_a_surrogate_value_stays_the_unknown_field_refusal():
+    """QA-197-r14-02: an unknown key's value was never validated, so its refusal is the
+    schema's own, with the key kept even when it is spelled like a union tag."""
+    doc = _in_branch_leg(_decision(dict(_STATIC_TRUE)))
+    doc["body"]["steps"][0]["legs"][1]["process"] = "\ud800"
+    assert _parse_error(doc) == [
+        (PROCESS_IR_SCHEMA_UNKNOWN_FIELD, "/body/steps/0/legs/1/process")
+    ]
