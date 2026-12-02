@@ -781,6 +781,64 @@ def test_a_lone_surrogate_in_a_nested_process_ir_is_named_on_the_integration_rou
         ProcessAuthoringUnitV1.model_validate({"envelope": {}, "process_ir": doc})
     types = {error["type"] for error in excinfo.value.errors()}
     assert PROCESS_IR_UNENCODABLE_STRING_ERROR_TYPE in types
+    # QA-197-r12-02: the served location names the field, not just the holder.
+    served = integration_builder._validation_error_message(excinfo.value)
+    assert "process_ir.body.steps.0.left.default_value: string cannot be encoded" in served
+
+
+@pytest.mark.parametrize(
+    "operand, pointer",
+    [
+        ({"value_type": "process", "name": "K\ud800"}, "/body/steps/0/left/name"),
+        ({"value_type": "track", "property_id": "dynamicdocument.K\ud800"},
+         "/body/steps/0/left/property_id"),
+    ],
+    ids=["process-name", "track-property-id"],
+)
+def test_a_lone_surrogate_in_a_constrained_field_gets_the_named_refusal_on_every_route(
+    operand, pointer
+):
+    """QA-197-r12-01: a constrained string field (``min_length``, a pattern) is checked
+    by pydantic-core before any after-validator, and its own ``string_unicode`` error
+    carries no code of ours. The model's BEFORE walk refuses first, so the nested routes
+    get the named type too, and the parser serves the same code and pointer."""
+    from boomi_mcp.models.process_component import ProcessAuthoringUnitV1
+
+    doc = _doc(_decision(operand))
+    assert _parse_error(doc) == [(PROCESS_IR_SCHEMA_INVALID, pointer)]
+    with pytest.raises(ValidationError) as excinfo:
+        ProcessAuthoringUnitV1.model_validate({"envelope": {}, "process_ir": doc})
+    types = {error["type"] for error in excinfo.value.errors()}
+    assert PROCESS_IR_UNENCODABLE_STRING_ERROR_TYPE in types
+    assert "string_unicode" not in types
+
+
+def test_a_cyclic_python_input_reaches_the_schema_rules_instead_of_recursing():
+    """CDX-197-19: a step whose malformed field refers back to its own steps tuple. The
+    walk does not re-enter a container on its active path, so the schema refuses the
+    field as it did before the walk existed."""
+    step = _decision(dict(_STATIC_TRUE))
+    steps = (step,)
+    step["label"] = steps
+    diagnostics = _parse_error({"version": "1", "body": {"kind": "sequence", "steps": steps}})
+    assert diagnostics == [(PROCESS_IR_SCHEMA_INVALID, "/body/steps/0/label")]
+
+
+def test_every_route_serves_one_diagnostic_for_a_lone_surrogate():
+    """CDX-197-20: a list, a tuple and a one-shot iterator of the same steps (the last is
+    walked only after pydantic materializes it) serve the identical full diagnostic,
+    message included."""
+    bad = _decision({"value_type": "process", "name": "K", "default_value": "\ud800"})
+
+    def full(steps):
+        with pytest.raises(ProcessIRValidationError) as excinfo:
+            parse_process_ir_v1({"version": "1", "body": {"kind": "sequence", "steps": steps}})
+        return _full(excinfo.value.diagnostics)
+
+    expected = full([copy.deepcopy(bad)])
+    assert expected[0][:2] == (PROCESS_IR_SCHEMA_INVALID, "/body/steps/0/left/default_value")
+    assert full((copy.deepcopy(bad),)) == expected
+    assert full(iter([copy.deepcopy(bad)])) == expected
 
 
 def test_a_lone_surrogate_in_a_hand_built_plan_fails_with_the_xml_code():

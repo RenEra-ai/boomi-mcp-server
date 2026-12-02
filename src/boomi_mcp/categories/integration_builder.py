@@ -6893,6 +6893,23 @@ def _component_for_key(key, components_by_key: Dict[str, Any]):
         ) from None
 
 
+def _validation_location(row: Mapping[str, Any]) -> str:
+    """WHERE one pydantic error row points, as served dotted text.
+
+    A model-level validator's ``loc`` is the model itself; the node it actually
+    refused travels in the error context as ``offending_path`` (the ProcessIR
+    parser has appended it since #175). These routes served the bare ``loc``,
+    so a refusal inside a nested ``process_ir`` named only the holder field
+    (QA-197-r12-02). The segments are the model's own field names and indexes,
+    never authored values.
+    """
+    parts = list(row.get("loc") or ())
+    context = row.get("ctx")
+    if isinstance(context, Mapping):
+        parts.extend(context.get("offending_path") or ())
+    return ".".join(str(part) for part in parts)
+
+
 def _validation_error_message(exc) -> str:
     """THE way an exception becomes served text. Never `str(exc)` at a call site.
 
@@ -6932,7 +6949,7 @@ def _validation_error_message(exc) -> str:
         return str(exc)
     rendered = [
         "{0}: {1} [type={2}]".format(
-            ".".join(str(part) for part in row.get("loc", ())) or "(root)",
+            _validation_location(row) or "(root)",
             row.get("msg", ""),
             row.get("type", ""),
         )
@@ -6979,7 +6996,7 @@ def _named_error_code_from_validation(exc) -> Optional[str]:
     locations = sorted(
         (
             {
-                "path": ".".join(str(part) for part in (row.get("loc") or ())),
+                "path": _validation_location(row),
                 "type": str(row.get("type", "invalid")),
             }
             for row in rows or ()
@@ -11014,7 +11031,7 @@ def _reject_invalid_typed_request(exc, action: str) -> Dict[str, Any]:
     """
     locations = []
     for error in getattr(exc, "errors", lambda: [])():
-        location = ".".join(str(part) for part in error.get("loc", ()))
+        location = _validation_location(error)
         error_type = str(error.get("type", "invalid"))
         locations.append(
             {

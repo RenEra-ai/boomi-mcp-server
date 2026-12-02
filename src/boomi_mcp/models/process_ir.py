@@ -193,37 +193,64 @@ def _is_unencodable(text: str) -> bool:
     return False
 
 
-def _find_unencodable_string(payload: Any, _path: Tuple[Any, ...] = ()) -> Optional[Tuple[Any, ...]]:
+def _find_unencodable_string(
+    payload: Any,
+    _path: Tuple[Any, ...] = (),
+    _active: Optional[FrozenSet[int]] = None,
+) -> Optional[Tuple[Any, ...]]:
     """Return the JSON path of the first string no UTF-8 document can carry, or None.
 
     A lone surrogate is a Python ``str`` but not Unicode text: every consumer of
     a parsed document — the canonical hash, the revision binding, the emitted
-    XML — encodes it and fails. So the parser, the one authority on what a
-    document may hold, refuses it at its own pointer, in every field and key at
-    once. A bad KEY is reported at the object holding it, since the key itself
-    cannot appear in a pointer the caller can read.
+    XML — encodes it and fails. :class:`ProcessIRV1` refuses it at its own
+    pointer, in every field and key at once. A bad KEY is reported at the object
+    holding it, since the key itself cannot appear in a pointer the caller can
+    read.
+
+    Containers already on the active path are not re-entered (CDX-197-19): a
+    Python caller can hand in a cycle, and the walk must leave such a shape to
+    the schema rules that refuse it, never recurse until the interpreter does.
+    Only plain containers and models are walked, never a generic iterable, so a
+    one-shot iterator is not drained before pydantic reads it.
     """
     if isinstance(payload, str):
         return _path if _is_unencodable(payload) else None
+    if not isinstance(payload, (dict, list, tuple, BaseModel)):
+        return None
+    active = _active or frozenset()
+    if id(payload) in active:
+        return None
+    active = active | {id(payload)}
     if isinstance(payload, dict):
         for key, value in payload.items():
             if isinstance(key, str) and _is_unencodable(key):
                 return _path
-            found = _find_unencodable_string(value, _path + (key,))
+            found = _find_unencodable_string(value, _path + (key,), active)
             if found is not None:
                 return found
     elif isinstance(payload, (list, tuple)):
         for i, item in enumerate(payload):
-            found = _find_unencodable_string(item, _path + (i,))
+            found = _find_unencodable_string(item, _path + (i,), active)
             if found is not None:
                 return found
-    elif isinstance(payload, BaseModel):
-        # A validated node: walk its declared fields, by the authored field name.
+    else:
+        # A node model: walk its declared fields, by the authored field name.
         for name in type(payload).model_fields:
-            found = _find_unencodable_string(getattr(payload, name, None), _path + (name,))
+            found = _find_unencodable_string(getattr(payload, name, None), _path + (name,), active)
             if found is not None:
                 return found
     return None
+
+
+def _refuse_unencodable_string(value: Any) -> None:
+    """THE refusal for an unencodable string, raised from one place for every path."""
+    at = _find_unencodable_string(value)
+    if at is not None:
+        raise PydanticCustomError(  # noqa: EM101
+            PROCESS_IR_UNENCODABLE_STRING_ERROR_TYPE,
+            "string cannot be encoded as UTF-8 (a lone surrogate)",
+            {"offending_path": tuple(at)},
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -4050,22 +4077,27 @@ class ProcessIRV1(_ProcessIRBase):
     version: Literal["1"]
     body: SequenceNodeV1
 
+    # #197: the invariant lives on the MODEL, the one authority every route
+    # constructs — the parser, a nested ``process_ir`` field of an integration or
+    # authoring unit, and the compile entry's re-parse (CDX-197-17,
+    # QA-197-r11-02). It runs TWICE, through one refusal:
+    #
+    # * BEFORE field validation, on the raw input. A constrained string field
+    #   (``min_length``) is rejected by pydantic-core's own ``string_unicode``
+    #   check first, which carries no code of ours (QA-197-r12-01).
+    # * AFTER, on the validated values, for what the raw walk cannot see without
+    #   draining it: a one-shot iterator pydantic has since materialized.
+    @model_validator(mode="before")
+    @classmethod
+    def _check_raw_strings_are_encodable(cls, data: Any) -> Any:
+        _refuse_unencodable_string(data)
+        return data
+
     @model_validator(mode="after")
     def _check_every_string_is_encodable(self) -> "ProcessIRV1":
-        # #197 (CDX-197-17, QA-197-r11-02): the invariant lives on the MODEL, the
-        # one authority every route constructs — the parser, a nested
-        # ``process_ir`` field of an integration or authoring unit, and the
-        # compile entry's re-parse. A walk of the raw payload alone missed tuples,
-        # prebuilt node models, and every route that never calls the parser.
-        # Walking the validated values covers every shape the model accepts.
-        at = _find_unencodable_string(self)
-        if at is not None:
-            raise PydanticCustomError(  # noqa: EM101
-                PROCESS_IR_UNENCODABLE_STRING_ERROR_TYPE,
-                "string cannot be encoded as UTF-8 (a lone surrogate)",
-                {"offending_path": tuple(at)},
-            )
+        _refuse_unencodable_string(self)
         return self
+
 
 # ---------------------------------------------------------------------------
 # Capability manifest (published, immutable — not an authored field)
@@ -5032,12 +5064,6 @@ def parse_process_ir_v1(payload: Any) -> ProcessIRV1:
     if payload.get("version") != PROCESS_IR_VERSION:
         raise ProcessIRValidationError(
             [_diagnostic(PROCESS_IR_SCHEMA_VERSION_UNSUPPORTED, ("version",))]
-        )
-
-    unencodable_path = _find_unencodable_string(payload)
-    if unencodable_path is not None:
-        raise ProcessIRValidationError(
-            [_diagnostic(PROCESS_IR_SCHEMA_INVALID, unencodable_path)]
         )
 
     try:
