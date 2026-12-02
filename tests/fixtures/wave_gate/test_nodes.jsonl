@@ -1,4 +1,4 @@
-{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15580, "minimum_collected": 15580, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
+{"kind": "manifest", "schema_version": 1, "manifest": "pytest-nodes", "minimum_active": 15584, "minimum_collected": 15584, "maximum_skipped": 30, "bootstrap_base": "9080e3c2d0fcc82b01f781b2352d60995ba58ad8"}
 {"kind": "test", "id": "pytest-000001", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_get_returns_strict_schema_without_xml", "state": "active"}
 {"kind": "test", "id": "pytest-000002", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_list_includes_api_to_api_sync", "state": "active"}
 {"kind": "test", "id": "pytest-000003", "node_id": "tests/patterns/test_api_to_api_sync_e2e.py::TestCatalogAndSchema::test_schema_template_resolves", "state": "active"}
@@ -16602,3 +16602,7 @@
 {"kind": "test", "id": "pytest-016601", "node_id": "tests/test_issue_197_process_decision.py::test_a_lone_surrogate_in_a_discriminator_is_the_utf8_refusal[operand-value-type]", "state": "active"}
 {"kind": "test", "id": "pytest-016602", "node_id": "tests/test_issue_197_process_decision.py::test_undecodable_bytes_are_not_called_a_lone_surrogate", "state": "active"}
 {"kind": "test", "id": "pytest-016603", "node_id": "tests/test_issue_197_process_decision.py::test_an_unknown_key_with_a_surrogate_value_stays_the_unknown_field_refusal", "state": "active"}
+{"kind": "test", "id": "pytest-016604", "node_id": "tests/test_issue_197_process_decision.py::test_the_utf8_refusal_keeps_every_sibling_error_of_the_same_pass", "state": "active"}
+{"kind": "test", "id": "pytest-016605", "node_id": "tests/test_issue_197_process_decision.py::test_a_sibling_error_keeps_its_rendered_message_verbatim", "state": "active"}
+{"kind": "test", "id": "pytest-016606", "node_id": "tests/test_issue_197_process_decision.py::test_an_invalid_union_tag_is_never_echoed_on_the_integration_route[alone]", "state": "active"}
+{"kind": "test", "id": "pytest-016607", "node_id": "tests/test_issue_197_process_decision.py::test_an_invalid_union_tag_is_never_echoed_on_the_integration_route[beside-utf8-refusal]", "state": "active"}
