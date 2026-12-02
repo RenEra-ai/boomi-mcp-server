@@ -18,6 +18,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 _ROOT = Path(__file__).resolve().parent.parent
 for _p in (str(_ROOT), str(_ROOT / "src")):
@@ -47,6 +48,7 @@ from boomi_mcp.errors import (  # noqa: E402
 )
 from boomi_mcp.models import _process_ir_compat as compat  # noqa: E402
 from boomi_mcp.models.process_ir import (  # noqa: E402
+    PROCESS_IR_UNENCODABLE_STRING_ERROR_TYPE,
     ProcessIRV1,
     ProcessIRValidationError,
     ProcessOperandV1,
@@ -694,19 +696,91 @@ def test_a_malformed_operand_in_a_plan_is_refused_by_the_public_emitter(update):
 def test_a_lone_surrogate_is_refused_by_the_parser_at_its_pointer(operand, pointer):
     """A lone surrogate is a ``str`` but no document can carry it: the canonical hash,
     the revision binding and the emitted XML all encode it and fail. The parser refuses
-    it at its own pointer (a bad KEY at the object holding it), and direct compilation
+    it at its own pointer (a bad KEY at the object holding it); the model itself refuses
+    it on every other route; and direct compilation of a model mutated after validation
     serves the same code and pointer."""
     doc = _doc(_decision(operand))
     assert _parse_error(doc) == [(PROCESS_IR_SCHEMA_INVALID, pointer)]
-    # Direct compilation re-parses (#178): a model built without the parser (pydantic
-    # alone admits the surrogate here) gets the same verdict.
-    if "\udc00" not in operand:
-        model = ProcessIRV1.model_validate(doc)
-        with pytest.raises(ProcessIRCompileError) as excinfo:
-            compile_process_ir_v1(model, SymbolTableV1())
-        assert [(d.code, d.path) for d in excinfo.value.diagnostics] == [
-            (PROCESS_IR_SCHEMA_INVALID, pointer)
-        ]
+    if "\udc00" in operand:
+        return
+    # The model is the authority every route constructs (CDX-197-17): pydantic alone
+    # refuses it, with the offending field in the error context.
+    with pytest.raises(ValidationError) as excinfo:
+        ProcessIRV1.model_validate(doc)
+    [error] = excinfo.value.errors()
+    assert error["type"] == PROCESS_IR_UNENCODABLE_STRING_ERROR_TYPE
+    assert "/" + "/".join(str(p) for p in error["ctx"]["offending_path"]) == pointer
+    # A model validated clean and mutated afterwards reaches the compile entry's
+    # re-parse (#178), which serves the parser's verdict.
+    clean = copy.deepcopy(operand)
+    field = pointer.rsplit("/", 1)[1]
+    clean[field] = "ok"
+    model = ProcessIRV1.model_validate(_doc(_decision(clean)))
+    object.__setattr__(model.body.steps[0].left, field, operand[field])
+    with pytest.raises(ProcessIRCompileError) as compile_excinfo:
+        compile_process_ir_v1(model, SymbolTableV1())
+    assert [(d.code, d.path) for d in compile_excinfo.value.diagnostics] == [
+        (PROCESS_IR_SCHEMA_INVALID, pointer)
+    ]
+
+
+def _compile_error(payload):
+    with pytest.raises(ProcessIRCompileError) as excinfo:
+        parse_and_compile_process_ir_v1(payload, SymbolTableV1())
+    return [(d.code, d.path) for d in excinfo.value.diagnostics]
+
+
+def test_a_lone_surrogate_in_a_tuple_or_prebuilt_node_is_refused_by_both_compile_entries():
+    """CDX-197-17's non-vacuity witness: the shapes a raw-payload walk skipped. A Python
+    caller may hand the parser a TUPLE of steps or an already-built node model; pydantic
+    accepts both, so the refusal must come from the validated values. Both public
+    compile entries agree, code and pointer."""
+    pointer = "/body/steps/0/left/default_value"
+    bad = {"value_type": "process", "name": "K", "default_value": "\ud800"}
+    as_tuple = {"version": "1", "body": {"kind": "sequence", "steps": (_decision(bad),)}}
+    prebuilt = ProcessIRV1.model_validate(_doc(_decision(dict(bad, default_value="ok"))))
+    object.__setattr__(prebuilt.body.steps[0].left, "default_value", "\ud800")
+    as_model = {"version": "1", "body": prebuilt.body}
+    for payload in (as_tuple, as_model):
+        assert _parse_error(payload) == [(PROCESS_IR_SCHEMA_INVALID, pointer)]
+        assert _compile_error(payload) == [(PROCESS_IR_SCHEMA_INVALID, pointer)]
+    with pytest.raises(ProcessIRCompileError) as excinfo:
+        compile_process_ir_v1(prebuilt, SymbolTableV1())
+    assert [(d.code, d.path) for d in excinfo.value.diagnostics] == [
+        (PROCESS_IR_SCHEMA_INVALID, pointer)
+    ]
+
+
+def test_a_str_subclass_with_an_overridden_encode_is_judged_by_its_text():
+    """CDX-197-18: the check reads the text, never an override. A valid value whose
+    ``encode`` raises compiles through both entries, as it did before the check."""
+
+    class _LoudStr(str):
+        def encode(self, *args, **kwargs):  # noqa: D401 - deliberately hostile
+            raise UnicodeEncodeError("utf-8", "", 0, 1, "override")
+
+    doc = _doc(_decision({"value_type": "process", "name": "K", "default_value": _LoudStr("ok")}))
+    parse_process_ir_v1(doc)
+    parse_and_compile_process_ir_v1(doc, SymbolTableV1())
+    compile_process_ir_v1(ProcessIRV1.model_validate(doc), SymbolTableV1())
+
+
+def test_a_lone_surrogate_in_a_nested_process_ir_is_named_on_the_integration_routes():
+    """QA-197-r11-02: an integration or authoring unit nests ``process_ir`` as a model
+    field and never calls the parser. The model's own refusal reaches those routes, and
+    the integration builder names it rather than serving anonymous prose."""
+    from boomi_mcp.categories import integration_builder
+    from boomi_mcp.models.process_component import ProcessAuthoringUnitV1
+
+    assert (
+        integration_builder._NAMED_VALIDATION_CODES[PROCESS_IR_UNENCODABLE_STRING_ERROR_TYPE]
+        == PROCESS_IR_SCHEMA_INVALID
+    )
+    doc = _doc(_decision({"value_type": "process", "name": "K", "default_value": "\ud800"}))
+    with pytest.raises(ValidationError) as excinfo:
+        ProcessAuthoringUnitV1.model_validate({"envelope": {}, "process_ir": doc})
+    types = {error["type"] for error in excinfo.value.errors()}
+    assert PROCESS_IR_UNENCODABLE_STRING_ERROR_TYPE in types
 
 
 def test_a_lone_surrogate_in_a_hand_built_plan_fails_with_the_xml_code():

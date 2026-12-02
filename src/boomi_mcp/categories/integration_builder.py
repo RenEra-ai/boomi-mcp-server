@@ -249,6 +249,7 @@ from ..errors import (
     UPDATE_PRESERVATION_PUSH_FAILED,
     PROCESS_COMPONENT_SCHEMA_INVALID_CARDINALITY,
     PROCESS_COMPONENT_REFERENCE_INVALID_FORMAT,
+    PROCESS_IR_SCHEMA_INVALID,
     GOVERNANCE_FLOWS_OUTPUT_ONLY,
     GOVERNANCE_NAME_UNRESOLVED,
     GOVERNANCE_RECORDED_INTENT_INVALID,
@@ -6816,6 +6817,10 @@ _NAMED_VALIDATION_CODES = {
     "process_ir_reference_invalid_format": (
         PROCESS_COMPONENT_REFERENCE_INVALID_FORMAT
     ),
+    # #197 (QA-197-r11-02): a lone surrogate inside a nested `process_ir`. The
+    # literal is pinned to the model's constant by a test, since importing the
+    # models module here for one string would widen this module's import graph.
+    "process_ir_schema_unencodable_string": PROCESS_IR_SCHEMA_INVALID,
     # #157 (M12.19): the governance models' own custom types. Every
     # `PydanticCustomError` type string the authored envelope and the
     # recorded-intent models raise has a row here,

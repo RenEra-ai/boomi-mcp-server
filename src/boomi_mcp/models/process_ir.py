@@ -176,9 +176,18 @@ def _find_secret_shaped_key(payload: Any, _path: Tuple[Any, ...] = ()) -> Option
     return None
 
 
+#: The pydantic error type ``ProcessIRV1`` raises for an unencodable string. Its
+#: own type, not ``process_ir_schema_invalid``, so the integration routes can name
+#: it without renaming every other schema refusal they serve generically today.
+PROCESS_IR_UNENCODABLE_STRING_ERROR_TYPE = "process_ir_schema_unencodable_string"
+
+
 def _is_unencodable(text: str) -> bool:
+    # ``str.encode`` on the instance, never ``text.encode``: a ``str`` subclass
+    # (a string enum, say) may override ``encode``, and the verdict must depend on
+    # the text alone (CDX-197-18).
     try:
-        text.encode("utf-8")
+        str.encode(text, "utf-8")
     except UnicodeEncodeError:
         return True
     return False
@@ -203,9 +212,15 @@ def _find_unencodable_string(payload: Any, _path: Tuple[Any, ...] = ()) -> Optio
             found = _find_unencodable_string(value, _path + (key,))
             if found is not None:
                 return found
-    elif isinstance(payload, list):
+    elif isinstance(payload, (list, tuple)):
         for i, item in enumerate(payload):
             found = _find_unencodable_string(item, _path + (i,))
+            if found is not None:
+                return found
+    elif isinstance(payload, BaseModel):
+        # A validated node: walk its declared fields, by the authored field name.
+        for name in type(payload).model_fields:
+            found = _find_unencodable_string(getattr(payload, name, None), _path + (name,))
             if found is not None:
                 return found
     return None
@@ -4035,6 +4050,23 @@ class ProcessIRV1(_ProcessIRBase):
     version: Literal["1"]
     body: SequenceNodeV1
 
+    @model_validator(mode="after")
+    def _check_every_string_is_encodable(self) -> "ProcessIRV1":
+        # #197 (CDX-197-17, QA-197-r11-02): the invariant lives on the MODEL, the
+        # one authority every route constructs — the parser, a nested
+        # ``process_ir`` field of an integration or authoring unit, and the
+        # compile entry's re-parse. A walk of the raw payload alone missed tuples,
+        # prebuilt node models, and every route that never calls the parser.
+        # Walking the validated values covers every shape the model accepts.
+        at = _find_unencodable_string(self)
+        if at is not None:
+            raise PydanticCustomError(  # noqa: EM101
+                PROCESS_IR_UNENCODABLE_STRING_ERROR_TYPE,
+                "string cannot be encoded as UTF-8 (a lone surrogate)",
+                {"offending_path": tuple(at)},
+            )
+        return self
+
 # ---------------------------------------------------------------------------
 # Capability manifest (published, immutable — not an authored field)
 # ---------------------------------------------------------------------------
@@ -4544,6 +4576,8 @@ _CUSTOM_ERROR_CODES = {
         PROCESS_IR_SEMANTIC_RECOVERY_PROCESS_CALL_INVALID
     ),
     "process_ir_schema_invalid": PROCESS_IR_SCHEMA_INVALID,
+    # #197: a lone surrogate anywhere in a validated document.
+    PROCESS_IR_UNENCODABLE_STRING_ERROR_TYPE: PROCESS_IR_SCHEMA_INVALID,
     # #175
     "process_ir_capability_process_call_return_path_binding_unsupported": (
         PROCESS_IR_CAPABILITY_PROCESS_CALL_RETURN_PATH_BINDING_UNSUPPORTED
